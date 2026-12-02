@@ -82,6 +82,29 @@ PROBE = r"""
   r.loltubeHomeVisible = !!document.querySelector('.lt-app.lt-visible');
   try { r.loltubeError = (document.querySelector('.lt-status, .lt-error, [class*="lt-err"]') || {}).textContent || null; } catch (e) {}
   try { r.bodyText = document.body.innerText.slice(0, 400); } catch (e) {}
+  try { r.dom = (() => {
+    const out = [];
+    const walk = (el, depth) => {
+      if (out.length >= 700 || !el || el.id === 'loltube-stage') return;
+      let cs;
+      try { cs = getComputedStyle(el); } catch (e) { return; }
+      if (cs.display === 'none') return;
+      const r = el.getBoundingClientRect();
+      const visible = r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.opacity !== '0';
+      let text = '';
+      for (const n of el.childNodes) if (n.nodeType === 3) text += n.textContent;
+      text = text.trim().slice(0, 80);
+      if (visible && (text || el.tagName === 'IMG' || el.tagName === 'CANVAS' || el.tagName === 'VIDEO' || el.getAttribute('tabindex') !== null || el.getAttribute('role') || el.tagName.indexOf('-') > 0)) {
+        out.push([depth, el.tagName.toLowerCase(), (el.id || ''), (typeof el.className === 'string' ? el.className : '').slice(0, 60),
+          el.getAttribute('role') || '', el.getAttribute('tabindex') || '', (el.getAttribute('aria-label') || '').slice(0, 60), text,
+          el.tagName === 'IMG' ? (el.currentSrc || el.src || '').slice(0, 60) : '', [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(','),
+          (document.activeElement === el ? 'FOCUS' : '')]);
+      }
+      for (const c of el.children) walk(c, depth + 1);
+    };
+    walk(document.body, 0);
+    return out;
+  })(); } catch (e) { r.domErr = String(e); }
   return JSON.stringify(r);
 })()
 """
@@ -117,6 +140,29 @@ PLAYBACK = r"""
   } catch (e) { r.mseErr = String(e); }
   r.loltubeHomeVisible = !!document.querySelector('.lt-app.lt-visible');
   try { r.bodyText = document.body.innerText.slice(0, 700); } catch (e) {}
+  try { r.dom = (() => {
+    const out = [];
+    const walk = (el, depth) => {
+      if (out.length >= 700 || !el || el.id === 'loltube-stage') return;
+      let cs;
+      try { cs = getComputedStyle(el); } catch (e) { return; }
+      if (cs.display === 'none') return;
+      const r = el.getBoundingClientRect();
+      const visible = r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.opacity !== '0';
+      let text = '';
+      for (const n of el.childNodes) if (n.nodeType === 3) text += n.textContent;
+      text = text.trim().slice(0, 80);
+      if (visible && (text || el.tagName === 'IMG' || el.tagName === 'CANVAS' || el.tagName === 'VIDEO' || el.getAttribute('tabindex') !== null || el.getAttribute('role') || el.tagName.indexOf('-') > 0)) {
+        out.push([depth, el.tagName.toLowerCase(), (el.id || ''), (typeof el.className === 'string' ? el.className : '').slice(0, 60),
+          el.getAttribute('role') || '', el.getAttribute('tabindex') || '', (el.getAttribute('aria-label') || '').slice(0, 60), text,
+          el.tagName === 'IMG' ? (el.currentSrc || el.src || '').slice(0, 60) : '', [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(','),
+          (document.activeElement === el ? 'FOCUS' : '')]);
+      }
+      for (const c of el.children) walk(c, depth + 1);
+    };
+    walk(document.body, 0);
+    return out;
+  })(); } catch (e) { r.domErr = String(e); }
   return JSON.stringify(r);
 })()
 """
