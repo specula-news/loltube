@@ -120,7 +120,7 @@ TizenBrew keeps Loltube up to date by itself.
 | Ad blocking | Ads, Shorts, paid promotion, shopping, sign-in reminders, end cards, "Are you still watching?" |
 | SponsorBlock | On/off, notifications, timeline markers, each category: skip / only show / off |
 | DeArrow | Better titles, better thumbnails |
-| Player | Speed, remember speed, preferred quality, video format, jump length, autoplay and its countdown, when the controls hide, "Up next" row, clock |
+| Player | Speed, remember speed, resolution (Highest available, Automatic or a fixed one, and Force so YouTube can't lower it), video format, jump length, autoplay and its countdown, when the controls hide, "Up next" row, clock |
 | Account & search | Sign in to YouTube (code / QR), remember searches, clear them |
 | Developer | Show YouTube's own screens (off), and with them: start in them, Loltube colors on them, YouTube's side menu |
 | Jellyfin | Download, update or open Lolish's Project |

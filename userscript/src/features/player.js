@@ -42,28 +42,91 @@ function wantedRate() {
 	return config.get('rememberSpeed') ? config.get('lastSpeed') || 1 : config.get('defaultSpeed') || 1;
 }
 
+// YouTube's names for the resolutions.
+export const QUALITY_IDS = { 4320: 'highres', 2160: 'hd2160', 1440: 'hd1440', 1080: 'hd1080', 720: 'hd720', 480: 'large', 360: 'medium', 240: 'small', 144: 'tiny' };
+const HEIGHT_OF = {};
+for (const h in QUALITY_IDS) HEIGHT_OF[QUALITY_IDS[h]] = Number(h);
+
+let qualityTarget = null; // the YouTube quality id Loltube keeps for this video
+let qualityChecked = 0;
+
+/** The resolution to use: the exact one, or the best one below it that the video has. */
+function pickQuality(p, pref) {
+	let levels = [];
+	try {
+		levels = (p.getAvailableQualityLevels && p.getAvailableQualityLevels()) || [];
+	} catch (e) {
+		return null;
+	}
+	const avail = levels.filter((q) => HEIGHT_OF[q]).sort((a, b) => HEIGHT_OF[b] - HEIGHT_OF[a]);
+	if (!avail.length) return null;
+	if (pref === 'max') return avail[0];
+	const target = parseInt(pref, 10);
+	return avail.find((q) => HEIGHT_OF[q] <= target) || avail[avail.length - 1];
+}
+
+/** Sets a resolution now (the player's Quality menu and the setting both use this). */
+export function setQuality(q) {
+	const p = yt.player();
+	if (!p || !q) return false;
+	try {
+		if (q === 'auto') {
+			if (p.setPlaybackQualityRange) p.setPlaybackQualityRange('auto', 'auto');
+			if (p.setPlaybackQuality) p.setPlaybackQuality('auto');
+			qualityTarget = null;
+			return true;
+		}
+		// Same lowest and highest: YouTube can't step down when the connection gets slower.
+		if (p.setPlaybackQualityRange) p.setPlaybackQualityRange(q, q);
+		if (p.setPlaybackQuality) p.setPlaybackQuality(q);
+		return true;
+	} catch (e) {
+		return false;
+	}
+}
+
+/** Settings › Player › Resolution: chosen once per video, and kept there when "Force" is on. */
 function applyQuality(videoId) {
 	const pref = config.get('preferredQuality');
-	if (!pref || pref === 'auto' || qualityApplied === videoId) return;
+	if (!pref || pref === 'auto') return;
 	const p = yt.player();
-	if (!p || typeof p.getAvailableQualityData !== 'function' || typeof p.setPlaybackQualityRange !== 'function') return;
-	try {
-		const list = p.getAvailableQualityData() || [];
-		if (!list.length) return;
-		const target = parseInt(pref, 10);
-		// The exact one, or the best one below it.
-		const sorted = list
-			.map((q) => ({ q, v: parseInt(q.qualityLabel, 10) || 0 }))
-			.filter((x) => x.v > 0)
-			.sort((a, b) => b.v - a.v);
-		const pick = sorted.find((x) => x.v <= target) || sorted[sorted.length - 1];
-		if (pick) {
-			p.setPlaybackQualityRange(pick.q.quality, pick.q.quality);
+	if (!p) return;
+	if (qualityApplied !== videoId) {
+		const q = pickQuality(p, pref);
+		if (!q) return;
+		if (setQuality(q)) {
 			qualityApplied = videoId;
+			qualityTarget = q;
+			qualityChecked = Date.now();
 		}
-	} catch (e) {
-		/* ignore: the player API changed */
+		return;
 	}
+	// "Highest available": YouTube may offer higher ones a moment after the video starts.
+	if (pref === 'max' && Date.now() - qualityChecked >= 3000) {
+		const best = pickQuality(p, 'max');
+		if (best && best !== qualityTarget && HEIGHT_OF[best] > (HEIGHT_OF[qualityTarget] || 0) && setQuality(best)) {
+			qualityTarget = best;
+			qualityChecked = Date.now();
+			return;
+		}
+	}
+	// Forced: YouTube lowered it anyway (slow connection, a new section of the video)? Back up.
+	if (!config.get('forceQuality') || !qualityTarget || Date.now() - qualityChecked < 3000) return;
+	qualityChecked = Date.now();
+	try {
+		const now = p.getPlaybackQuality && p.getPlaybackQuality();
+		if (now && now !== qualityTarget && now !== 'unknown') setQuality(qualityTarget);
+	} catch (e) {
+		/* the player API changed */
+	}
+}
+
+/** The player's Quality menu picked one for this video: keep that one (until the next video). */
+export function holdQuality(q) {
+	const r = yt.route();
+	qualityApplied = r.videoId || qualityApplied;
+	qualityTarget = q === 'auto' ? null : q;
+	qualityChecked = Date.now();
 }
 
 function onRateChange() {

@@ -211,7 +211,14 @@ function sections() {
 			options: [
 				{ key: 'defaultSpeed', label: 'Speed', type: 'choice', choices: [0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3].map((v) => [v, v + '×']) },
 				{ key: 'rememberSpeed', label: 'Remember the last speed', type: 'toggle' },
-				{ key: 'preferredQuality', label: 'Preferred quality', type: 'choice', choices: [['auto', 'Automatic'], ['2160', '4K (2160p)'], ['1440', '1440p'], ['1080', '1080p'], ['720', '720p'], ['480', '480p']] },
+				{
+					key: 'preferredQuality',
+					label: 'Resolution',
+					hint: 'Or the best one below it, when a video doesn’t have it. 4K also needs Screen & touch › Picture mode: 4K.',
+					type: 'choice',
+					choices: [['max', 'Highest available'], ['auto', 'Automatic (YouTube picks)'], ['4320', '8K (4320p)'], ['2160', '4K (2160p)'], ['1440', '1440p'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['360', '360p']],
+				},
+				{ key: 'forceQuality', label: 'Force this resolution', hint: 'YouTube may not lower it, even when the connection gets slow', type: 'toggle' },
 				{ key: 'preferredCodec', label: 'Video format', hint: 'Only if your TV struggles with one', type: 'choice', choices: [['any', 'Any (recommended)'], ['vp9', 'VP9'], ['av01', 'AV1'], ['avc1', 'H.264']] },
 				{ key: 'seekStep', label: '◀ ▶ jump', hint: 'How far the arrows and the jump buttons go', type: 'choice', choices: [5, 10, 15, 30, 60].map((v) => [v, v + ' seconds']) },
 				{ key: 'autoplayNext', label: 'Play the next video by itself', type: 'toggle' },

@@ -5,7 +5,7 @@ import * as config from '../config.js';
 import * as yt from '../yt.js';
 import { extractPage, bigThumb, fallbackThumb } from '../data.js';
 import { CATEGORIES, currentSegments, skipSegment } from '../features/sponsorblock.js';
-import { setSpeed } from '../features/player.js';
+import { setSpeed, setQuality, holdQuality, QUALITY_IDS } from '../features/player.js';
 import { branding } from '../features/dearrow.js';
 import { h, icon, clear, img } from './dom.js';
 import { layer } from './stage.js';
@@ -592,32 +592,45 @@ export function createPlayer(ctl) {
 		} catch (e) {}
 		const v = vid();
 		if (!levels.length) {
-			toast('Quality: ' + (v && v.videoHeight ? v.videoHeight + 'p' : 'automatic') + '. YouTube offers no other choice right now.', { icon: 'hd' });
+			toast('Resolution: ' + (v && v.videoHeight ? v.videoHeight + 'p' : 'automatic') + '. YouTube offers no other choice right now.', { icon: 'hd' });
 			return;
 		}
 		if (levels.indexOf('auto') < 0) levels = levels.concat(['auto']);
+		const pref = config.get('preferredQuality');
+		const heightOf = (q) => {
+			for (const hgt in QUALITY_IDS) if (QUALITY_IDS[hgt] === q) return hgt;
+			return null;
+		};
+		const items = levels.map((q) => ({
+			label: QUALITY_NAMES[q] || q,
+			selected: q === cur,
+			onSelect: () => {
+				if (setQuality(q)) {
+					holdQuality(q);
+					toast('Resolution: ' + (QUALITY_NAMES[q] || q), { icon: 'hd' });
+				} else toast("YouTube didn't accept that resolution.", { icon: 'info' });
+			},
+		}));
+		const h = heightOf(cur);
+		if (h || cur === 'auto') {
+			const always = cur === 'auto' ? pref === 'auto' : (String(pref) === h || (pref === 'max' && cur === levels.find((x) => heightOf(x)))) && config.get('forceQuality');
+			items.push({
+				label: always ? 'Used for every video' : 'Use ' + (QUALITY_NAMES[cur] || cur) + ' for every video',
+				icon: 'check',
+				hint: 'Settings › Player › Resolution',
+				disabled: always,
+				onSelect: () => {
+					config.set('preferredQuality', cur === 'auto' ? 'auto' : h);
+					if (cur !== 'auto') config.set('forceQuality', true);
+					toast(cur === 'auto' ? 'Resolution: automatic for every video' : 'Every video in ' + (QUALITY_NAMES[cur] || cur), { icon: 'hd' });
+				},
+			});
+		}
 		openDialog({
-			title: 'Quality',
+			title: 'Resolution',
 			icon: 'hd',
 			subtitle: v && v.videoHeight ? 'Now playing at ' + v.videoHeight + 'p' : null,
-			items: levels.map((q) => ({
-				label: QUALITY_NAMES[q] || q,
-				selected: q === cur,
-				onSelect: () => {
-					try {
-						if (q === 'auto') {
-							if (p.setPlaybackQualityRange) p.setPlaybackQualityRange('auto', 'auto');
-							if (p.setPlaybackQuality) p.setPlaybackQuality('auto');
-						} else {
-							if (p.setPlaybackQualityRange) p.setPlaybackQualityRange(q, q);
-							if (p.setPlaybackQuality) p.setPlaybackQuality(q);
-						}
-						toast('Quality: ' + (QUALITY_NAMES[q] || q), { icon: 'hd' });
-					} catch (e) {
-						toast("YouTube didn't accept that quality.", { icon: 'info' });
-					}
-				},
-			})),
+			items,
 		});
 	}
 

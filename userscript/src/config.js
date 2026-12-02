@@ -95,7 +95,8 @@ export const DEFAULTS = {
 	defaultSpeed: 1,
 	rememberSpeed: false,
 	lastSpeed: 1,
-	preferredQuality: 'auto', // auto | 2160 | 1440 | 1080 | 720 | 480
+	preferredQuality: 'max', // max (highest the video has) | auto | 4320 | 2160 | 1440 | 1080 | 720 | 480 | 360
+	forceQuality: true, // keep that resolution (YouTube can't lower it)
 	preferredCodec: 'any', // any | vp9 | av01 | avc1
 	seekStep: 10, // seconds for ◀ ▶ in the player
 	autoplayNext: true, // play the next video when one ends

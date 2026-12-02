@@ -659,6 +659,42 @@ try {
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}
+
+	// ── 10. Resolution chosen in Settings, and forced ──
+	console.log('Resolution');
+	{
+		const { page, context, errors } = await newPage(browser, { config: { preferredQuality: '720', forceQuality: true } });
+		await wait(page, 2400);
+		await key(page, 'ArrowDown');
+		await wait(page, 300);
+		await key(page, 'Enter');
+		await wait(page, 2500);
+		const q1 = await page.evaluate(() => document.getElementById('mock-player').getPlaybackQuality());
+		check('the video plays at the chosen resolution', q1 === 'hd720', q1);
+		await page.evaluate(() => document.getElementById('mock-player').setPlaybackQualityRange('large')); // YouTube steps down
+		await wait(page, 4500);
+		const q2 = await page.evaluate(() => document.getElementById('mock-player').getPlaybackQuality());
+		check('forced: Loltube puts it back when YouTube lowers it', q2 === 'hd720', q2);
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+	{
+		// The default: always the highest resolution the video has.
+		const { page, context, errors } = await newPage(browser, {});
+		await wait(page, 2400);
+		await key(page, 'ArrowDown');
+		await wait(page, 300);
+		await key(page, 'Enter');
+		await wait(page, 2500);
+		const q = await page.evaluate(() => document.getElementById('mock-player').getPlaybackQuality());
+		check('"Highest available" (the default) plays the best the video has', q === 'hd1080', q);
+		await page.evaluate(() => document.getElementById('mock-player').setPlaybackQualityRange('hd720')); // YouTube steps down
+		await wait(page, 4500);
+		const q2 = await page.evaluate(() => document.getElementById('mock-player').getPlaybackQuality());
+		check('and keeps it there', q2 === 'hd1080', q2);
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
 } finally {
 	await browser.close();
 }
