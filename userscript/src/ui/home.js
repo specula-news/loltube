@@ -24,6 +24,8 @@ export function createHome(ctl) {
 	const main = h('div', { class: 'lt-main' }, scroll);
 	const frame = h('div', { class: 'lt-frame' }, nav, main);
 	app.appendChild(bg);
+	// Over a preview video (a card stayed selected): keeps the menu and the cards readable.
+	app.appendChild(h('div', { class: 'lt-preview-shade' }));
 	app.appendChild(frame);
 	layer('home').appendChild(app);
 
@@ -213,6 +215,8 @@ export function createHome(ctl) {
 		heroIndex = (heroIndex + d + heroCards.length) % heroCards.length;
 		fillHero();
 		restartHeroTimer();
+		const f = currentFocus(app);
+		if (ctl.cardFocused && f && heroEl && heroEl.contains(f)) ctl.cardFocused(heroCards[heroIndex]);
 	}
 
 	function restartHeroTimer() {
@@ -220,6 +224,7 @@ export function createHome(ctl) {
 		const s = Number(config.get('heroSeconds')) || 0;
 		if (!s || !visible) return;
 		heroTimer = setInterval(() => {
+			if (app.classList.contains('lt-previewing')) return; // a preview of this one is playing
 			const f = currentFocus(app);
 			if (f && heroEl && heroEl.contains(f) && f.getAttribute('data-role') !== 'play') return; // you're using it
 			stepHero(1);
@@ -537,6 +542,8 @@ export function createHome(ctl) {
 		setFocus(app, el);
 		lastContentFocus = el;
 		markHero();
+		// A card (or the banner) that stays selected plays a preview (Settings › Home & cards).
+		if (ctl.cardFocused) ctl.cardFocused(el.__card || (heroEl && heroEl.contains(el) ? heroCards[heroIndex] : null));
 		const row = rowOf(el);
 		if (row && el.classList.contains('lt-card')) {
 			const ri = row.getAttribute('data-row');
@@ -755,6 +762,7 @@ export function createHome(ctl) {
 						return false;
 					}
 					setTimeout(markHero, 0);
+					if (ctl.cardFocused) ctl.cardFocused(null);
 					return true;
 				},
 				onBack: () => ctl.homeBack(),
@@ -783,9 +791,15 @@ export function createHome(ctl) {
 			restartHeroTimer();
 			updateFloating({ homeVisible: true });
 		},
+		/** A preview video plays behind Home. */
+		setPreviewing(on) {
+			app.classList.toggle('lt-previewing', !!on);
+		},
 		hide() {
 			if (!visible) return;
 			visible = false;
+			app.classList.remove('lt-previewing');
+			if (ctl.cardFocused) ctl.cardFocused(null);
 			app.classList.remove('lt-visible');
 			clearInterval(heroTimer);
 			if (sc) sc.close();

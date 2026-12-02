@@ -7,6 +7,7 @@ import { h, icon, clear } from './dom.js';
 import { layer } from './stage.js';
 import { onActivate, setFocus, passKeysToYouTube } from './input.js';
 import { withYouTubeShown } from './hide.js';
+import { toast } from './widgets.js';
 import { openScope } from './scope.js';
 
 const ACTION_ROLES = /^(button|link|option|menuitem|tab|checkbox|radio|switch)$/;
@@ -289,11 +290,16 @@ export function keyToYouTube(name) {
 	return 'event';
 }
 
+/** The element YouTube's own focus is on (the deepest one: its containers carry the mark too). */
 function youTubeFocus() {
 	const a = document.activeElement;
-	if (a && a !== document.body && !(stageEl() && stageEl().contains(a))) return a;
+	if (a && a !== document.body && a !== document.documentElement && !(stageEl() && stageEl().contains(a))) {
+		const inner = a.querySelectorAll ? a.querySelectorAll('.zylon-focus') : [];
+		return inner.length ? inner[inner.length - 1] : a;
+	}
 	const z = document.querySelectorAll('.zylon-focus');
-	return z.length ? z[z.length - 1] : null;
+	for (let i = z.length - 1; i >= 0; i--) if (!z[i].querySelector('.zylon-focus')) return z[i];
+	return null;
 }
 
 const CMD_KEY = /^(onSelectCommand|command|navigationEndpoint|serviceEndpoint|onTap|onClickCommand|onSelect|endpoint)$/;
@@ -350,7 +356,7 @@ export function commandOf(el) {
  * then OK. If that doesn't work: YouTube's command behind the button, then a pointer press.
  * changed() tells when YouTube moved on.
  */
-export function activateYouTube(el, changed, label) {
+export function activateYouTube(el, changed, label, onFail) {
 	log('press "' + (label || el.tagName) + '"');
 	let steps = 0;
 	let lastFocus = null;
@@ -365,7 +371,8 @@ export function activateYouTube(el, changed, label) {
 	const viaKeys = () => {
 		if (done('keys')) return;
 		const f = youTubeFocus();
-		if (f && (f === el || el.contains(f) || f.contains(el))) {
+		// On the button itself (or inside it): not just a box around it and its neighbours.
+		if (f && (f === el || el.contains(f))) {
 			log('OK on it (' + keyToYouTube('ok') + ')');
 			setTimeout(() => done('ok') || viaCommand(), 1300);
 			return;
@@ -399,7 +406,11 @@ export function activateYouTube(el, changed, label) {
 		if (done('command')) return;
 		log('pointer');
 		pressYouTube(el);
-		setTimeout(() => done('pointer') || log('nothing worked'), 1500);
+		setTimeout(() => {
+			if (done('pointer')) return;
+			log('nothing worked');
+			if (onFail) onFail();
+		}, 1500);
 	};
 	viaKeys();
 }
@@ -415,7 +426,8 @@ window.__ltCommands = (context) => {
 };
 
 /**
- * The screen itself. ctl: { home() – back to Loltube Home }.
+ * The screen itself. ctl: { home() – back to Loltube Home, answerOnYouTube(opts) – show YouTube's own
+ * screen for this one question }.
  * show({ reason, title, onDone, onBack, ignoreTexts }) keeps itself up to date while YouTube changes.
  */
 export function createScreen(ctl) {
@@ -470,12 +482,25 @@ export function createScreen(ctl) {
 				// its focus moving: a focused account tile shows the e-mail too.)
 				const root = shownRoot;
 				const title = shownTitle;
-				activateYouTube(b.el, () => !open || shownRoot !== root || shownTitle !== title || !b.el.isConnected, b.text);
+				activateYouTube(b.el, () => !open || shownRoot !== root || shownTitle !== title || !b.el.isConnected, b.text, () => {
+					if (open) toast('YouTube didn’t react. “Answer on YouTube’s screen” lets you use the remote there.', { icon: 'info', ms: 6000 });
+				});
 			});
 			btns.appendChild(el);
 			if (!first) first = el;
 			if (focusedText && focusedText === b.text) again = el;
 		});
+		if (ctl.answerOnYouTube) {
+			// When a button here doesn't get through: answer this one question on YouTube's own screen.
+			const yt = h('div', { class: 'lt-f lt-btn lt-screen-yt', data: { text: '__yt' } }, icon('youtube'), h('span', null, 'Answer on YouTube’s screen'));
+			onActivate(yt, () => {
+				const o = opts;
+				hide();
+				ctl.answerOnYouTube(o);
+			});
+			btns.appendChild(yt);
+			if (focusedText === '__yt') again = yt;
+		}
 		const back = h('div', { class: 'lt-f lt-btn lt-screen-back', data: { text: '__back' } }, icon('home'), h('span', null, opts.backLabel || 'Loltube Home'));
 		onActivate(back, () => goBack());
 		btns.appendChild(back);

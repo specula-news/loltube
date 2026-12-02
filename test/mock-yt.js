@@ -438,6 +438,7 @@
 		});
 	}
 	if (window.__mockLoggedOut) setTimeout(accountSelector, 600);
+	window.__mockShowAccounts = accountSelector;
 	function signInPage() {
 		let route = document.querySelector('yt-route');
 		if (!route) {

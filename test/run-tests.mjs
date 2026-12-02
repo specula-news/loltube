@@ -508,6 +508,23 @@ try {
 		const s2 = await page.evaluate(() => ({ screen: !!document.querySelector('.lt-screen.lt-visible'), pressed: window.__mockLog.filter((l) => l.pressed), steps: window.__ltPressLog }));
 		check('picking your account works (YouTube gets the remote\'s OK)', s2.pressed.some((p) => p.pressed === 'CHONK' && p.via === 'key'), JSON.stringify(s2));
 		check('the question closes when YouTube moves on', !s2.screen, JSON.stringify(s2));
+		// When Loltube's buttons don't get through: answer on YouTube's own screen, then back.
+		await page.evaluate(() => window.__mockShowAccounts());
+		await wait(page, 2500);
+		const yb = await page.evaluate(() => Array.from(document.querySelectorAll('.lt-screen-buttons .lt-btn')).map((b) => b.textContent.trim()));
+		check('"Answer on YouTube’s screen" is offered', yb.indexOf('Answer on YouTube’s screen') >= 0, JSON.stringify(yb));
+		await page.evaluate(() => {
+			const b = document.querySelector('.lt-screen-yt');
+			b.__ltActivate(b);
+		});
+		await wait(page, 500);
+		const shownYt = await page.evaluate(() => ({ own: document.documentElement.classList.contains('lt-own'), visible: !window.__gone(document.querySelector('ytlr-account-selector')) }));
+		check('YouTube’s own screen shows for that question', !shownYt.own && shownYt.visible, JSON.stringify(shownYt));
+		await key(page, 'ArrowDown'); // the remote now goes to YouTube: down to "Watch as guest"
+		await key(page, 'Enter');
+		await wait(page, 4500);
+		const backYt = await page.evaluate(() => ({ own: document.documentElement.classList.contains('lt-own'), home: !!document.querySelector('.lt-app.lt-visible'), pressed: window.__mockLog.filter((l) => l.pressed).map((l) => l.pressed + '/' + l.via) }));
+		check('answered there: back to Loltube by itself', backYt.own && backYt.home && backYt.pressed.indexOf('Watch as guest/key') >= 0, JSON.stringify(backYt));
 		// Sign in from Loltube: YouTube's code / QR screen, in Loltube's style.
 		await page.evaluate(() => window.__loltube.app.ctl.signIn());
 		await wait(page, 1200);
@@ -692,6 +709,63 @@ try {
 		await wait(page, 4500);
 		const q2 = await page.evaluate(() => document.getElementById('mock-player').getPlaybackQuality());
 		check('and keeps it there', q2 === 'hd1080', q2);
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 11. A card that stays selected plays a preview; OK carries on with sound ──
+	console.log('Previews');
+	{
+		const { page, context, errors } = await newPage(browser, { scale: SHOT_SCALE, config: { previewDelay: 2 } });
+		await wait(page, 2400);
+		await key(page, 'ArrowDown');
+		await key(page, 'ArrowRight');
+		await wait(page, 3600);
+		const p = await page.evaluate(() => {
+			const v = document.querySelector('#mock-player video');
+			return { previewing: !!document.querySelector('.lt-app.lt-visible.lt-previewing'), playing: !!(v && !v.paused), muted: !!(v && v.muted), hash: location.hash, videoShown: v && !window.__gone(v) };
+		});
+		check('a card that stays selected plays a muted preview behind Home', p.previewing && p.playing && p.muted && p.videoShown && /watch/.test(p.hash), JSON.stringify(p));
+		await shot(page, '27-preview');
+		const resolves = await page.evaluate(() => window.__mockLog.filter((l) => l.resolve && l.resolve.watchEndpoint).length);
+		const t0 = await page.evaluate(() => document.querySelector('#mock-player video').currentTime);
+		await key(page, 'Enter');
+		await wait(page, 800);
+		const q = await page.evaluate(() => {
+			const v = document.querySelector('#mock-player video');
+			return { player: !!document.querySelector('.lt-player.lt-visible'), muted: v.muted, t: v.currentTime, resolves: window.__mockLog.filter((l) => l.resolve && l.resolve.watchEndpoint).length };
+		});
+		check('OK carries on from the preview, with sound', q.player && !q.muted && q.t >= t0 && q.resolves === resolves, JSON.stringify(q) + ' t0=' + t0);
+		await key(page, 'Escape');
+		await wait(page, 300);
+		await key(page, 'Escape');
+		await wait(page, 700);
+		await key(page, 'ArrowUp'); // the banner
+		await key(page, 'ArrowUp'); // the menu: previews stop
+		await wait(page, 2600);
+		check('no preview while the menu is selected', await page.evaluate(() => !document.querySelector('.lt-previewing')));
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 12. TVs cut the edges off: Loltube keeps clear of them ──
+	console.log('Screen edges');
+	{
+		const native = { appVersion: 'test', tv: true, touch: false, car: false, screenInches: 0, viewport: 'device', prefs: {} };
+		const { page, context, errors } = await newPage(browser, { native, scale: SHOT_SCALE });
+		await wait(page, 2200);
+		await key(page, 'F1');
+		await wait(page, 400);
+		for (let i = 0; i < 16; i++) await key(page, 'ArrowDown');
+		await wait(page, 300);
+		const e = await page.evaluate(() => {
+			const f = document.querySelector('.lt-settings .lt-focus');
+			const r = f.getBoundingClientRect();
+			const nav = document.querySelector('.lt-set-head').getBoundingClientRect();
+			return { text: f.textContent, bottom: Math.round(r.bottom), limit: Math.round(innerHeight * 0.96), head: Math.round(nav.top) };
+		});
+		check('on a TV the last Settings section stays clear of the bottom edge', /Updates/.test(e.text) && e.bottom <= e.limit && e.head >= Math.round(1080 * 0.03), JSON.stringify(e));
+		await shot(page, '28-settings-tv-edges');
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}

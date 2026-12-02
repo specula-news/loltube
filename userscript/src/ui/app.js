@@ -8,7 +8,7 @@ import { guideEntries, onGuide } from '../features/guide.js';
 import { applyTheme, loadFonts } from '../theme.js';
 import { h, icon } from './dom.js';
 import { createStage, layer } from './stage.js';
-import { installInput, onPassiveKey, pushScope, setFocus } from './input.js';
+import { installInput, onPassiveKey, pushScope, setFocus, topScope } from './input.js';
 import { createHome } from './home.js';
 import { openDialog, prompt } from './dialog.js';
 import { menuItems, moveItem, updateItem, resetMenu, ICON_CHOICES } from './menu.js';
@@ -43,6 +43,10 @@ function applyOwn() {
 
 
 function showHome(opts) {
+	if (onYouTube) {
+		onYouTube = null;
+		applyOwn();
+	}
 	const fromPlayer = mode === 'player' || (player && player.isOpen());
 	mode = 'home';
 	handoff = null;
@@ -78,12 +82,93 @@ function play(cmd, info, opts) {
 	if (!own() || !id) return handOff(cmd);
 	if (opts && opts.after) afterPlayer = opts.after;
 	else if (mode !== 'player') afterPlayer = null; // "Up next" keeps where you came from
+	// The preview of this video is already playing: carry on from there, with sound.
+	const fromPreview = !!(preview && preview.playing && preview.videoId === id && yt.route().videoId === id && cmd.watchEndpoint.startTimeSeconds !== 0);
+	stopPreview(true);
+	clearTimeout(previewDetach);
 	mode = 'player';
 	handoff = null;
 	home.hide();
 	screen.hide();
 	player.open(Object.assign({ videoId: id }, info || {}));
+	if (fromPreview) {
+		const v = yt.video();
+		if (v) v.muted = false;
+		return;
+	}
 	if (!yt.resolve(cmd)) yt.go('/watch?v=' + encodeURIComponent(id) + (cmd.watchEndpoint.startTimeSeconds ? '&t=' + cmd.watchEndpoint.startTimeSeconds : ''));
+}
+
+// ── Previews: a card that stays selected plays (muted) behind Home ────────────────
+let preview = null; // { videoId, at, playing, lastT }
+let previewTimer = null;
+let previewOff = false; // YouTube asked something during a preview: no more previews this time
+let previewDetach = null;
+
+function homeScopeOf() {
+	const t = topScope();
+	return t && t.name === 'home' ? t : null;
+}
+
+function cardFocused(card) {
+	clearTimeout(previewTimer);
+	if (preview && (!card || card.videoId !== preview.videoId)) stopPreview();
+	if (!card || !card.videoId || card.kind === 'channel' || card.kind === 'playlist' || card.kind === 'short') return;
+	if (!config.get('previews') || previewOff || !own() || mode !== 'home') return;
+	if (preview && preview.videoId === card.videoId) return;
+	previewTimer = setTimeout(() => startPreview(card), Math.max(1, Number(config.get('previewDelay')) || 3) * 1000);
+}
+
+function startPreview(card) {
+	if (mode !== 'home' || !home.isVisible() || !homeScopeOf()) return;
+	const cmd = card.command && card.command.watchEndpoint ? card.command : { watchEndpoint: { videoId: card.videoId } };
+	clearTimeout(previewDetach);
+	preview = { videoId: card.videoId, at: Date.now(), playing: false, lastT: null };
+	document.documentElement.classList.add('lt-previewing');
+	if (!yt.resolve(cmd)) stopPreview();
+}
+
+/** Ends the preview; YouTube leaves the video page a moment later unless another preview starts. */
+function stopPreview(keepVideo) {
+	clearTimeout(previewTimer);
+	if (!preview) return;
+	preview = null;
+	home.setPreviewing(false);
+	document.documentElement.classList.remove('lt-previewing');
+	if (keepVideo) return;
+	const v = yt.video();
+	try {
+		if (v && !v.paused) v.pause();
+	} catch (e) {
+		/* ignore */
+	}
+	clearTimeout(previewDetach);
+	previewDetach = setTimeout(() => {
+		if (!preview && mode === 'home' && yt.route().kind === 'watch') detachYouTube();
+	}, 1500);
+}
+
+function watchPreview() {
+	if (!preview) return;
+	// Only while Home is what you look at (no menu, dialog or settings over it).
+	if (mode !== 'home' || !home.isVisible() || !homeScopeOf()) return stopPreview();
+	const v = yt.video();
+	const r = yt.route();
+	if (v && !config.get('previewSound')) v.muted = true;
+	// YouTube asks something (sign in, not a bot…): no previews for now, and no question either.
+	if (findInterrupt('player')) {
+		previewOff = true;
+		stopPreview();
+		return;
+	}
+	if (r.kind === 'watch' && r.videoId && r.videoId !== preview.videoId && Date.now() - preview.at > 2000) return stopPreview();
+	if (v && !v.paused && preview.lastT != null && v.currentTime !== preview.lastT && r.videoId === preview.videoId && !preview.playing) {
+		preview.playing = true;
+		home.setPreviewing(true);
+	}
+	if (v) preview.lastT = v.currentTime;
+	if ((v && v.ended) || Date.now() - preview.at > 90000) stopPreview();
+	else if (!preview.playing && Date.now() - preview.at > 15000) stopPreview(); // it never started
 }
 
 /** Loltube's search page; after a video picked there, Back returns to it. */
@@ -135,6 +220,32 @@ function showQuestion(context, extra) {
 			extra || {}
 		)
 	);
+}
+
+/**
+ * One of YouTube's questions on YouTube's own screen, with the remote going to YouTube, for when
+ * Loltube's buttons don't get through. Loltube comes back by itself once it's answered.
+ */
+let onYouTube = null; // { context, video, quiet }
+function answerOnYouTube(o) {
+	const video = player.isOpen() ? player.info() : null;
+	if (player.isOpen()) player.close();
+	home.hide();
+	mode = 'youtube';
+	handoff = null;
+	onYouTube = { context: (o && o.context) || 'start', video, at: Date.now(), quiet: 0 };
+	document.documentElement.classList.remove('lt-own');
+	toast('YouTube’s own screen: use the remote. Loltube comes back when it’s answered (green: back now).', { icon: 'youtube', ms: 7000 });
+}
+
+function backFromYouTube() {
+	const o = onYouTube;
+	onYouTube = null;
+	applyOwn();
+	if (o && o.video && yt.route().kind === 'watch') {
+		mode = 'player';
+		player.open(o.video);
+	} else showHome();
 }
 
 function signIn() {
@@ -258,6 +369,8 @@ const ctl = {
 	},
 
 	signIn: () => signIn(),
+
+	cardFocused: (card) => cardFocused(card),
 
 	openCard(card, opts) {
 		const cmd = card.command || {};
@@ -546,9 +659,18 @@ function watchRoutes() {
 	window.addEventListener('hashchange', tick);
 	setInterval(tick, 400);
 
+	setInterval(watchPreview, 300);
+
+	// Answered on YouTube's own screen: back to Loltube once YouTube stops asking.
+	setInterval(() => {
+		if (!onYouTube || Date.now() - onYouTube.at < 3000) return;
+		onYouTube.quiet = findInterrupt(onYouTube.context === 'player' ? 'player' : 'start') ? 0 : onYouTube.quiet + 1;
+		if (onYouTube.quiet >= 2) backFromYouTube();
+	}, 1000);
+
 	// Loltube-only: whenever YouTube asks something (who's watching, a dialog), show it Loltube's way.
 	setInterval(() => {
-		if (!own() || mode === 'youtube') return;
+		if (!own() || mode === 'youtube' || preview) return;
 		if (mode === 'home') pauseStrayVideo();
 		if (screen.isOpen()) return;
 		if (mode === 'player' && !player.started()) return; // the player asks by itself while it waits
@@ -565,7 +687,8 @@ function watchRoutes() {
 			return true;
 		}
 		if (key === 'green' && mode === 'youtube') {
-			showHome();
+			if (onYouTube) backFromYouTube();
+			else showHome();
 			return true;
 		}
 		if (key !== 'back' || mode !== 'youtube') return false;
@@ -657,7 +780,7 @@ export function startApp() {
 		interrupt: () => showQuestion('player'),
 		failed: (info) => videoFailed(info),
 	});
-	screen = createScreen({ home: () => showHome() });
+	screen = createScreen({ home: () => showHome(), answerOnYouTube: (o) => answerOnYouTube(o) });
 	applyOwn();
 	installHide(own);
 	config.onChange((key) => {

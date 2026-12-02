@@ -94,7 +94,9 @@ export function openRowChooser(current, onClose) {
 	d = openDialog({
 		title: 'Rows on Home',
 		icon: 'home',
-		subtitle: titles.length ? 'OK shows or hides a row.' : 'Open Home once so Loltube can see its rows.',
+		subtitle: titles.length
+			? 'OK shows or hides a row.'
+			: 'Home has no rows yet. Rows like “Recommended” and “Recently uploaded” come from your YouTube account: sign in first (Settings › Account & search).',
 		items: items(),
 		wide: true,
 		onClose,

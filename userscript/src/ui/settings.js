@@ -85,6 +85,13 @@ function sections() {
 			icon: 'tv',
 			options: [
 				{ key: 'uiScale', label: 'Interface size', hint: 'Bigger for car screens and phones', type: 'slider', values: ['auto'].concat(range(60, 220, 10)), format: (v) => (v === 'auto' ? 'Automatic' : v + '%') },
+				{
+					key: 'screenEdges',
+					label: 'Screen edges',
+					hint: 'Many TVs cut off the edges of the picture. More space keeps menus and buttons on the screen.',
+					type: 'choice',
+					choices: [['auto', 'Automatic'], [0, 'None'], [2, 'Small (2%)'], [4, 'Medium (4%)'], [6, 'Large (6%)'], [8, 'Larger (8%)'], [10, 'Largest (10%)']],
+				},
 				{ key: 'layoutMode', label: 'Layout', type: 'choice', choices: [['auto', 'Automatic'], ['tv', 'TV (wide)'], ['compact', 'Compact (small screens)']] },
 				{ key: 'touchControls', label: 'Touch buttons over videos', type: 'choice', choices: [['auto', 'When the screen is touch'], ['on', 'Always'], ['off', 'Never']] },
 				isAndroid && {
@@ -141,6 +148,9 @@ function sections() {
 					icon: 'tune',
 					run: () => openRowChooser([]),
 				},
+				{ key: 'previews', label: 'Preview a video when its card stays selected', hint: 'Plays behind Home. Previews count in your YouTube watch history.', type: 'toggle' },
+				{ key: 'previewDelay', label: 'Preview starts after', type: 'choice', choices: [1, 2, 3, 5, 8].map((v) => [v, v + (v === 1 ? ' second' : ' seconds')]) },
+				{ key: 'previewSound', label: 'Sound in previews', type: 'toggle' },
 				{ key: 'rowRefresh', label: 'Refresh card at the end of rows', hint: 'Get new videos and start the row again', type: 'toggle' },
 				{ label: 'Rows hidden on other pages', hint: () => ((config.get('hiddenRows') || []).length ? (config.get('hiddenRows') || []).join(', ') : 'None'), type: 'action', icon: 'show', run: () => hiddenRowsDialog() },
 				{ label: 'Reset row order', type: 'action', icon: 'reset', run: () => { config.set('rowOrder', []); message('Row order reset', 'Rows are back in YouTube’s order.'); } },

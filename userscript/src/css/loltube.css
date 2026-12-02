@@ -2511,3 +2511,80 @@ html.lt-own.lt-no-video video {
 	border-color: var(--accent);
 	background: var(--accent-dim);
 }
+
+/* ── Screen edges (Settings › Screen & touch): TVs cut the picture's edges off ─────────
+   Backgrounds still fill the screen; menus, buttons and text keep clear of the edges. */
+.lt-frame {
+	left: var(--safe-x, 0px);
+	top: var(--safe-y, 0px);
+	right: var(--safe-x, 0px);
+	bottom: var(--safe-y, 0px);
+}
+.lt-theme-frame .lt-frame {
+	left: calc(20px + var(--safe-x, 0px));
+	top: calc(18px + var(--safe-y, 0px));
+	right: calc(20px + var(--safe-x, 0px));
+	bottom: calc(18px + var(--safe-y, 0px));
+}
+.lt-settings,
+.lt-search,
+.lt-screen,
+.lt-backdrop {
+	padding: var(--safe-y, 0px) var(--safe-x, 0px);
+}
+.lt-set-side,
+.lt-set-body {
+	padding-bottom: 90px;
+}
+.lt-pl-top {
+	padding: calc(56px + var(--safe-y, 0px)) calc(80px + var(--safe-x, 0px)) 120px;
+}
+.lt-pl-bottom {
+	padding: 140px calc(80px + var(--safe-x, 0px)) calc(46px + var(--safe-y, 0px));
+}
+.lt-pl-end {
+	padding: calc(90px + var(--safe-y, 0px)) calc(100px + var(--safe-x, 0px)) calc(50px + var(--safe-y, 0px));
+}
+.lt-pl-sbpill {
+	right: calc(80px + var(--safe-x, 0px));
+}
+.lt-compact .lt-pl-top {
+	padding: calc(40px + var(--safe-y, 0px)) calc(50px + var(--safe-x, 0px)) 100px;
+}
+.lt-compact .lt-pl-bottom {
+	padding: 110px calc(50px + var(--safe-x, 0px)) calc(36px + var(--safe-y, 0px));
+}
+.lt-screen-box {
+	max-height: calc(var(--lt-h) - 120px - 2 * var(--safe-y, 0px));
+}
+
+/* ── Preview behind Home (a card stayed selected) ───────────────────────────── */
+.lt-preview-shade {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 0.6s;
+	background: linear-gradient(to top, var(--bg) 0%, rgba(0, 0, 0, 0.72) 42%, rgba(0, 0, 0, 0.18) 72%, rgba(0, 0, 0, 0.5) 100%),
+		linear-gradient(to right, rgba(0, 0, 0, 0.55), transparent 55%);
+}
+.lt-app.lt-previewing {
+	background: transparent;
+	transition: background-color 0.6s;
+}
+.lt-app.lt-previewing .lt-bg,
+.lt-app.lt-previewing .lt-hero-art,
+.lt-app.lt-previewing .lt-hero-scrim {
+	opacity: 0;
+	transition: opacity 0.6s;
+}
+.lt-app.lt-previewing .lt-preview-shade {
+	opacity: 1;
+}
+.lt-app.lt-previewing .lt-hero {
+	background: transparent;
+	border-color: transparent;
+}

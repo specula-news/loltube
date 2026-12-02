@@ -171,7 +171,7 @@ export function initPlayer() {
 			const rate = wantedRate();
 			if (Math.abs(rate - 1) > 0.01) {
 				setRate(rate);
-				showSpeed(rate);
+				if (!document.documentElement.classList.contains('lt-previewing')) showSpeed(rate);
 			}
 		}
 		if (!v.paused) applyQuality(r.videoId);

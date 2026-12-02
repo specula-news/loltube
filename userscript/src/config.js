@@ -9,6 +9,7 @@ export const DEFAULTS = {
 
 	// ── Screen & touch (TVs, car screens, phones) ──
 	uiScale: 'auto', // 'auto' or a % (bigger = everything larger; car screens like ~130)
+	screenEdges: 'auto', // space kept free at the screen's edges, in %: 'auto' (TVs 4) or 0–10 (TVs cut the edges off)
 	layoutMode: 'auto', // auto | tv | compact (narrow screens: icon-only menu, smaller banner)
 	touchControls: 'auto', // auto | on | off (big on-screen buttons over the video)
 
@@ -51,6 +52,9 @@ export const DEFAULTS = {
 	newRows: true, // Home: show rows YouTube adds that aren't in rowChoice yet
 	knownHomeRows: [], // row titles seen on Home (for the chooser)
 	rowRefresh: true, // a Refresh card at the end of each row
+	previews: true, // a card that stays selected plays a preview behind Home
+	previewDelay: 3, // seconds
+	previewSound: false,
 	rowOrder: [], // row titles moved up/down by the user
 
 	// ── Floating widgets (Layout editor) ──

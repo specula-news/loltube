@@ -42,6 +42,13 @@ function interfaceScale() {
 	return 1;
 }
 
+/** Space (%) kept free at the screen's edges: TVs often cut the edges of the picture off. */
+function edgePercent() {
+	const pref = config.get('screenEdges');
+	if (pref !== 'auto' && pref !== undefined && pref !== null) return Math.max(0, Math.min(15, Number(pref) || 0));
+	return nativeSettings.tv ? 4 : 0;
+}
+
 function measure() {
 	const vw = window.innerWidth || document.documentElement.clientWidth || 1920;
 	const vh = window.innerHeight || document.documentElement.clientHeight || 1080;
@@ -52,7 +59,17 @@ function measure() {
 	const layout = config.get('layoutMode');
 	const portrait = vh > vw;
 	const compact = layout === 'compact' || (layout !== 'tv' && (width < 1500 || portrait));
-	metrics = { width: Math.round(width), height: Math.round(designHeight), scale, compact, portrait, touch: isTouchDevice() };
+	const edge = edgePercent();
+	metrics = {
+		width: Math.round(width),
+		height: Math.round(designHeight),
+		scale,
+		compact,
+		portrait,
+		touch: isTouchDevice(),
+		safeX: Math.round((width * edge) / 100),
+		safeY: Math.round((designHeight * edge) / 100),
+	};
 	return metrics;
 }
 
@@ -67,6 +84,8 @@ function applyMetrics() {
 	stageEl.classList.toggle('lt-touch', m.touch);
 	stageEl.style.setProperty('--lt-w', m.width + 'px');
 	stageEl.style.setProperty('--lt-h', m.height + 'px');
+	stageEl.style.setProperty('--safe-x', m.safeX + 'px');
+	stageEl.style.setProperty('--safe-y', m.safeY + 'px');
 	for (const fn of resizeListeners.slice()) {
 		try {
 			fn(m);
@@ -89,7 +108,7 @@ export function createStage() {
 	window.addEventListener('resize', () => applyMetrics());
 	window.addEventListener('orientationchange', () => setTimeout(applyMetrics, 200));
 	config.onChange((key) => {
-		if (key === 'uiScale' || key === 'layoutMode' || key === 'touchControls' || key === '*') applyMetrics();
+		if (key === 'uiScale' || key === 'layoutMode' || key === 'touchControls' || key === 'screenEdges' || key === '*') applyMetrics();
 	});
 	// YouTube may rebuild <body>; keep the stage attached and on top.
 	setInterval(() => {

@@ -65,7 +65,7 @@ function onTime() {
 			if (c.inside === s.UUID) continue;
 			c.inside = s.UUID;
 			v.currentTime = Math.min(end, v.duration || end);
-			if (config.get('sbToast')) toast('Skipped: ' + ((CATEGORIES[s.category] || {}).name || s.category), { icon: 'skip', kind: 'sb' });
+			if (config.get('sbToast') && !document.documentElement.classList.contains('lt-previewing')) toast('Skipped: ' + ((CATEGORIES[s.category] || {}).name || s.category), { icon: 'skip', kind: 'sb' });
 			return;
 		}
 	}
