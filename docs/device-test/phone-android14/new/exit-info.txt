@@ -1,0 +1,12 @@
+ACTIVITY MANAGER PROCESS EXIT INFO (dumpsys activity exit-info)
+Last Timestamp of Persistence Into Persistent Storage: 1970-01-01 00:00:00.000
+  package: app.loltube.tv
+    Historical Process Exit for uid=10192
+        ApplicationExitInfo #0:
+          timestamp=2026-12-02 08:32:43.538 pid=3042 realUid=99000 packageUid=10192 definingUid=10134 user=0
+          process=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0 reason=1 (EXIT_SELF) subreason=17 (ISOLATED NOT NEEDED) status=0
+          importance=400 pss=86MB rss=204MB description=isolated not needed state=empty trace=null
+        ApplicationExitInfo #1:
+          timestamp=2026-12-02 08:32:43.501 pid=2857 realUid=10192 packageUid=10192 definingUid=10192 user=0
+          process=app.loltube.tv reason=12 (DEPENDENCY DIED) subreason=0 (UNKNOWN) status=0
+          importance=100 pss=71MB rss=231MB description=depends on provider com.google.android.gms/.fonts.provider.FontsProvider in dying proc com.google.android.gms.persistent (adj -10000) state=empty trace=null
