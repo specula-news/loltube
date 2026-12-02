@@ -1,5 +1,5 @@
-apk: loltube-v1.0.7-release.apk
+apk: loltube-v1.0.8-release.apk
 android: 11 (API 30)
 webview: versionName=83.0.4103.106
-running: 3803
-top:     mResumedActivity: ActivityRecord{441ac9f u0 app.loltube.tv/.MainActivity t9}
+running: 3785
+top:     mResumedActivity: ActivityRecord{ce1085b u0 app.loltube.tv/.MainActivity t9}
