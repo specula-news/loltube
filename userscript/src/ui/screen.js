@@ -167,6 +167,16 @@ export function readYouTubeScreen(context) {
 	return { root: target, texts, images, actions: actions.filter((a) => a.text || a.images.length), focused, nodes: count };
 }
 
+/** YouTube's "who's watching" page has pictures and buttons but no heading: Loltube adds one. */
+function fallbackTitle(root) {
+	const tag = (root && root.tagName) || '';
+	if (/account/i.test(tag)) return 'Who’s watching?';
+	if (/welcome/i.test(tag)) return 'Welcome to YouTube';
+	if (/sign-?in/i.test(tag)) return 'Sign in to YouTube';
+	if (/error/i.test(tag)) return 'Something went wrong';
+	return '';
+}
+
 /** Turns what YouTube shows into a Loltube screen description, or null when nothing needs you. */
 export function describe(snap, opts) {
 	if (!snap) return null;
@@ -187,7 +197,7 @@ export function describe(snap, opts) {
 	const lines = texts.filter((t) => t !== title && t !== code).map((t) => t.text);
 	const qr = snap.images.find((i) => i.qr) || snap.images.find((i) => i.square && i.w >= 120) || null;
 	return {
-		title: title ? title.text : '',
+		title: title ? title.text : fallbackTitle(snap.root),
 		lines,
 		code: code ? code.text : null,
 		qr: qr ? qr.src : null,

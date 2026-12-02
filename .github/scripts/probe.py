@@ -80,6 +80,8 @@ PROBE = r"""
   } catch (e) { r.homeDirectErr = String(e); }
   try { r.loggedIn = window.ytcfg.get('LOGGED_IN'); } catch (e) {}
   r.loltubeHomeVisible = !!document.querySelector('.lt-app.lt-visible');
+  r.ltStartedOk = !!(window.__loltube && window.__loltube.started);
+  r.ltErrors = (window.__loltube && window.__loltube.errors) || [];
   try { r.loltubeError = (document.querySelector('.lt-status, .lt-error, [class*="lt-err"]') || {}).textContent || null; } catch (e) {}
   try { r.bodyText = document.body.innerText.slice(0, 400); } catch (e) {}
   try { r.dom = (() => {
@@ -139,6 +141,8 @@ PLAYBACK = r"""
     };
   } catch (e) { r.mseErr = String(e); }
   r.loltubeHomeVisible = !!document.querySelector('.lt-app.lt-visible');
+  r.ltStartedOk = !!(window.__loltube && window.__loltube.started);
+  r.ltErrors = (window.__loltube && window.__loltube.errors) || [];
   r.ltOwn = document.documentElement.classList.contains('lt-own');
   r.ltPlayer = !!document.querySelector('.lt-player.lt-visible');
   r.ltStarted = !!document.querySelector('.lt-player.lt-pl-started');

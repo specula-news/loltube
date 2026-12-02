@@ -92,7 +92,8 @@ async function newPage(browser, opts) {
 		if (cfg.wrap) window.__mockWrap = true;
 		if (cfg.loggedOut) window.__mockLoggedOut = true;
 		if (cfg.blocked) window.__mockBlocked = true;
-	}, { config: opts.config || null, boot: opts.boot || null, wrap: !!opts.wrap, loggedOut: !!opts.loggedOut, blocked: !!opts.blocked });
+		if (cfg.native) window.__LOLTUBE_NATIVE__ = cfg.native;
+	}, { config: opts.config || null, boot: opts.boot || null, wrap: !!opts.wrap, loggedOut: !!opts.loggedOut, blocked: !!opts.blocked, native: opts.native || null });
 	await page.addInitScript(mock);
 	await page.addInitScript(script);
 	await page.goto('https://www.youtube.com/tv');
@@ -430,8 +431,24 @@ try {
 		await context.close();
 	}
 
-	// ── 7. Newer YouTube builds, nobody signed in ──
+	// ── 7. Newer YouTube builds, nobody signed in, an Android TV ──
 	console.log('YouTube variants');
+	{
+		// The Android TV app: 4K picture mode, script injected before the page has an <html> element.
+		const native = { appVersion: 'test', tv: true, touch: false, car: false, screenInches: 0, viewport: '4k', prefs: { viewport: '4k', ua: 'default' } };
+		const { page, context, errors } = await newPage(browser, { native, viewport: { width: 980, height: 551 } });
+		await wait(page, 2500);
+		const tv = await page.evaluate(() => ({
+			started: !!(window.__loltube && window.__loltube.started),
+			errors: (window.__loltube && window.__loltube.errors) || [],
+			home: !!document.querySelector('.lt-app.lt-visible'),
+			viewport: (document.querySelector('meta[name="viewport"]') || { getAttribute: () => null }).getAttribute('content'),
+		}));
+		check('Android TV (4K picture mode): Loltube starts', tv.started && tv.home && !tv.errors.length, JSON.stringify(tv));
+		check('Android TV: YouTube laid out as a 4K screen', tv.viewport === 'width=3840', tv.viewport);
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
 	{
 		const { page, context, errors } = await newPage(browser, { wrap: true });
 		await wait(page, 2500);
