@@ -2,6 +2,6 @@ Starting: Intent { act=android.intent.action.VIEW dat=https://www.youtube.com/..
 Status: ok
 LaunchState: COLD
 Activity: app.loltube.tv/.MainActivity
-TotalTime: 915
-WaitTime: 917
+TotalTime: 512
+WaitTime: 514
 Complete

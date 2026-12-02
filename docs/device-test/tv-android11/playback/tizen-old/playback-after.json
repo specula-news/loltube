@@ -1,0 +1,62 @@
+{
+ "url": "https://www.youtube.com/tv#/",
+ "ua": "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/6.0 TV Safari/538.1",
+ "first": {
+  "paused": true,
+  "time": 0,
+  "readyState": 0,
+  "network": 0,
+  "error": null,
+  "size": "0x0",
+  "src": ""
+ },
+ "second": {
+  "paused": true,
+  "time": 0,
+  "readyState": 0,
+  "network": 0,
+  "error": null,
+  "size": "0x0",
+  "src": ""
+ },
+ "playing": false,
+ "playerState": 5,
+ "videoData": {
+  "id": "aqz-KE-bpKQ",
+  "title": "",
+  "errorCode": null
+ },
+ "mse": {
+  "vp9": true,
+  "vp9_4k": true,
+  "h264": true,
+  "av1": true,
+  "opus": true,
+  "aac": true
+ },
+ "loltubeHomeVisible": false,
+ "ltStartedOk": true,
+ "ltErrors": [],
+ "ltOwn": true,
+ "ltPlayer": true,
+ "ltStarted": false,
+ "ltScreen": false,
+ "ltScreenText": "YouTubeSomething went wrongThis content isn\u2019t available.BackBack to Home",
+ "ltRead": null,
+ "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n13:06\n0:00\n10\n10",
+ "dom": [
+  [
+   13,
+   "yt-icon",
+   "",
+   "OGD4kf cVqGUe ieYpu wFZPnb",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "120,744,72,72",
+   ""
+  ]
+ ]
+}
