@@ -1,0 +1,455 @@
+// The conductor: decides whether you see Loltube Home or YouTube's own screens, hands videos
+// to YouTube's player and brings you back to Loltube Home afterwards.
+import * as config from '../config.js';
+import * as yt from '../yt.js';
+import { isAndroid, exitApp } from '../platform.js';
+import { guideEntries, onGuide } from '../features/guide.js';
+import { applyTheme, loadFonts } from '../theme.js';
+import { h, icon } from './dom.js';
+import { createStage, layer } from './stage.js';
+import { installInput, onPassiveKey, pushScope, setFocus } from './input.js';
+import { createHome } from './home.js';
+import { openDialog, prompt } from './dialog.js';
+import { menuItems, moveItem, updateItem, resetMenu, ICON_CHOICES } from './menu.js';
+import { toast, updateFloating, refreshClocks } from './widgets.js';
+import { openSettings } from './settings.js';
+import { openJellyfin } from './jellyfin.js';
+import { initTouch } from './touch.js';
+import { checkUpdatesOnStart } from './updates.js';
+
+let home = null;
+let mode = 'home'; // 'home' = Loltube Home on screen, 'youtube' = YouTube's own screens
+let handoff = null; // { at, sawAway, back: 'home' | null }
+
+function showHome(opts) {
+	mode = 'home';
+	handoff = null;
+	home.show(opts);
+	pauseStrayVideo();
+}
+
+function showYouTube(returnToHome) {
+	mode = 'youtube';
+	home.hide();
+	handoff = { at: Date.now(), sawAway: false, back: returnToHome ? 'home' : null };
+}
+
+/** YouTube TV may start a preview video behind Loltube Home; keep it quiet. */
+function pauseStrayVideo() {
+	const v = yt.video();
+	if (v && !v.paused && yt.route().kind !== 'watch') {
+		try {
+			v.pause();
+		} catch (e) {
+			/* ignore */
+		}
+	}
+}
+
+/** Gives a YouTube command (play this video, open that page) to YouTube. */
+function handOff(cmd) {
+	showYouTube(true);
+	if (yt.resolve(cmd)) return;
+	const id = cmd && cmd.watchEndpoint && cmd.watchEndpoint.videoId;
+	if (id) yt.go('/watch?v=' + encodeURIComponent(id));
+	else {
+		showHome();
+		toast("YouTube isn't ready yet. Try again in a moment.", { icon: 'info' });
+	}
+}
+
+function searchEndpoint() {
+	const g = guideEntries().find((e) => e.key === 'search');
+	return g ? g.endpoint : null;
+}
+
+const ctl = {
+	menuSelect(m) {
+		if (m.page) {
+			if (home.currentPage() === m.id && !home.inSubPage()) {
+				home.reload();
+				return;
+			}
+			home.openPage(m.id);
+			return;
+		}
+		if (m.action === 'settings') return ctl.openSettings();
+		if (m.action === 'search') return ctl.search();
+		if (m.action === 'jellyfin') return openJellyfin();
+		if (m.action === 'classic') return ctl.openClassic();
+		if (m.action === 'handoff' && m.endpoint) return handOff(m.endpoint);
+	},
+
+	search() {
+		const ep = searchEndpoint();
+		showYouTube(true);
+		if (!(ep && yt.resolve(ep))) yt.go('/search');
+	},
+
+	openCard(card, opts) {
+		const cmd = card.command || {};
+		if (cmd.browseEndpoint && (card.kind === 'channel' || card.kind === 'playlist' || !cmd.watchEndpoint)) {
+			home.openBrowse(card.title, cmd.browseEndpoint);
+			return;
+		}
+		if (opts && opts.fromStart && cmd.watchEndpoint) {
+			const copy = JSON.parse(JSON.stringify(cmd));
+			copy.watchEndpoint.startTimeSeconds = 0;
+			handOff(copy);
+			return;
+		}
+		handOff(cmd);
+	},
+
+	cardMenu(card) {
+		const row = rowTitleOf(card);
+		const items = [
+			{ label: card.progress > 0 ? 'Resume' : 'Play', icon: 'play', onSelect: () => ctl.openCard(card) },
+		];
+		if (card.progress > 0) items.push({ label: 'Play from the start', icon: 'replay', onSelect: () => ctl.openCard(card, { fromStart: true }) });
+		if (row) {
+			items.push({ label: 'Move this row up', icon: 'up', hint: row, onSelect: () => moveRow(row, -1) });
+			items.push({ label: 'Move this row down', icon: 'down', hint: row, onSelect: () => moveRow(row, 1) });
+			items.push({
+				label: 'Hide this row',
+				icon: 'hide',
+				hint: row,
+				onSelect: () => {
+					const hidden = config.get('hiddenRows') || [];
+					if (hidden.indexOf(row) < 0) hidden.push(row);
+					config.set('hiddenRows', hidden);
+					home.refresh();
+					toast('Row hidden. Settings › Home & cards › Hidden rows brings it back.', { icon: 'hide' });
+				},
+			});
+		}
+		openDialog({ title: card.title, subtitle: [card.line1, card.line2].filter(Boolean).join('  •  '), items });
+	},
+
+	menuEdit(m, el) {
+		openMenuEditor(m, el);
+	},
+
+	homeBack() {
+		if (home.inSubPage()) {
+			home.back();
+			return;
+		}
+		const focused = home.el.querySelector('.lt-focus');
+		const inMenu = focused && focused.classList.contains('lt-nav-item');
+		if (home.currentPage() !== 'home') {
+			home.openPage('home');
+			return;
+		}
+		if (!inMenu) {
+			home.focusMenuItem('home');
+			return;
+		}
+		askExit();
+	},
+
+	openSettings() {
+		openSettings({
+			onClose: () => {
+				refreshClocks();
+				home.refresh();
+			},
+			openClassic: () => ctl.openClassic(),
+			editMenuItem: (m) => openMenuEditor(m, null),
+		});
+	},
+
+	openClassic() {
+		showYouTube(false);
+		toast('Classic YouTube. Back on its Home brings you to Loltube again.', { icon: 'youtube', ms: 4500 });
+	},
+
+	openInClassic(pageId) {
+		const m = menuItems().find((x) => x.id === pageId);
+		if (m && m.page) handOff({ browseEndpoint: { browseId: m.page.browseId, params: m.page.params || undefined } });
+		else ctl.openClassic();
+	},
+};
+
+function rowTitleOf(card) {
+	const el = home.el.querySelector('.lt-card.lt-focus');
+	const row = el && el.closest('.lt-row');
+	const r = row && row.__row;
+	const t = r && (r.source ? r.source.title : r.title);
+	return t || null;
+}
+
+function moveRow(title, dir) {
+	// Order = the titles on screen now, with this one moved.
+	const titles = [];
+	home.el.querySelectorAll('.lt-row').forEach((row) => {
+		const r = row.__row;
+		const t = r && (r.source ? r.source.title : r.title);
+		if (t && titles.indexOf(t) < 0) titles.push(t);
+	});
+	const i = titles.indexOf(title);
+	const j = i + dir;
+	if (i < 0 || j < 0 || j >= titles.length) return;
+	titles[i] = titles[j];
+	titles[j] = title;
+	config.set('rowOrder', titles);
+	home.refresh();
+}
+
+function askExit() {
+	openDialog({
+		title: 'Exit Loltube?',
+		icon: 'exit',
+		buttons: [
+			{ label: 'Exit', primary: true, onSelect: () => exitApp() },
+			{ label: 'Classic YouTube', onSelect: () => ctl.openClassic() },
+			{ label: 'Cancel' },
+		],
+	});
+}
+
+// ── Menu editor (hold OK on a menu item) ──────────────────────────────────────────
+function openMenuEditor(m) {
+	const hidden = menuItems().filter((x) => x.hidden);
+	const items = [
+		{ label: 'Move', icon: 'move', hint: config.get('menuPosition') === 'left' ? 'Then ▲ ▼, OK when done' : 'Then ◀ ▶, OK when done', onSelect: () => startMove(m.id) },
+		{
+			label: 'Rename',
+			icon: 'edit',
+			hint: m.label !== m.defaultLabel ? 'Original: ' + m.defaultLabel : null,
+			onSelect: () =>
+				prompt('Rename "' + m.label + '"', m.label, (v) => {
+					updateItem(m.id, { label: v || m.defaultLabel });
+					home.renderNav();
+					home.focusMenuItem(m.id);
+				}, { resetLabel: 'Original name' }),
+		},
+		{ label: 'Change icon', icon: m.icon, onSelect: () => pickIcon(m) },
+		{
+			label: m.iconOnly ? 'Show the name' : 'Icon only',
+			icon: 'tune',
+			onSelect: () => {
+				updateItem(m.id, { iconOnly: !m.iconOnly });
+				home.renderNav();
+				home.focusMenuItem(m.id);
+			},
+		},
+	];
+	if (m.id !== 'settings') {
+		items.push({
+			label: 'Hide',
+			icon: 'hide',
+			onSelect: () => {
+				updateItem(m.id, { hidden: true });
+				home.renderNav();
+				home.focusMenuItem('home');
+				toast('"' + m.label + '" hidden. Hold OK on any menu item › Show hidden items.', { icon: 'hide' });
+			},
+		});
+	}
+	if (hidden.length) {
+		items.push({ label: 'Show hidden items', icon: 'show', hint: hidden.map((x) => x.label).join(', '), onSelect: () => showHidden() });
+	}
+	items.push({
+		label: 'Reset the menu',
+		icon: 'reset',
+		danger: true,
+		onSelect: () => {
+			resetMenu();
+			home.renderNav();
+			home.focusMenuItem('home');
+		},
+	});
+	openDialog({ title: m.label, icon: m.icon, items });
+}
+
+function showHidden() {
+	const hidden = menuItems().filter((x) => x.hidden);
+	openDialog({
+		title: 'Hidden menu items',
+		items: hidden.map((x) => ({
+			label: x.label,
+			icon: x.icon,
+			hint: 'Show in the menu again',
+			onSelect: () => {
+				updateItem(x.id, { hidden: false });
+				home.renderNav();
+				home.focusMenuItem(x.id);
+			},
+		})),
+	});
+}
+
+function pickIcon(m) {
+	const grid = h('div', { class: 'lt-icon-grid lt-scrolly' });
+	let d = null;
+	for (const name of ICON_CHOICES) {
+		const cell = h('div', { class: 'lt-f lt-icon-cell' + (name === m.icon ? ' lt-selected lt-default' : '') }, icon(name));
+		cell.addEventListener('click', () => choose(name));
+		cell.__ltActivate = () => choose(name);
+		grid.appendChild(cell);
+	}
+	function choose(name) {
+		updateItem(m.id, { icon: name });
+		d.close();
+		home.renderNav();
+		home.focusMenuItem(m.id);
+	}
+	d = openDialog({ title: 'Icon for "' + m.label + '"', body: grid, wide: true });
+	const sel = grid.querySelector('.lt-selected') || grid.firstChild;
+	d.focus(sel);
+}
+
+function startMove(id) {
+	const left = config.get('menuPosition') === 'left';
+	const mark = () => {
+		const el = home.el.querySelector('.lt-nav-item[data-id="' + id + '"]');
+		if (el) {
+			el.classList.add('lt-moving');
+			setFocus(home.el, el);
+		}
+	};
+	mark();
+	const close = pushScope({
+		name: 'menu-move',
+		onKey(key) {
+			const back = left ? 'up' : 'left';
+			const fwd = left ? 'down' : 'right';
+			if (key === back || key === fwd) {
+				moveItem(id, key === fwd ? 1 : -1);
+				home.renderNav();
+				mark();
+			} else if (key === 'ok' || key === 'back' || key === 'longok') {
+				close();
+				const el = home.el.querySelector('.lt-moving');
+				if (el) el.classList.remove('lt-moving');
+				home.focusMenuItem(id);
+			}
+		},
+	});
+	toast(left ? 'Move with ▲ ▼, press OK when done' : 'Move with ◀ ▶, press OK when done', { icon: 'move' });
+}
+
+// ── Watching YouTube's screens ──────────────────────────────────────────────────
+function watchRoutes() {
+	let lastKind = null;
+	const tick = () => {
+		const r = yt.route();
+		if (r.kind !== lastKind) {
+			lastKind = r.kind;
+			updateFloating({ watching: r.kind === 'watch' });
+		}
+		if (mode !== 'youtube' || !handoff) return;
+		if (r.kind !== 'home') {
+			if (!handoff.first) handoff.first = r.kind;
+			handoff.sawAway = true;
+		}
+		if (handoff.back !== 'home') return;
+		if (handoff.sawAway && r.kind === 'home') showHome();
+		// Left the player (Back, or the video ended): Loltube Home again.
+		else if (handoff.first === 'watch' && r.kind !== 'watch' && r.kind !== 'search') showHome();
+		// YouTube never opened what we asked for.
+		else if (!handoff.sawAway && Date.now() - handoff.at > 8000) showHome();
+	};
+	window.addEventListener('hashchange', tick);
+	setInterval(tick, 400);
+
+	onPassiveKey((key) => {
+		// Colour buttons work on YouTube's screens too: red = Loltube settings, green = Loltube Home.
+		if (key === 'red' || key === 'menu') {
+			if (mode !== 'home') showHome();
+			ctl.openSettings();
+			return true;
+		}
+		if (key === 'green' && mode === 'youtube') {
+			showHome();
+			return true;
+		}
+		if (key !== 'back' || mode !== 'youtube') return false;
+		// Back on YouTube's Home goes to Loltube Home (instead of YouTube's "Exit?" question).
+		if (yt.route().kind === 'home' && config.get('startIn') === 'home') {
+			showHome();
+			return true;
+		}
+		return false;
+	});
+}
+
+function startupScreen() {
+	// While YouTube starts, Loltube Home shows its loading cards. If YouTube needs you to
+	// sign in or pick an account first, it gets the screen until it reaches its Home.
+	const started = Date.now();
+	const t = setInterval(() => {
+		if (Date.now() - started > 20000) return clearInterval(t);
+		const r = yt.route();
+		if (mode === 'home' && /sign|account|identity|onboard|welcome|select|consent/i.test(r.path)) {
+			showYouTube(true);
+			handoff.sawAway = true;
+		}
+	}, 500);
+}
+
+function customAction(action) {
+	if (action === 'LOLTUBE_HOME') showHome({ focusMenu: false });
+	else if (action === 'LOLTUBE_SETTINGS') {
+		if (mode !== 'home') showHome();
+		ctl.openSettings();
+	}
+}
+
+export function startApp() {
+	createStage();
+	applyTheme();
+	loadFonts();
+	installInput();
+	home = createHome(ctl);
+	initTouch({ showHome: () => showHome(), mode: () => mode });
+
+	config.onChange((key) => {
+		if (key === '*' || /^(theme|custom|font|displayFont|textScale|corners|animations|glow|blur|menuScale|iconScale|cardScale|heroScale|focusZoom|rowTitleScale|classicColors)/.test(key)) applyTheme();
+	});
+
+	window.addEventListener('loltube:refresh-home', () => {
+		if (home.isVisible()) home.refresh();
+	});
+	window.addEventListener('loltube:layout-changed', () => {
+		if (home.isVisible()) home.renderNav();
+	});
+	config.onChange((key) => {
+		if (/^(menu|menuPosition|menuLabels|clock|clock24h)$/.test(key) && home.isVisible()) home.renderNav();
+	});
+
+	onGuide(() => {
+		if (home.isVisible()) home.renderNav();
+	});
+	yt.whenReady(60000).then((ok) => {
+		if (!ok) return;
+		yt.patchResolveCommand(customAction);
+		// Fetch YouTube's menu once so Loltube's menu knows the extra pages.
+		if (!guideEntries().length) yt.guide().catch(() => {});
+	});
+
+	watchRoutes();
+	if (config.get('startIn') === 'classic') showYouTube(false);
+	else {
+		showHome();
+		startupScreen();
+	}
+	if (!config.get('welcomeShown')) {
+		setTimeout(() => {
+			toast('Welcome to Loltube! Hold OK on a menu item to move, rename or hide it.', { icon: 'star', ms: 6000 });
+			config.set('welcomeShown', true);
+		}, 4000);
+	}
+	if (isAndroid) setTimeout(checkUpdatesOnStart, 8000);
+	return { home, showHome, ctl };
+}
+
+// For the Back button outside a Loltube screen (used by touch controls).
+export function sendBackToYouTube() {
+	const opts = { key: 'Escape', code: 'Escape', keyCode: 27, which: 27, bubbles: true, cancelable: true };
+	document.dispatchEvent(new KeyboardEvent('keydown', opts));
+	document.dispatchEvent(new KeyboardEvent('keyup', opts));
+}
+
+export { layer, icon };

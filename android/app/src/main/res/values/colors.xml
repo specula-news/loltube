@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lolish amber, from Lolish's Project. -->
+<resources>
+	<color name="loltube_bg">#FF131110</color>
+	<color name="loltube_surface">#FF1D1A16</color>
+	<color name="loltube_accent">#FFF0A63A</color>
+	<color name="loltube_text">#FFF5EDDD</color>
+	<color name="loltube_text_2">#FFB3A895</color>
+</resources>

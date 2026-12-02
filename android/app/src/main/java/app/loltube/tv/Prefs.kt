@@ -1,0 +1,57 @@
+package app.loltube.tv
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/**
+ * The few settings the app itself needs before YouTube loads (everything else lives in
+ * Loltube's own settings inside the page). Loltube's Settings page edits these through the bridge.
+ */
+class Prefs(context: Context, private val isTv: Boolean) {
+	private val sp: SharedPreferences = context.getSharedPreferences("loltube", Context.MODE_PRIVATE)
+
+	/** "4k" (YouTube offers 4K), "hd" (lays YouTube out as 1080p) or "device" (the screen as it is). */
+	var viewport: String
+		get() = sp.getString(KEY_VIEWPORT, null) ?: if (isTv) "4k" else "device"
+		set(v) = sp.edit().putString(KEY_VIEWPORT, v).apply()
+
+	/** Which TV YouTube thinks it talks to: "default", "tizen" or "webos". */
+	var userAgent: String
+		get() = sp.getString(KEY_UA, null) ?: "default"
+		set(v) = sp.edit().putString(KEY_UA, v).apply()
+
+	/** "auto", "landscape" or "portrait". */
+	var orientation: String
+		get() = sp.getString(KEY_ORIENTATION, null) ?: "auto"
+		set(v) = sp.edit().putString(KEY_ORIENTATION, v).apply()
+
+	var autoUpdate: Boolean
+		get() = sp.getBoolean(KEY_AUTO_UPDATE, true)
+		set(v) = sp.edit().putBoolean(KEY_AUTO_UPDATE, v).apply()
+
+	/** Sets one value coming from the page; false when the key is unknown. */
+	fun set(key: String, value: Any?): Boolean {
+		when (key) {
+			KEY_VIEWPORT -> viewport = value?.toString() ?: "4k"
+			KEY_UA -> userAgent = value?.toString() ?: "default"
+			KEY_ORIENTATION -> orientation = value?.toString() ?: "auto"
+			KEY_AUTO_UPDATE -> autoUpdate = value == true || value?.toString() == "true"
+			else -> return false
+		}
+		return true
+	}
+
+	fun userAgentString(): String = when (userAgent) {
+		"tizen" -> "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/6.0 TV Safari/538.1"
+		"webos" -> "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Safari/537.36 WebAppManager"
+		// A living-room "Cobalt" device: YouTube's TV interface, with 4K offered.
+		else -> "Mozilla/5.0 Cobalt/25 (Sony, PS4, Wired)"
+	}
+
+	companion object {
+		const val KEY_VIEWPORT = "viewport"
+		const val KEY_UA = "userAgent"
+		const val KEY_ORIENTATION = "orientation"
+		const val KEY_AUTO_UPDATE = "autoUpdate"
+	}
+}

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<style name="Theme.Loltube" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+		<item name="android:windowBackground">@color/loltube_bg</item>
+		<item name="android:colorAccent">@color/loltube_accent</item>
+		<item name="android:colorPrimary">@color/loltube_bg</item>
+		<item name="android:colorPrimaryDark">@color/loltube_bg</item>
+		<item name="android:statusBarColor">@color/loltube_bg</item>
+		<item name="android:navigationBarColor">@color/loltube_bg</item>
+		<item name="android:textColor">@color/loltube_text</item>
+		<item name="android:windowFullscreen">true</item>
+		<item name="android:windowNoTitle">true</item>
+	</style>
+</resources>

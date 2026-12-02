@@ -1,0 +1,59 @@
+name: Test & screenshots
+
+# Drives Loltube in a pretend YouTube TV (test/mock-yt.js) in headless Chromium and keeps the
+# README screenshots (docs/screenshots) up to date.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'userscript/**'
+      - 'test/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install
+        run: |
+          npm install --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+
+      - name: Fonts from Lolish's Project
+        continue-on-error: true
+        run: |
+          mkdir -p /tmp/fonts
+          for f in dmsans_regular dmsans_medium dmsans_bold fraunces_black_italic; do
+            curl -fsSL "https://raw.githubusercontent.com/specula-news/Lolishs_Project/main/app/src/main/res/font/$f.ttf" -o "/tmp/fonts/$f.ttf" || true
+          done
+
+      - name: Test
+        id: test
+        continue-on-error: true
+        run: |
+          npm run build
+          LOLISH_FONTS=/tmp/fonts npm test
+
+      - name: Commit screenshots
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p docs/screenshots
+          cp test/out/*.png docs/screenshots/ 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots
+          if git diff --cached --quiet; then echo "No changes"; exit 0; fi
+          git commit -m "Screenshots [skip ci]"
+          for i in 1 2 3; do git pull --rebase origin main && git push origin HEAD:main && break; sleep 5; done
+
+      - name: Fail if a check failed
+        if: steps.test.outcome == 'failure'
+        run: exit 1

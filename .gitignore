@@ -1,0 +1,12 @@
+node_modules/
+test/out/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.iml
+.idea/
+.DS_Store
+# Built / downloaded during the build (see .github/workflows/build.yml)
+android/app/src/main/assets/loltube.js
+android/app/src/main/assets/fonts/

@@ -1,0 +1,494 @@
+// Settings: sections on the left, options on the right (like Lolish's Project).
+// ◀ ▶ change a value, OK toggles or opens, Back returns to the sections / closes.
+import * as config from '../config.js';
+import { isAndroid, platformName, nativeSettings, send } from '../platform.js';
+import { THEMES } from '../theme.js';
+import { CATEGORIES } from '../features/sponsorblock.js';
+import { guideEntries } from '../features/guide.js';
+import { h, icon, clear } from './dom.js';
+import { layer } from './stage.js';
+import { onActivate, setFocus, currentFocus, focusables } from './input.js';
+import { openScope } from './scope.js';
+import { openDialog, confirm, message } from './dialog.js';
+import { menuItems, resetMenu } from './menu.js';
+import { WIDGETS, widgetConf } from './widgets.js';
+import { openLayoutEditor } from './layout.js';
+import { openJellyfin } from './jellyfin.js';
+import { checkForUpdates } from './updates.js';
+
+/* global __LOLTUBE_VERSION__ */
+const VERSION = typeof __LOLTUBE_VERSION__ !== 'undefined' ? __LOLTUBE_VERSION__ : 'dev';
+
+const pct = (v) => v + '%';
+const range = (a, b, step) => {
+	const out = [];
+	for (let v = a; v <= b + 1e-9; v += step) out.push(Math.round(v * 100) / 100);
+	return out;
+};
+
+// Native (Android app) settings: kept by the app, applied after a restart.
+const nativeLocal = Object.assign({}, nativeSettings.prefs || {});
+function nget(key, def) {
+	return nativeLocal[key] !== undefined ? nativeLocal[key] : def;
+}
+function nset(key, value, restart) {
+	nativeLocal[key] = value;
+	send('setPref', { key, value });
+	if (restart) {
+		confirm('Restart Loltube?', 'This change takes effect after Loltube restarts.', 'Restart now', () => send('restart'), { icon: 'refresh', cancelLabel: 'Later' });
+	}
+}
+
+const ACCENTS = [
+	['#F0A63A', 'Amber'], ['#FF0033', 'YouTube red'], ['#B48CFF', 'Purple'], ['#3FD6C0', 'Teal'], ['#46D369', 'Green'],
+	['#4DA3FF', 'Blue'], ['#FF6FAE', 'Pink'], ['#FFD84D', 'Yellow'], ['#FFFFFF', 'White'],
+];
+const BACKGROUNDS = [
+	['#131110', 'Lolish brown'], ['#0C0E0D', 'Black'], ['#0F0F0F', 'YouTube dark'], ['#120F1A', 'Night purple'],
+	['#0B1320', 'Deep blue'], ['#10170F', 'Forest'], ['#1B1B1F', 'Graphite'], ['#F3F0EA', 'Light'],
+];
+
+function sections() {
+	const list = [
+		{
+			id: 'look',
+			title: 'Look',
+			icon: 'cat_palette',
+			options: [
+				{ key: 'theme', label: 'Theme', type: 'choice', choices: Object.keys(THEMES).map((k) => [k, THEMES[k].name]).concat([['custom', 'My own colors']]) },
+				{ key: 'customAccent', label: 'Accent color', type: 'choice', choices: ACCENTS, swatch: true, show: () => config.get('theme') === 'custom' },
+				{ key: 'customBg', label: 'Background', type: 'choice', choices: BACKGROUNDS, swatch: true, show: () => config.get('theme') === 'custom' },
+				{ key: 'font', label: 'Font', type: 'choice', choices: [['lolish', 'Lolish (DM Sans)'], ['system', 'The TV’s own']] },
+				{ key: 'displayFont', label: 'Italic display titles', hint: 'Fraunces for big titles, in the Lolish amber theme', type: 'toggle' },
+				{ key: 'textScale', label: 'Text size', type: 'slider', values: range(80, 150, 5), format: pct },
+				{ key: 'corners', label: 'Rounded corners', type: 'slider', values: range(0, 32, 2), format: (v) => v + ' px' },
+				{ key: 'glow', label: 'Artwork glow behind Home', type: 'toggle' },
+				{ key: 'blur', label: 'Frosted glass blur', hint: 'Looks great, but slow on cheap TV sticks', type: 'toggle' },
+				{ key: 'animations', label: 'Animations', type: 'toggle' },
+				{ key: 'clock', label: 'Clock', type: 'toggle' },
+				{ key: 'clock24h', label: '24-hour clock', type: 'toggle' },
+				{ key: 'clockOverYouTube', label: 'Clock on YouTube’s screens', hint: 'Never while a video plays', type: 'toggle' },
+			],
+		},
+		{
+			id: 'screen',
+			title: 'Screen & touch',
+			icon: 'tv',
+			options: [
+				{ key: 'uiScale', label: 'Interface size', hint: 'Bigger for car screens and phones', type: 'slider', values: ['auto'].concat(range(60, 220, 10)), format: (v) => (v === 'auto' ? 'Automatic' : v + '%') },
+				{ key: 'layoutMode', label: 'Layout', type: 'choice', choices: [['auto', 'Automatic'], ['tv', 'TV (wide)'], ['compact', 'Compact (small screens)']] },
+				{ key: 'touchControls', label: 'Touch buttons over videos', type: 'choice', choices: [['auto', 'When the screen is touch'], ['on', 'Always'], ['off', 'Never']] },
+				isAndroid && {
+					native: 'viewport', def: nativeSettings.tv ? '4k' : 'device', label: 'Picture mode', hint: '4K lets YouTube offer 4K videos. Pick "This screen" if the layout looks wrong.', type: 'choice', restart: true,
+					choices: [['4k', '4K'], ['hd', 'Full HD'], ['device', 'This screen']],
+				},
+				isAndroid && {
+					native: 'orientation', def: 'auto', label: 'Screen orientation', type: 'choice', restart: true,
+					choices: [['auto', 'Automatic'], ['landscape', 'Landscape'], ['portrait', 'Portrait']],
+				},
+				isAndroid && {
+					native: 'userAgent', def: 'default', label: 'Identify as', hint: 'Which TV YouTube thinks it talks to', type: 'choice', restart: true,
+					choices: [['default', 'Living-room TV (recommended)'], ['tizen', 'Samsung TV'], ['webos', 'LG TV']],
+				},
+			],
+		},
+		{
+			id: 'menu',
+			title: 'Menu & icons',
+			icon: 'tune',
+			options: [
+				{ key: 'menuPosition', label: 'Menu', type: 'choice', choices: [['top', 'On top'], ['left', 'On the left']] },
+				{ key: 'menuScale', label: 'Menu size', type: 'slider', values: range(70, 160, 5), format: pct },
+				{ key: 'iconScale', label: 'Icon size', type: 'slider', values: range(60, 200, 10), format: pct },
+				{ key: 'menuLabels', label: 'Names next to icons', type: 'toggle' },
+				{ label: 'Menu items', hint: 'Move, rename, hide or change icons (or hold OK on an item in the menu)', type: 'action', icon: 'edit', run: (ctx) => menuItemsDialog(ctx) },
+				{ label: 'Reset the menu', type: 'action', icon: 'reset', run: () => confirm('Reset the menu?', 'Order, names, icons and hidden items go back to the start.', 'Reset', () => resetMenu()) },
+			],
+		},
+		{
+			id: 'home',
+			title: 'Home & cards',
+			icon: 'home',
+			options: [
+				{ key: 'startIn', label: 'Start in', type: 'choice', choices: [['home', 'Loltube Home'], ['classic', 'Classic YouTube']] },
+				{ key: 'hero', label: 'Big banner', type: 'toggle' },
+				{ key: 'heroScale', label: 'Banner height', type: 'slider', values: range(50, 140, 5), format: pct },
+				{ key: 'heroSeconds', label: 'Banner turns every', type: 'choice', choices: [[0, 'Never'], [5, '5 seconds'], [10, '10 seconds'], [15, '15 seconds'], [20, '20 seconds'], [30, '30 seconds']] },
+				{ key: 'heroCount', label: 'Videos in the banner', type: 'slider', values: range(3, 12, 1), format: (v) => String(v) },
+				{ key: 'cardScale', label: 'Card size', type: 'slider', values: range(60, 170, 5), format: pct },
+				{ key: 'focusZoom', label: 'Selected card grows', type: 'slider', values: range(100, 125, 1), format: (v) => (v === 100 ? 'Off' : '+' + (v - 100) + '%') },
+				{ key: 'rowTitleScale', label: 'Row title size', type: 'slider', values: range(70, 160, 5), format: pct },
+				{ key: 'cardTitles', label: 'Titles on cards', type: 'toggle' },
+				{ key: 'cardChannel', label: 'Channel and views on cards', type: 'toggle' },
+				{ key: 'cardDuration', label: 'Length on cards', type: 'toggle' },
+				{ key: 'cardProgress', label: 'Watched bar on cards', type: 'toggle' },
+				{ label: 'Hidden rows', hint: () => ((config.get('hiddenRows') || []).length ? (config.get('hiddenRows') || []).join(', ') : 'None'), type: 'action', icon: 'show', run: () => hiddenRowsDialog() },
+				{ label: 'Reset row order', type: 'action', icon: 'reset', run: () => { config.set('rowOrder', []); message('Row order reset', 'Rows are back in YouTube’s order.'); } },
+			],
+		},
+		{
+			id: 'layout',
+			title: 'Layout editor',
+			icon: 'layout',
+			options: [
+				{ label: 'Move & resize on screen', hint: 'Clock, logo, notifications and the speed badge, plus the size of the menu, banner and cards', type: 'action', icon: 'move', run: (ctx) => { ctx.close(); openLayoutEditor(); } },
+			].concat(
+				Object.keys(WIDGETS).map((id) => ({
+					label: 'Show ' + WIDGETS[id].name.toLowerCase(),
+					type: 'toggle',
+					get: () => !widgetConf(id).hidden,
+					set: (v) => config.setIn('widgets', id, Object.assign(widgetConf(id), { hidden: !v })),
+				})),
+				[{ label: 'Reset positions and sizes', type: 'action', icon: 'reset', run: () => confirm('Reset the layout?', 'Widgets go back to their places and every size to 100%.', 'Reset', () => config.reset(['widgets', 'menuScale', 'iconScale', 'cardScale', 'heroScale', 'rowTitleScale', 'focusZoom'])) }]
+			),
+		},
+		{
+			id: 'ads',
+			title: 'Ad blocking',
+			icon: 'shield',
+			options: [
+				{ key: 'adblock', label: 'Block ads', hint: 'Video ads, home page ads and ads between Shorts', type: 'toggle' },
+				{ key: 'hideShorts', label: 'Hide Shorts', type: 'toggle' },
+				{ key: 'hidePaidPromo', label: 'Hide "Includes paid promotion"', type: 'toggle' },
+				{ key: 'hideShopping', label: 'Hide shopping buttons', type: 'toggle' },
+				{ key: 'hideSigninNudges', label: 'Hide sign-in reminders', type: 'toggle' },
+				{ key: 'hideEndCards', label: 'Hide end-screen cards', type: 'toggle' },
+				{ key: 'skipStillWatching', label: 'Never ask "Are you still watching?"', type: 'toggle' },
+			],
+		},
+		{
+			id: 'sb',
+			title: 'SponsorBlock',
+			icon: 'skip',
+			options: [
+				{ key: 'sponsorBlock', label: 'SponsorBlock', hint: 'Skips parts other viewers marked', type: 'toggle' },
+				{ key: 'sbToast', label: 'Tell me when it skips', type: 'toggle' },
+				{ key: 'sbMarkers', label: 'Show segments on the timeline', type: 'toggle' },
+			].concat(
+				Object.keys(CATEGORIES).map((c) => ({
+					label: CATEGORIES[c].name,
+					type: 'choice',
+					dot: CATEGORIES[c].color,
+					choices: [['skip', 'Skip'], ['show', 'Only show'], ['off', 'Off']],
+					get: () => (config.get('sbCategories') || {})[c] || 'off',
+					set: (v) => config.setIn('sbCategories', c, v),
+				}))
+			),
+		},
+		{
+			id: 'dearrow',
+			title: 'DeArrow',
+			icon: 'cat_sparkle',
+			options: [
+				{ key: 'deArrow', label: 'Better titles', hint: 'Titles written by viewers instead of clickbait', type: 'toggle' },
+				{ key: 'deArrowThumbs', label: 'Better thumbnails', hint: 'A real frame from the video', type: 'toggle' },
+			],
+		},
+		{
+			id: 'player',
+			title: 'Player',
+			icon: 'play',
+			options: [
+				{ key: 'defaultSpeed', label: 'Speed', type: 'choice', choices: [0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3].map((v) => [v, v + '×']) },
+				{ key: 'rememberSpeed', label: 'Remember the last speed', type: 'toggle' },
+				{ key: 'preferredQuality', label: 'Preferred quality', type: 'choice', choices: [['auto', 'Automatic'], ['2160', '4K (2160p)'], ['1440', '1440p'], ['1080', '1080p'], ['720', '720p'], ['480', '480p']] },
+				{ key: 'preferredCodec', label: 'Video format', hint: 'Only if your TV struggles with one', type: 'choice', choices: [['any', 'Any (recommended)'], ['vp9', 'VP9'], ['av01', 'AV1'], ['avc1', 'H.264']] },
+			],
+		},
+		{
+			id: 'classic',
+			title: 'Classic YouTube',
+			icon: 'youtube',
+			options: [
+				{ label: 'Open Classic YouTube', type: 'action', icon: 'youtube', run: (ctx) => { ctx.close(); ctx.openClassic(); } },
+				{ key: 'classicColors', label: 'Loltube colors on YouTube’s screens', type: 'toggle' },
+				{ label: 'YouTube’s side menu', hint: 'Hide entries in YouTube’s own menu', type: 'action', icon: 'tune', run: () => guideDialog() },
+			],
+		},
+		{
+			id: 'jellyfin',
+			title: 'Jellyfin',
+			icon: 'movie',
+			options: [{ label: "Lolish's Project (Jellyfin)", hint: isAndroid ? 'Download, update or open the Jellyfin app' : 'Get the Jellyfin app for Android TV', type: 'action', icon: 'download', run: () => openJellyfin() }],
+		},
+		{
+			id: 'about',
+			title: 'Updates & about',
+			icon: 'sync',
+			options: [
+				{ label: 'Version', hint: () => 'Loltube ' + VERSION + (nativeSettings.appVersion ? ' · app ' + nativeSettings.appVersion : '') + ' · ' + platformName, type: 'info' },
+				isAndroid && { label: 'Check for updates', type: 'action', icon: 'sync', run: () => checkForUpdates(true) },
+				isAndroid && { native: 'autoUpdate', def: true, label: 'Check for updates automatically', type: 'toggle' },
+				!isAndroid && { label: 'Updates', hint: 'TizenBrew updates Loltube by itself from GitHub', type: 'info' },
+				{ label: 'Credits', type: 'action', icon: 'star', run: () => credits() },
+				{ label: 'Reset all settings', type: 'action', icon: 'reset', danger: true, run: () => confirm('Reset everything?', 'All Loltube settings go back to how they were at the start.', 'Reset', () => config.reset()) },
+			],
+		},
+	];
+	for (const s of list) s.options = s.options.filter(Boolean);
+	return list;
+}
+
+function credits() {
+	message(
+		'Credits',
+		'Loltube is free software (GPL-3.0).\n\n' +
+			'• Look and fonts from Lolish\'s Project (DM Sans and Fraunces, SIL Open Font License).\n' +
+			'• Ad blocking and YouTube TV hooks build on TizenTube by reisxd and youtube-webos.\n' +
+			'• SponsorBlock and DeArrow by Ajay Ramachandran and their communities.\n' +
+			'• Icons: Material Icons (Apache-2.0).'
+	);
+}
+
+function hiddenRowsDialog() {
+	const hidden = config.get('hiddenRows') || [];
+	if (!hidden.length) return message('Hidden rows', 'No hidden rows. Hold OK on a card to hide its row.');
+	openDialog({
+		title: 'Hidden rows',
+		subtitle: 'Pick a row to show it again.',
+		items: hidden.map((t) => ({
+			label: t,
+			icon: 'show',
+			onSelect: () => config.set('hiddenRows', (config.get('hiddenRows') || []).filter((x) => x !== t)),
+		})),
+	});
+}
+
+function menuItemsDialog(ctx) {
+	openDialog({
+		title: 'Menu items',
+		subtitle: 'Pick an item to change it.',
+		items: menuItems().map((m) => ({
+			label: m.label,
+			icon: m.icon,
+			hint: m.hidden ? 'Hidden' : null,
+			onSelect: () => ctx.editMenuItem(m),
+		})),
+	});
+}
+
+function guideDialog() {
+	const entries = guideEntries().filter((e) => !/^UC/.test(e.key));
+	if (!entries.length) return message('YouTube’s side menu', 'Open Classic YouTube once so Loltube can see its menu, then try again.');
+	const render = () =>
+		entries.map((e) => {
+			const hidden = (config.get('classicGuideHidden') || []).indexOf(e.key) >= 0;
+			return {
+				label: e.title,
+				hint: hidden ? 'Hidden' : 'Shown',
+				icon: hidden ? 'hide' : 'show',
+				keep: true,
+				onSelect: () => {
+					const list = config.get('classicGuideHidden') || [];
+					const i = list.indexOf(e.key);
+					if (i >= 0) list.splice(i, 1);
+					else list.push(e.key);
+					config.set('classicGuideHidden', list);
+					d.setItems(render());
+				},
+			};
+		});
+	const d = openDialog({ title: 'YouTube’s side menu', subtitle: 'Takes effect the next time YouTube loads its menu.', items: render() });
+}
+
+// ── The page ─────────────────────────────────────────────────────────────────────
+function valueOf(o) {
+	if (o.get) return o.get();
+	if (o.native) return nget(o.native, o.def);
+	return config.get(o.key);
+}
+
+function setValue(o, v) {
+	if (o.set) o.set(v);
+	else if (o.native) nset(o.native, v, o.restart);
+	else config.set(o.key, v);
+}
+
+function choiceLabel(o, v) {
+	const c = (o.choices || []).find((x) => String(x[0]) === String(v));
+	return c ? c[1] : String(v);
+}
+
+function step(o, dir) {
+	const v = valueOf(o);
+	if (o.type === 'toggle') {
+		setValue(o, !v);
+		return;
+	}
+	const values = o.type === 'slider' ? o.values : o.choices.map((c) => c[0]);
+	let i = values.findIndex((x) => String(x) === String(v));
+	if (i < 0) i = 0;
+	const j = o.type === 'slider' ? Math.max(0, Math.min(values.length - 1, i + dir)) : (i + dir + values.length) % values.length;
+	setValue(o, values[j]);
+}
+
+export function openSettings(ctx) {
+	const panel = h('div', { class: 'lt-settings' });
+	const side = h('div', { class: 'lt-set-side lt-scrolly' });
+	const body = h('div', { class: 'lt-set-body lt-scrolly' });
+	panel.appendChild(h('div', { class: 'lt-set-head' }, icon('settings'), h('span', null, 'Settings')));
+	panel.appendChild(h('div', { class: 'lt-set-cols' }, side, body));
+	layer('panel').appendChild(panel);
+	setTimeout(() => panel.classList.add('lt-in'), 10);
+
+	let sectionId = 'look';
+	let sc = null;
+	const api = {
+		close() {
+			sc.close();
+			unsub();
+			panel.classList.remove('lt-in');
+			setTimeout(() => panel.remove(), 200);
+			if (ctx.onClose) ctx.onClose();
+		},
+		openClassic: ctx.openClassic,
+		editMenuItem: ctx.editMenuItem,
+	};
+
+	function renderSide() {
+		clear(side);
+		for (const s of sections()) {
+			const el = h('div', { class: 'lt-f lt-set-section' + (s.id === sectionId ? ' lt-current' : ''), data: { id: s.id } }, icon(s.icon), h('span', null, s.title));
+			onActivate(el, () => {
+				sectionId = s.id;
+				renderSide();
+				renderBody();
+				const first = body.querySelector('.lt-f');
+				if (first) setFocus(panel, first);
+			});
+			el.__ltOnFocus = () => {
+				if (sectionId !== s.id) {
+					sectionId = s.id;
+					side.querySelectorAll('.lt-set-section').forEach((x) => x.classList.toggle('lt-current', x.getAttribute('data-id') === s.id));
+					renderBody();
+				}
+			};
+			side.appendChild(el);
+		}
+	}
+
+	function renderValue(o) {
+		const v = valueOf(o);
+		if (o.type === 'toggle') return h('div', { class: 'lt-switch' + (v ? ' lt-on' : '') }, h('div', { class: 'lt-switch-knob' }));
+		if (o.type === 'slider') {
+			const values = o.values;
+			const i = Math.max(0, values.findIndex((x) => String(x) === String(v)));
+			const frac = values.length > 1 ? i / (values.length - 1) : 0;
+			return h(
+				'div',
+				{ class: 'lt-slider' },
+				h('span', { class: 'lt-arrow' }, '‹'),
+				h('span', { class: 'lt-slider-value' }, o.format ? o.format(v) : String(v)),
+				h('span', { class: 'lt-arrow' }, '›'),
+				h('div', { class: 'lt-slider-bar' }, h('div', { style: { width: frac * 100 + '%' } }))
+			);
+		}
+		if (o.type === 'choice') {
+			return h(
+				'div',
+				{ class: 'lt-choice' },
+				h('span', { class: 'lt-arrow' }, '‹'),
+				o.swatch ? h('span', { class: 'lt-swatch', style: { background: v } }) : null,
+				h('span', null, choiceLabel(o, v)),
+				h('span', { class: 'lt-arrow' }, '›')
+			);
+		}
+		if (o.type === 'action') return icon('chevronRight', 'lt-set-go');
+		return null;
+	}
+
+	function renderBody() {
+		const focused = currentFocus(panel);
+		const focusedIndex = focused && body.contains(focused) ? Number(focused.getAttribute('data-i')) : -1;
+		clear(body);
+		const s = sections().find((x) => x.id === sectionId) || sections()[0];
+		body.appendChild(h('div', { class: 'lt-set-title' }, s.title));
+		s.options.forEach((o, i) => {
+			if (o.show && !o.show()) return;
+			const hint = typeof o.hint === 'function' ? o.hint() : o.hint;
+			const row = h(
+				'div',
+				{ class: (o.type === 'info' ? '' : 'lt-f ') + 'lt-set-row lt-set-' + o.type + (o.danger ? ' lt-danger' : ''), data: { i } },
+				o.dot ? h('span', { class: 'lt-dot', style: { background: o.dot } }) : o.icon ? icon(o.icon, 'lt-set-icon') : null,
+				h('div', { class: 'lt-set-text' }, h('div', { class: 'lt-set-label' }, o.label), hint ? h('div', { class: 'lt-set-hint' }, hint) : null),
+				h('div', { class: 'lt-set-value' }, renderValue(o))
+			);
+			row.__opt = o;
+			onActivate(row, () => press(o, row));
+			body.appendChild(row);
+		});
+		if (focusedIndex >= 0) {
+			const again = body.querySelector('[data-i="' + focusedIndex + '"]');
+			if (again) setFocus(panel, again);
+		}
+	}
+
+	function press(o) {
+		if (o.type === 'toggle') step(o, 1);
+		else if (o.type === 'choice') openChoice(o);
+		else if (o.type === 'slider') step(o, 1);
+		else if (o.type === 'action') o.run(api);
+	}
+
+	function openChoice(o) {
+		const v = valueOf(o);
+		openDialog({
+			title: o.label,
+			items: o.choices.map((c) => ({
+				label: c[1],
+				selected: String(c[0]) === String(v),
+				right: o.swatch ? h('span', { class: 'lt-swatch', style: { background: c[0] } }) : null,
+				onSelect: () => setValue(o, c[0]),
+			})),
+		});
+	}
+
+	const unsub = config.onChange(() => renderBody());
+
+	renderSide();
+	renderBody();
+	sc = openScope(panel, {
+		name: 'settings',
+		onBack: () => {
+			const f = currentFocus(panel);
+			if (f && body.contains(f)) {
+				const sec = side.querySelector('.lt-set-section.lt-current');
+				if (sec) setFocus(panel, sec);
+			} else api.close();
+		},
+		onKey: (key) => {
+			const f = currentFocus(panel);
+			if (!f) return false;
+			if (body.contains(f) && (key === 'left' || key === 'right')) {
+				const o = f.__opt;
+				if (o && (o.type === 'slider' || o.type === 'choice')) {
+					step(o, key === 'right' ? 1 : -1);
+					return true;
+				}
+				if (key === 'left') {
+					const sec = side.querySelector('.lt-set-section.lt-current');
+					if (sec) setFocus(panel, sec);
+					return true;
+				}
+				return true;
+			}
+			if (side.contains(f) && key === 'right') {
+				const first = body.querySelector('.lt-f');
+				if (first) setFocus(panel, first);
+				return true;
+			}
+			if ((key === 'up' || key === 'down') && (side.contains(f) || body.contains(f))) {
+				const col = side.contains(f) ? side : body;
+				const list = focusables(panel).filter((el) => col.contains(el));
+				const i = list.indexOf(f);
+				const next = list[i + (key === 'down' ? 1 : -1)];
+				if (next) setFocus(panel, next);
+				return true;
+			}
+			return false;
+		},
+	});
+	const first = side.querySelector('.lt-set-section.lt-current');
+	if (first) setFocus(panel, first);
+	return api;
+}

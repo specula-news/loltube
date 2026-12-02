@@ -1,0 +1,38 @@
+{
+  "name": "loltube",
+  "appName": "Loltube",
+  "version": "1.0.0",
+  "description": "Loltube: YouTube on the TV with the Lolish look. Ad-free, SponsorBlock, DeArrow, and a start screen you can rearrange and resize yourself.",
+  "packageType": "mods",
+  "websiteURL": "https://www.youtube.com/tv",
+  "main": "dist/loltube.js",
+  "evaluateScriptOnDocumentStart": true,
+  "keys": [
+    "ColorF0Red",
+    "ColorF1Green",
+    "ColorF2Yellow",
+    "ColorF3Blue",
+    "MediaPlayPause",
+    "MediaPlay",
+    "MediaPause",
+    "MediaStop",
+    "MediaFastForward",
+    "MediaRewind",
+    "MediaTrackNext",
+    "MediaTrackPrevious"
+  ],
+  "author": "specula-news",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/specula-news/loltube"
+  },
+  "license": "GPL-3.0-only",
+  "scripts": {
+    "build": "node userscript/build.mjs",
+    "watch": "node userscript/build.mjs --watch",
+    "test": "node test/run-tests.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}
