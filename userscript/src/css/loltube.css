@@ -52,6 +52,12 @@
 .lt-scrolly {
 	overflow-y: auto;
 	scrollbar-width: none;
+	/* Loltube drags these itself (ui/scroll.js), the same on every WebView. */
+	touch-action: none;
+	overscroll-behavior: contain;
+}
+.lt-scrollx {
+	touch-action: none;
 }
 .lt-scrolly::-webkit-scrollbar {
 	display: none;
@@ -1222,13 +1228,16 @@
 .lt-set-side {
 	width: 470px;
 	flex: none;
-	padding: 30px 22px 60px 40px;
+	padding: 24px 22px 40px 40px;
 	border-right: 1px solid var(--hairline);
+	/* fade at the edges, so it shows there is more to scroll to */
+	-webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 40px), transparent 100%);
+	mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 40px), transparent 100%);
 }
 .lt-set-section {
 	display: flex;
 	align-items: center;
-	height: 82px;
+	height: 74px;
 	padding: 0 24px;
 	margin-bottom: 6px;
 	border-radius: 20px;
@@ -2228,29 +2237,335 @@ html.lt-own.lt-no-video video {
 	margin: 30px 0 0;
 }
 
-/* ── Search ─────────────────────────────────────────────────────────────────── */
-.lt-search-field {
+/* ── Search (Netflix-style: compact keyboard left, results right) ───────────── */
+.lt-search {
+	position: absolute;
+	left: 0;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	display: flex;
+	background: var(--bg);
+	pointer-events: auto;
+	opacity: 0;
+	transition: opacity 0.18s;
+}
+.lt-search.lt-in {
+	opacity: 1;
+}
+.lt-sk {
+	flex: none;
+	width: 600px;
+	padding: 56px 34px 30px 72px;
+	display: flex;
+	flex-direction: column;
+	border-right: 1px solid var(--hairline);
+	background: var(--sidebar);
+}
+.lt-sq {
+	position: relative;
+	display: flex;
+	align-items: center;
+	height: 84px;
+	padding: 0 24px;
+	border-radius: 16px;
+	background: var(--surface);
+	border: 2px solid var(--border);
+	font-size: 36px;
+	font-weight: 700;
+	overflow: hidden;
+	cursor: text;
+}
+.lt-sq.lt-focus,
+.lt-sq.lt-typing {
+	border-color: var(--accent);
+}
+.lt-sq-icon {
+	width: 38px;
+	height: 38px;
+	margin-right: 16px;
+	flex: none;
+	color: var(--text3);
+}
+.lt-sq-text {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	direction: rtl;
+	text-align: left;
+	unicode-bidi: plaintext;
+}
+.lt-sq.lt-empty .lt-sq-text::before {
+	content: 'Search YouTube';
+	color: var(--text3);
+	font-weight: 500;
+}
+.lt-sq-caret {
+	width: 3px;
+	height: 42px;
+	margin-left: 3px;
+	flex: none;
+	background: var(--accent);
+	animation: lt-blink 1s steps(1) infinite;
+}
+@keyframes lt-blink {
+	50% {
+		opacity: 0;
+	}
+}
+.lt-sq-input {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	border: 0;
+	padding: 0;
+	font-size: 16px;
+}
+.lt-kb {
+	display: flex;
+	flex-wrap: wrap;
+	margin: 26px -8px 0 0;
+}
+.lt-key {
+	width: 74px;
+	height: 66px;
+	margin: 0 8px 8px 0;
+	border-radius: 12px;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-size: 32px;
+	font-weight: 700;
+	text-transform: uppercase;
+	color: var(--text2);
+	background: var(--surface);
+	border: 2px solid transparent;
+	cursor: pointer;
+	transition: background-color 0.1s, color 0.1s, transform 0.1s;
+}
+.lt-key-2 {
+	width: 156px;
+	font-size: 24px;
+	text-transform: none;
+}
+.lt-key-wide {
 	display: flex;
 	align-items: center;
 }
-.lt-search-icon {
-	width: 40px;
-	height: 40px;
-	margin-right: 18px;
-	color: var(--text3);
+.lt-key-icon {
+	width: 30px;
+	height: 30px;
+	margin-right: 8px;
 }
-.lt-search-field.lt-focus .lt-search-icon {
-	color: var(--accent);
+.lt-key.lt-focus {
+	background: var(--accent);
+	color: var(--on-focus);
+	transform: scale(1.08);
 }
-.lt-search-recent {
-	margin-top: 26px;
-	font-size: 24px;
+.lt-ssug-title {
+	margin: 22px 0 8px;
+	font-size: 22px;
 	font-weight: 700;
 	letter-spacing: 0.06em;
 	text-transform: uppercase;
 	color: var(--label);
+	min-height: 26px;
 }
-/* Small screens: the video matters more than the "Up next" row (Next is a button). */
-.lt-compact .lt-player:not(.lt-pl-ended) .lt-pl-related {
+.lt-ssug {
+	flex: 1;
+	min-height: 0;
+	overflow: hidden;
+}
+.lt-ssug-item {
+	display: flex;
+	align-items: center;
+	height: 54px;
+	padding: 0 16px;
+	margin: 0 0 4px -16px;
+	border-radius: 12px;
+	font-size: 28px;
+	color: var(--text2);
+	border: 2px solid transparent;
+	white-space: nowrap;
+	overflow: hidden;
+	cursor: pointer;
+}
+.lt-ssug-item span {
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.lt-ssug-icon {
+	width: 28px;
+	height: 28px;
+	margin-right: 14px;
+	flex: none;
+	color: var(--text3);
+}
+.lt-ssug-item.lt-focus {
+	border-color: var(--accent);
+	color: var(--text);
+	background: var(--accent-dim);
+}
+.lt-sres {
+	flex: 1;
+	min-width: 0;
+	padding: 56px 60px 80px 56px;
+}
+.lt-sres-head {
+	font-family: var(--font-display);
+	font-size: 44px;
+	font-weight: 700;
+	margin-bottom: 26px;
+	min-height: 10px;
+}
+.lt-theme-display .lt-sres-head {
+	font-style: italic;
+}
+.lt-sres-msg {
+	margin-top: 200px;
+	text-align: center;
+	font-size: 32px;
+	color: var(--text3);
+}
+.lt-sres-msg .lt-spinner {
+	margin: 0 auto 26px;
+}
+.lt-sres-msg-icon {
+	width: 80px;
+	height: 80px;
+	margin: 0 auto 22px;
+}
+.lt-sres-grid {
+	display: flex;
+	flex-wrap: wrap;
+	margin-right: -28px;
+}
+.lt-scard {
+	width: calc(33.333% - 28px);
+	margin: 0 28px 34px 0;
+	cursor: pointer;
+	transition: transform 0.14s;
+}
+.lt-scard-thumb {
+	position: relative;
+	padding-top: 56.25%;
+	border-radius: var(--radius);
+	overflow: hidden;
+	background: var(--surface);
+	border: 3px solid transparent;
+}
+.lt-scard-thumb img {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.lt-scard-channel .lt-scard-thumb img {
+	left: 50%;
+	top: 50%;
+	width: 52%;
+	height: auto;
+	padding-top: 0;
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+	aspect-ratio: 1;
+}
+.lt-scard.lt-focus {
+	transform: scale(1.04);
+}
+.lt-scard.lt-focus .lt-scard-thumb {
+	border-color: var(--accent);
+}
+.lt-scard-title {
+	margin-top: 12px;
+	font-size: 26px;
+	font-weight: 700;
+	line-height: 1.2;
+	display: -webkit-box;
+	-webkit-line-clamp: 2;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
+}
+.lt-scard-sub {
+	margin-top: 6px;
+	font-size: 21px;
+	color: var(--text3);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.lt-compact .lt-sk {
+	width: 520px;
+	padding: 36px 24px 20px 36px;
+}
+.lt-compact .lt-key {
+	width: 62px;
+	height: 56px;
+	font-size: 28px;
+}
+.lt-compact .lt-key-2 {
+	width: 132px;
+	font-size: 21px;
+}
+.lt-compact .lt-sres {
+	padding: 36px 30px 60px 32px;
+}
+.lt-compact .lt-scard {
+	width: calc(50% - 28px);
+}
+.lt-portrait .lt-search {
+	flex-direction: column;
+}
+.lt-portrait .lt-sk {
+	width: auto;
+	border-right: 0;
+	border-bottom: 1px solid var(--hairline);
+}
+.lt-portrait .lt-ssug {
 	display: none;
+}
+
+/* ── Refresh card at the end of a row ───────────────────────────────────────── */
+.lt-refresh-box {
+	background: var(--surface2);
+	border: 2px dashed var(--border);
+}
+.lt-refresh-box .lt-refresh-icon,
+.lt-refresh-box .lt-refresh-label,
+.lt-refresh-box .lt-refresh-sub {
+	position: absolute;
+	left: 50%;
+	transform: translateX(-50%);
+}
+.lt-refresh-sub {
+	top: 70%;
+	font-size: 22px;
+	color: var(--text3);
+	white-space: nowrap;
+}
+.lt-refresh-icon {
+	top: 20%;
+	width: 64px;
+	height: 64px;
+	margin-left: -32px;
+	transform: none !important;
+	color: var(--accent);
+}
+.lt-refresh-label {
+	top: 50%;
+	font-size: 30px;
+	font-weight: 700;
+	white-space: nowrap;
+}
+.lt-card-refresh.lt-loading .lt-refresh-icon {
+	animation: lt-spin 0.9s linear infinite;
+}
+.lt-card-refresh.lt-focus .lt-refresh-box {
+	border-color: var(--accent);
+	background: var(--accent-dim);
 }

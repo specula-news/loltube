@@ -20,6 +20,8 @@ import { checkUpdatesOnStart } from './updates.js';
 import { createPlayer } from './player.js';
 import { createScreen, findInterrupt, keyToYouTube } from './screen.js';
 import { openSearch } from './search.js';
+import { installDragScroll } from './scroll.js';
+import { openRowChooser, setHomeRow } from './rows.js';
 
 let home = null;
 let player = null;
@@ -29,6 +31,7 @@ let mode = 'home';
 let handoff = null; // { at, sawAway, back: 'home' | null }
 const dismissed = new WeakSet(); // YouTube questions you answered with "Not now"
 let retried = null; // the video Loltube asked YouTube for a second time
+let afterPlayer = null; // shown when you leave the player (e.g. the search page you came from)
 
 /** Loltube draws everything itself (YouTube's own screens stay hidden). */
 const own = () => !config.get('youtubeScreens');
@@ -46,6 +49,11 @@ function showHome(opts) {
 	if (screen && !(opts && opts.keepScreen)) screen.hide();
 	home.show(opts);
 	pauseStrayVideo();
+	if (fromPlayer && afterPlayer) {
+		const after = afterPlayer;
+		afterPlayer = null;
+		setTimeout(after, 30);
+	}
 }
 
 /** Stops YouTube's (hidden) player and takes YouTube off the video page. */
@@ -59,16 +67,32 @@ function detachYouTube() {
 	if (yt.route().kind === 'watch' && !yt.resolve({ browseEndpoint: { browseId: 'default' } })) keyToYouTube('back');
 }
 
-/** Plays a video in Loltube's player. info: { title, channel, thumb } for the first moment. */
-function play(cmd, info) {
+/**
+ * Plays a video in Loltube's player. info: { title, channel, thumb } for the first moment.
+ * opts.after: what to show when you leave the player (the search page, say).
+ */
+function play(cmd, info, opts) {
 	const id = cmd && cmd.watchEndpoint && cmd.watchEndpoint.videoId;
 	if (!own() || !id) return handOff(cmd);
+	if (opts && opts.after) afterPlayer = opts.after;
+	else if (mode !== 'player') afterPlayer = null; // "Up next" keeps where you came from
 	mode = 'player';
 	handoff = null;
 	home.hide();
 	screen.hide();
 	player.open(Object.assign({ videoId: id }, info || {}));
 	if (!yt.resolve(cmd)) yt.go('/watch?v=' + encodeURIComponent(id) + (cmd.watchEndpoint.startTimeSeconds ? '&t=' + cmd.watchEndpoint.startTimeSeconds : ''));
+}
+
+/** Loltube's search page; after a video picked there, Back returns to it. */
+function openSearchPage() {
+	openSearch({
+		play: (card) => play(card.command, cardInfo(card), { after: () => openSearchPage() }),
+		openCard: (card) => {
+			if (mode !== 'home') showHome();
+			ctl.openCard(card);
+		},
+	});
 }
 
 function cardInfo(card) {
@@ -223,10 +247,7 @@ const ctl = {
 			if (!(ep && yt.resolve(ep))) yt.go('/search');
 			return;
 		}
-		openSearch((q) => {
-			if (mode !== 'home') showHome();
-			home.openSearch(q);
-		});
+		openSearchPage();
 	},
 
 	greenKey() {
@@ -266,19 +287,31 @@ const ctl = {
 				icon: 'hide',
 				hint: row,
 				onSelect: () => {
-					const hidden = config.get('hiddenRows') || [];
-					if (hidden.indexOf(row) < 0) hidden.push(row);
-					config.set('hiddenRows', hidden);
+					if (home.currentPage() === 'home') setHomeRow(row, false);
+					else {
+						const hidden = config.get('hiddenRows') || [];
+						if (hidden.indexOf(row) < 0) hidden.push(row);
+						config.set('hiddenRows', hidden);
+					}
 					home.refresh();
-					toast('Row hidden. Settings › Home & cards › Hidden rows brings it back.', { icon: 'hide' });
+					toast('Row hidden. Settings › Home & cards › Rows on Home brings it back.', { icon: 'hide' });
 				},
 			});
+		}
+		if (home.currentPage() === 'home') {
+			items.push({ label: 'Choose rows on Home…', icon: 'tune', hint: 'Keep only the rows you want', onSelect: () => setTimeout(() => ctl.chooseRows(), 200) });
 		}
 		openDialog({ title: card.title, subtitle: [card.line1, card.line2].filter(Boolean).join('  •  '), items });
 	},
 
 	menuEdit(m, el) {
 		openMenuEditor(m, el);
+	},
+
+	chooseRows() {
+		openRowChooser(home.rowTitles(), () => {
+			if (home.isVisible()) home.refresh({ content: true });
+		});
 	},
 
 	homeBack() {
@@ -609,6 +642,7 @@ export function startApp() {
 	applyTheme();
 	loadFonts();
 	installInput();
+	installDragScroll();
 	home = createHome(ctl);
 	player = createPlayer({
 		play: (card) => ctl.openCard(card),

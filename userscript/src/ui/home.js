@@ -11,6 +11,7 @@ import { onActivate, setFocus, currentFocus } from './input.js';
 import { openScope } from './scope.js';
 import { visibleItems } from './menu.js';
 import { clockEl, logoEl, widgetConf, updateFloating } from './widgets.js';
+import { homeRowShown, rememberHomeRows } from './rows.js';
 
 const PAGE_TTL = 5 * 60 * 1000;
 
@@ -261,6 +262,8 @@ export function createHome(ctl) {
 		const hidden = config.get('hiddenRows') || [];
 		const order = config.get('rowOrder') || [];
 		let rows = page.rows.filter((r) => !(r.title && hidden.indexOf(r.title) >= 0));
+		// Home: only the rows you picked (Settings › Home & cards › Rows on Home).
+		if (currentId === 'home') rows = rows.filter((r) => homeRowShown(r.title));
 		if (config.get('hideShorts')) rows = rows.filter((r) => !r.shorts);
 		if (order.length) {
 			const rank = (r) => {
@@ -314,9 +317,35 @@ export function createHome(ctl) {
 		restartHeroTimer();
 	}
 
+	/** After the last card: get new videos for this row and start again from its first card. */
+	function refreshEl(r, ri) {
+		const el = h(
+			'div',
+			{ class: 'lt-f lt-card lt-card-refresh', data: { row: ri, index: r.cards.length } },
+			h(
+				'div',
+				{ class: 'lt-thumb lt-refresh-box' },
+				icon('refresh', 'lt-refresh-icon'),
+				h('div', { class: 'lt-refresh-label' }, 'Refresh'),
+				h('div', { class: 'lt-refresh-sub' }, 'New videos, from the start')
+			)
+		);
+		onActivate(el, () => refreshRow(r, el));
+		return el;
+	}
+
+	function refreshRow(r, el) {
+		if (el.classList.contains('lt-loading')) return;
+		el.classList.add('lt-loading');
+		pendingRowFocus = { title: (r.source ? r.source.title : r.title) || '' };
+		load(currentId, true, true);
+	}
+
 	function rowEl(r, ri) {
 		const track = h('div', { class: 'lt-track' });
 		r.cards.forEach((c, ci) => track.appendChild(cardEl(c, ri, ci)));
+		const isLastPart = !r.grid || !r.source || r.source.cards.indexOf(r.cards[r.cards.length - 1]) === r.source.cards.length - 1;
+		if (config.get('rowRefresh') && ri !== 'tabs' && isLastPart && r.cards.length && r.cards[0].kind !== 'channel') track.appendChild(refreshEl(r, ri));
 		const wrap = h('div', { class: 'lt-track-wrap' }, track);
 		dragScroll(wrap, track, 'x');
 		const row = h(
@@ -381,7 +410,9 @@ export function createHome(ctl) {
 	}
 
 	let loadSeq = 0;
-	async function load(id, force) {
+	let pendingRowFocus = null; // { title } after a row's Refresh
+	/** quiet: keep the page on screen while it reloads (a row's Refresh). */
+	async function load(id, force, quiet) {
 		const m = menuItem(id) || (id === 'home' ? { id: 'home', page: { browseId: 'default' } } : null);
 		const pageDef = (m && m.page) || (pages[id] && pages[id].def);
 		if (!pageDef) return;
@@ -389,8 +420,11 @@ export function createHome(ctl) {
 		if (!force && old && (old.status === 'loading' || (old.status === 'ready' && Date.now() - old.loadedAt < PAGE_TTL))) return;
 		const token = ++loadSeq;
 		const title = old && old.title;
-		pages[id] = { status: 'loading', rows: [], tabs: [], continuation: null, loadedAt: 0, def: pageDef, title, token };
-		if (id === currentId) renderPage();
+		if (quiet && old && old.status === 'ready') old.token = token;
+		else {
+			pages[id] = { status: 'loading', rows: [], tabs: [], continuation: null, loadedAt: 0, def: pageDef, title, token };
+			if (id === currentId) renderPage();
+		}
 		let next;
 		try {
 			if (!yt.isReady()) {
@@ -405,6 +439,23 @@ export function createHome(ctl) {
 		}
 		if (!pages[id] || pages[id].token !== token) return; // a newer load took over
 		pages[id] = next;
+		if (id === 'home' && next.status === 'ready') rememberHomeRows(next.rows.map((r) => r.title || ''));
+		if (id === currentId && pendingRowFocus) {
+			// Back to the first card of the row that was refreshed.
+			const want = pendingRowFocus.title;
+			pendingRowFocus = null;
+			renderPage();
+			let target = null;
+			scroll.querySelectorAll('.lt-row').forEach((row) => {
+				const rr = row.__row;
+				if (!target && rr && ((rr.source ? rr.source.title : rr.title) || '') === want) target = row.querySelector('.lt-card.lt-f');
+			});
+			if (visible && sc) {
+				if (target) focusContent(target);
+				else focusContentStart();
+			}
+			return;
+		}
 		if (id === currentId) {
 			const f = sc && currentFocus(app);
 			const hadFocusInContent = f && main.contains(f);
@@ -449,10 +500,12 @@ export function createHome(ctl) {
 			const more = extractRowContinuation(resp);
 			const track = rowNode.querySelector('.lt-track');
 			const ri = rowNode.getAttribute('data-row');
+			const refresh = track.querySelector('.lt-card-refresh');
 			more.cards.forEach((c) => {
 				r.cards.push(c);
-				track.appendChild(cardEl(c, ri, r.cards.length - 1));
+				track.insertBefore(cardEl(c, ri, r.cards.length - 1), refresh);
 			});
+			if (refresh) refresh.setAttribute('data-index', r.cards.length);
 			r.continuation = more.continuation;
 		} catch (e) {
 			r.continuation = null;
@@ -741,6 +794,7 @@ export function createHome(ctl) {
 		},
 		openPage(id, focus) {
 			history.length = 0;
+			pendingRowFocus = null;
 			currentId = id;
 			lastContentFocus = null;
 			for (const k in rowFocus) delete rowFocus[k];
@@ -793,10 +847,16 @@ export function createHome(ctl) {
 			return true;
 		},
 		inSubPage: () => history.length > 0,
-		refresh() {
+		/** Row titles on screen now (for the "Rows on Home" chooser). */
+		rowTitles() {
+			const pg = pages[currentId];
+			return pg && pg.rows ? pg.rows.map((r) => r.title || '') : [];
+		},
+		refresh(opts) {
 			renderNav();
 			renderPage();
 			if (visible && sc) {
+				if (opts && opts.content) return focusContentStart();
 				const cur = navItemEl(currentId);
 				if (cur) setFocus(app, cur);
 			}

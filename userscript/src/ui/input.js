@@ -137,6 +137,9 @@ function onKeyDown(ev) {
 	if (!key) {
 		// Unknown keys (numbers, letters…) must not reach YouTube while Loltube is open.
 		swallow(ev);
+		// A screen that takes typing (Search) gets letters, numbers and Space.
+		const s = topScope();
+		if (s && s.onChar && ev.key && ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) s.onChar(ev.key);
 		return;
 	}
 	swallow(ev);

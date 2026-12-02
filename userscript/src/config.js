@@ -47,6 +47,10 @@ export const DEFAULTS = {
 	cardProgress: true,
 	rowTitleScale: 100,
 	hiddenRows: [], // row titles the user hid
+	rowChoice: {}, // Home: row title → shown (true) / hidden (false)
+	newRows: true, // Home: show rows YouTube adds that aren't in rowChoice yet
+	knownHomeRows: [], // row titles seen on Home (for the chooser)
+	rowRefresh: true, // a Refresh card at the end of each row
 	rowOrder: [], // row titles moved up/down by the user
 
 	// ── Floating widgets (Layout editor) ──

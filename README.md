@@ -43,7 +43,8 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
   - hide it, or show hidden items again (YouTube's extra pages, such as Music and Gaming, start out hidden)
 - **Sizes you can change:** menu, menu icons, banner height, cards, row titles, text, and how much the selected card grows.
 - **Layout editor** (Settings › Layout editor): move the clock, the logo, the notifications and the speed badge anywhere on the screen, resize them or hide them, and make the menu, banner, cards and titles bigger or smaller, all with the remote (or a finger).
-- **Rows:** hold OK on a card to move its row up or down, or hide it.
+- **Rows:** pick which rows Home shows (Settings › Home & cards › Rows on Home, or hold OK on a card), for example only *Recently uploaded* and *Recommended*, and keep rows YouTube adds later away. Hold OK on a card to move its row up or down.
+- **Refresh** at the end of every row: seen them all? It gets new videos and takes you back to the start of the row.
 
 ### The YouTube part (like TizenTube)
 
@@ -57,7 +58,7 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
 You never see YouTube's own TV screens: YouTube only decodes the video underneath, and Loltube draws the rest.
 
 - **Loltube player:** title and channel, a timeline with SponsorBlock segments, ±10 s (or your own jump), play/pause, next video, subtitles, speed, quality, repeat, video details, and an "Up next" row. When a video ends: *Up next* with a countdown (or turn autoplay off).
-- **Search** in Loltube (green button or the menu), with your recent searches; results open as a Loltube page.
+- **Search** like Netflix (green button or the menu): a compact keyboard made for the remote, suggestions or your recent searches under it, and results that appear while you type. On a phone, tap the search box for the phone's own keyboard (and voice typing). After a video, Back takes you to the same search.
 - **When YouTube asks something** (sign in with a code or QR code, "confirm you're not a bot", who's watching, an error), Loltube shows the question in its own style; its buttons press YouTube's.
 - **Sign in** from Settings › Account & search.
 - Settings › Developer can show YouTube's own screens again (for testing).
@@ -104,6 +105,7 @@ TizenBrew keeps Loltube up to date by itself.
 | **Back** | back to Home, then the menu, then *Exit?* | hides the controls, then back to Home |
 | **Red** or **Menu** | Settings | player settings |
 | **Green** | Search | back to Home |
+| In Search | ⌫ / Backspace deletes, Yellow deletes, Blue types a space, a keyboard's letters type | |
 | **Yellow / Blue** | | subtitles / quality |
 | ⏪ ⏩ ⏭ | | jump back / forward, next video |
 
@@ -114,7 +116,7 @@ TizenBrew keeps Loltube up to date by itself.
 | Look | Theme, accent and background colors, font, italic titles, text size, rounded corners, artwork glow, blur, animations, clock |
 | Screen & touch | Interface size, layout (automatic / TV / compact), touch buttons, picture mode (4K / Full HD / this screen), orientation, which TV to identify as |
 | Menu & icons | Menu on top or left, menu size, icon size, names next to icons, menu items, reset |
-| Home & cards | Banner (height, speed, how many videos), card size, selected card zoom, row title size, what cards show, hidden rows, row order |
+| Home & cards | Banner (height, speed, how many videos), card size, selected card zoom, row title size, what cards show, rows on Home, Refresh card, row order |
 | Layout editor | Move & resize on screen, show or hide each widget, reset |
 | Ad blocking | Ads, Shorts, paid promotion, shopping, sign-in reminders, end cards, "Are you still watching?" |
 | SponsorBlock | On/off, notifications, timeline markers, each category: skip / only show / off |

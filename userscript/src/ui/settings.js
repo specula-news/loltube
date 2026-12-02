@@ -15,6 +15,7 @@ import { WIDGETS, widgetConf } from './widgets.js';
 import { openLayoutEditor } from './layout.js';
 import { openJellyfin } from './jellyfin.js';
 import { checkForUpdates } from './updates.js';
+import { openRowChooser, homeRowShown } from './rows.js';
 
 /* global __LOLTUBE_VERSION__ */
 const VERSION = typeof __LOLTUBE_VERSION__ !== 'undefined' ? __LOLTUBE_VERSION__ : 'dev';
@@ -129,7 +130,19 @@ function sections() {
 				{ key: 'cardChannel', label: 'Channel and views on cards', type: 'toggle' },
 				{ key: 'cardDuration', label: 'Length on cards', type: 'toggle' },
 				{ key: 'cardProgress', label: 'Watched bar on cards', type: 'toggle' },
-				{ label: 'Hidden rows', hint: () => ((config.get('hiddenRows') || []).length ? (config.get('hiddenRows') || []).join(', ') : 'None'), type: 'action', icon: 'show', run: () => hiddenRowsDialog() },
+				{
+					label: 'Rows on Home',
+					hint: () => {
+						const known = config.get('knownHomeRows') || [];
+						const shown = known.filter((t) => homeRowShown(t));
+						return known.length ? shown.length + ' of ' + known.length + ' rows shown' + (config.get('newRows') === false ? ', new rows hidden' : '') : 'Choose which rows Home shows';
+					},
+					type: 'action',
+					icon: 'tune',
+					run: () => openRowChooser([]),
+				},
+				{ key: 'rowRefresh', label: 'Refresh card at the end of rows', hint: 'Get new videos and start the row again', type: 'toggle' },
+				{ label: 'Rows hidden on other pages', hint: () => ((config.get('hiddenRows') || []).length ? (config.get('hiddenRows') || []).join(', ') : 'None'), type: 'action', icon: 'show', run: () => hiddenRowsDialog() },
 				{ label: 'Reset row order', type: 'action', icon: 'reset', run: () => { config.set('rowOrder', []); message('Row order reset', 'Rows are back in YouTube’s order.'); } },
 			],
 		},

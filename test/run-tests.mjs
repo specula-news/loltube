@@ -79,6 +79,10 @@ async function newPage(browser, opts) {
 		else route.fulfill({ status: 404, body: '' });
 	});
 	await context.route('https://sponsor.ajay.app/**', (route) => route.fulfill({ status: 404, body: 'Not Found' }));
+	await context.route('https://suggestqueries.google.com/**', (route) => {
+		const q = new URL(route.request().url()).searchParams.get('q') || '';
+		route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([q, [q + ' documentary', q + ' x launch', q + ' sounds']]) });
+	});
 	const page = await context.newPage();
 	const errors = [];
 	page.on('pageerror', (e) => errors.push(e.message));
@@ -307,6 +311,27 @@ try {
 		await shot(page, '06-settings-look');
 		const theme = await page.evaluate(() => JSON.parse(localStorage.getItem('loltube-config')).theme);
 		check('◀ ▶ changes the theme', theme === 'glass', theme);
+		// The sections list is longer than the screen: it scrolls with a finger / mouse and with ▼.
+		await page.mouse.move(250, 900);
+		await page.mouse.down();
+		await page.mouse.move(250, 700, { steps: 4 });
+		await page.mouse.move(250, 500, { steps: 4 });
+		await page.mouse.up();
+		await wait(page, 200);
+		const dragged = await page.evaluate(() => document.querySelector('.lt-set-side').scrollTop);
+		check('Settings sections scroll by dragging', dragged > 60, String(dragged));
+		await key(page, 'Escape'); // Back: from the options to the sections
+		for (let i = 0; i < 16; i++) await key(page, 'ArrowDown');
+		await wait(page, 300);
+		const last = await page.evaluate(() => {
+			const f = document.querySelector('.lt-settings .lt-focus');
+			const r = f.getBoundingClientRect();
+			return { text: f.textContent, inView: r.bottom <= innerHeight && r.top >= 0 };
+		});
+		check('▼ reaches the last section and keeps it on screen', /Updates/.test(last.text) && last.inView, JSON.stringify(last));
+		await shot(page, '06b-settings-scrolled');
+		for (let i = 0; i < 16; i++) await key(page, 'ArrowUp');
+		await key(page, 'ArrowRight');
 		await key(page, 'Escape');
 		await key(page, 'Escape');
 		await wait(page, 400);
@@ -539,19 +564,101 @@ try {
 		await key(page, 'Escape');
 		await wait(page, 900);
 		check('Back on the end screen returns to Home', await page.evaluate(() => !!document.querySelector('.lt-app.lt-visible')));
-		// Search (green button)
+		// Search (green button): Netflix-style keyboard on the left, results while typing.
+		await page.evaluate(() => (window.__mockBlocked = false)); // videos play straight away from here on
 		await key(page, 'F2');
-		await wait(page, 400);
-		const sd = await page.evaluate(() => (document.querySelector('.lt-dialog-title') || {}).textContent);
-		check('green opens Loltube search', sd === 'Search', sd);
-		await key(page, 'Enter');
-		await page.keyboard.type('space');
+		await wait(page, 500);
+		const s0 = await page.evaluate(() => {
+			const f = document.querySelector('.lt-search .lt-focus');
+			return { open: !!document.querySelector('.lt-search.lt-in'), focus: f && f.getAttribute('data-key'), keys: document.querySelectorAll('.lt-search .lt-key').length };
+		});
+		check('green opens Loltube search with its keyboard', s0.open && s0.focus === 'a' && s0.keys === 39, JSON.stringify(s0));
+		await key(page, 'Enter'); // the on-screen "a"
+		await wait(page, 150);
+		const typed = await page.evaluate(() => document.querySelector('.lt-sq-text').textContent);
+		check('OK on a key types it', typed === 'a', typed);
+		await page.keyboard.press('Backspace'); // a real keyboard's Backspace deletes
+		await page.keyboard.type('space'); // and its letters type
+		await wait(page, 1400);
+		const res = await page.evaluate(() => ({
+			query: document.querySelector('.lt-sq-text').textContent,
+			head: (document.querySelector('.lt-sres-head') || {}).textContent,
+			cards: document.querySelectorAll('.lt-scard').length,
+			sugg: Array.from(document.querySelectorAll('.lt-ssug-item')).map((e) => e.textContent),
+		}));
+		check('results show up while typing', res.query === 'space' && res.head === 'Results for “space”' && res.cards >= 5, JSON.stringify(res));
+		check('suggestions under the keyboard', res.sugg.indexOf('space documentary') >= 0, JSON.stringify(res.sugg));
 		await shot(page, '22-search');
+		for (let i = 0; i < 6; i++) await key(page, 'ArrowRight'); // a → f → first result
+		await wait(page, 200);
+		const onCard = await page.evaluate(() => !!document.querySelector('.lt-scard.lt-focus'));
+		check('▶ from the keyboard goes to the results', onCard);
 		await key(page, 'Enter');
-		await wait(page, 1300);
-		const res = await page.evaluate(() => ({ head: (document.querySelector('.lt-pagehead') || {}).textContent, rows: document.querySelectorAll('.lt-row').length, dialog: !!document.querySelector('.lt-dialog') }));
-		check('search results as a Loltube page', res.head === '“space”' && res.rows >= 1 && !res.dialog, JSON.stringify(res));
-		await shot(page, '23-search-results');
+		await wait(page, 1500);
+		check('a result plays in Loltube’s player', await page.evaluate(() => !!document.querySelector('.lt-player.lt-visible') && !document.querySelector('.lt-search')));
+		await key(page, 'Escape'); // controls
+		await wait(page, 300);
+		await key(page, 'Escape'); // leave the player
+		await wait(page, 900);
+		const back = await page.evaluate(() => ({ open: !!document.querySelector('.lt-search.lt-in'), query: (document.querySelector('.lt-sq-text') || {}).textContent, focus: !!document.querySelector('.lt-scard.lt-focus') }));
+		check('Back from the video returns to the same search', back.open && back.query === 'space' && back.focus, JSON.stringify(back));
+		await key(page, 'Escape');
+		await wait(page, 400);
+		check('Back closes search', await page.evaluate(() => !document.querySelector('.lt-search') && !!document.querySelector('.lt-app.lt-visible')));
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 9. Rows on Home: keep only the ones you pick, Refresh at the end of a row ──
+	console.log('Rows on Home');
+	{
+		const { page, context, errors } = await newPage(browser, { scale: SHOT_SCALE });
+		await wait(page, 2400);
+		const rowTitles = () => page.evaluate(() => Array.from(document.querySelectorAll('.lt-row-title span:first-child')).map((e) => e.textContent));
+		const titles = await rowTitles();
+		await page.evaluate(() => window.__loltube.app.ctl.chooseRows());
+		await wait(page, 300);
+		await shot(page, '24-rows-on-home');
+		const press = (label) =>
+			page.evaluate((l) => {
+				const it = Array.from(document.querySelectorAll('.lt-dialog .lt-item')).find((e) => e.querySelector('.lt-item-label').textContent === l);
+				it.__ltActivate(it);
+				return !!it;
+			}, label);
+		await press('Untick every row');
+		await press(titles[0]);
+		await press(titles[2]);
+		await press('Rows YouTube adds later');
+		await key(page, 'Escape');
+		await wait(page, 500);
+		const kept = await rowTitles();
+		check('Home keeps only the two rows picked', kept.join('|') === [titles[0], titles[2]].join('|'), kept.join(', '));
+		const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('loltube-config')).newRows);
+		check('rows YouTube adds later stay hidden', saved === false, String(saved));
+		await shot(page, '25-home-two-rows');
+		// To the end of the first row: the Refresh card.
+		await key(page, 'ArrowDown');
+		for (let i = 0; i < 40; i++) {
+			if (await page.evaluate(() => !!document.querySelector('.lt-card-refresh.lt-focus'))) break;
+			await key(page, 'ArrowRight');
+			await wait(page, 40);
+		}
+		await wait(page, 300);
+		await shot(page, '26-row-refresh');
+		check('a Refresh card ends the row', await page.evaluate(() => !!document.querySelector('.lt-card-refresh.lt-focus')));
+		const before = await page.evaluate(() => window.__mockLog.filter((l) => l.fetch === '/youtubei/v1/browse' && l.payload && l.payload.browseId === 'default').length);
+		await key(page, 'Enter');
+		await wait(page, 1200);
+		const r = await page.evaluate(() => {
+			const f = document.querySelector('.lt-app .lt-focus');
+			const row = f && f.closest('.lt-row');
+			return {
+				fetched: window.__mockLog.filter((l) => l.fetch === '/youtubei/v1/browse' && l.payload && l.payload.browseId === 'default').length,
+				index: f && f.getAttribute('data-index'),
+				row: row && row.querySelector('.lt-row-title span').textContent,
+			};
+		});
+		check('Refresh gets new videos and starts the row again', r.fetched === before + 1 && r.index === '0' && r.row === titles[0], JSON.stringify(r));
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}

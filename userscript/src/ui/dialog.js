@@ -80,9 +80,11 @@ export function openDialog(opts) {
 	return {
 		close,
 		el: box,
-		setItems(items) {
+		setItems(items, focusIndex) {
 			renderItems(items);
-			sc.focusFirst();
+			const rows = list.querySelectorAll('.lt-item');
+			if (typeof focusIndex === 'number' && rows[focusIndex]) sc.focus(rows[Math.min(focusIndex, rows.length - 1)]);
+			else sc.focusFirst();
 		},
 		focus: (el) => setFocus(box, el),
 	};
