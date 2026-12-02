@@ -23,6 +23,7 @@ import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
@@ -194,6 +195,13 @@ class MainActivity : ComponentActivity() {
 				if (request.isForMainFrame) showError(error.description?.toString() ?: "No connection")
 			}
 
+			// YouTube's page stopped (out of memory on a small TV box, or it crashed). Without this,
+			// Android closes the whole app; Loltube starts the page again instead.
+			override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+				main.post { if (started && view === webView) restartPage() }
+				return true
+			}
+
 			override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
 				// Google sign-in and YouTube stay inside Loltube.
 				return false
@@ -209,6 +217,36 @@ class MainActivity : ComponentActivity() {
 			override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
 		}
 		return wv
+	}
+
+	private var pageRestarts = 0
+	private var lastPageRestart = 0L
+
+	private fun restartPage() {
+		val now = System.currentTimeMillis()
+		if (now - lastPageRestart > 120_000) pageRestarts = 0
+		lastPageRestart = now
+		pageRestarts++
+		val old = webView
+		root.removeView(old)
+		old.destroy()
+		if (pageRestarts > 3) {
+			showProblem(
+				"YouTube keeps stopping",
+				"The YouTube page ran out of memory or stopped ${pageRestarts} times in a row.\nClose other apps (or restart the TV box) and open Loltube again.",
+				canStart = false
+			)
+			return
+		}
+		webView = createWebView()
+		root.addView(webView, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+		if (splash == null) {
+			splash = createSplash()
+			root.addView(splash, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+		}
+		main.postDelayed({ hideSplash() }, 15_000)
+		webView.loadUrl(HOME_URL)
+		webView.requestFocus()
 	}
 
 	private fun isYouTube(url: String?): Boolean = url != null && Uri.parse(url).host?.endsWith("youtube.com") == true

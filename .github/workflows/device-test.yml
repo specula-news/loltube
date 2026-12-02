@@ -63,6 +63,7 @@ jobs:
           arch: ${{ matrix.arch }}
           force-avd-creation: false
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -dns-server 8.8.8.8
+          ram-size: 4096M
           disable-animations: true
           script: bash .github/scripts/device-test-all.sh "${{ matrix.name }}"
 
