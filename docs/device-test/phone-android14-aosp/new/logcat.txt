@@ -1,73 +1,29 @@
 --------- beginning of system
-I/ActivityManager(  505): Start proc 2050:com.android.dynsystem:dynsystem/1000 for service {com.android.dynsystem/com.android.dynsystem.DynamicSystemInstallationService}
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10061. pid: 2028
-I/ActivityManager(  505): Start proc 2067:com.android.nfc/1027 for broadcast {com.android.nfc/com.android.nfc.NfcBootCompletedReceiver}
-W/ActivityManager(  505): Slow operation: 63ms so far, now at startProcess: returned from zygote!
-I/ActivityManager(  505): Killing 2028:com.android.intentresolver/u0a61 (adj 905): change com.android.intentresolver
-W/ActivityManager(  505): Slow operation: 77ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  505): Slow operation: 77ms so far, now at startProcess: building log message
-I/ActivityManager(  505): Start proc 2081:app.loltube.tv/u0a141 for next-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
-W/ActivityManager(  505): Slow operation: 77ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  505): Slow operation: 84ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  505): Slow operation: 57ms so far, now at startProcess: asking zygote to start proc
-W/ActivityManager(  505): Slow operation: 66ms so far, now at startProcess: returned from zygote!
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2050
-W/ActivityManager(  505): Slow operation: 75ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  505): Slow operation: 86ms so far, now at startProcess: building log message
-I/ActivityManager(  505): Start proc 2098:com.android.rkpdapp/u0a133 for broadcast {com.android.rkpdapp/com.android.rkpdapp.BootReceiver}
-W/ActivityManager(  505): Slow operation: 86ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  505): Slow operation: 86ms so far, now at startProcess: done updating pids map
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 1027. pid: 2067
-I/ActivityManager(  505): Killing 2067:com.android.nfc/1027 (adj 0): change com.android.nfc
-W/ActivityManager(  505): finishReceiver: no app for android.os.BinderProxy@cd9e116
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10141. pid: 2081
-I/ActivityManager(  505): com.android.shell is exempt from freezer
-I/ActivityManager(  505): Start proc 2127:com.android.shell/2000 for broadcast {com.android.shell/com.android.shell.HeapDumpReceiver}
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10133. pid: 2098
-I/ActivityManager(  505): Start proc 2154:com.android.webview:webview_service/u0a102 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
-I/ActivityManager(  505): Start proc 2158:com.android.statementservice/u0a58 for broadcast {com.android.statementservice/com.android.statementservice.domain.BootCompletedReceiver}
-W/ActivityManager(  505): Slow operation: 57ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  505): Slow operation: 58ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  505): Slow operation: 58ms so far, now at startProcess: building log message
-I/ActivityManager(  505): Start proc 2215:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
-W/ActivityManager(  505): Slow operation: 58ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  505): Slow operation: 59ms so far, now at startProcess: done updating pids map
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10102. pid: 2154
-W/ActivityManager(  505): Slow operation: 69ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  505): Slow operation: 69ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  505): Slow operation: 69ms so far, now at startProcess: building log message
-I/ActivityManager(  505): Start proc 2235:com.android.messaging/u0a108 for broadcast {com.android.messaging/com.android.messaging.receiver.DefaultSmsSubscriptionChangeReceiver}
-W/ActivityManager(  505): Slow operation: 69ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  505): Slow operation: 69ms so far, now at startProcess: done updating pids map
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 2000. pid: 2127
-I/ActivityManager(  505): Start proc 2241:com.android.webview:webview_apk/u0a102 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10058. pid: 2158
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 99000. pid: 2215
-I/ActivityManager(  505): com.android.packageinstaller is exempt from freezer
-W/ActivityManager(  505): Slow operation: 57ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  505): Slow operation: 58ms so far, now at startProcess: building log message
-I/ActivityManager(  505): Start proc 2281:com.android.packageinstaller/u0a67 for broadcast {com.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver}
-W/ActivityManager(  505): Slow operation: 58ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  505): Slow operation: 58ms so far, now at startProcess: done updating pids map
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10102. pid: 2241
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10067. pid: 2281
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10108. pid: 2235
+W/ActivityManager(  504): Slow operation: 59ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  504): Slow operation: 59ms so far, now at startProcess: building log message
+I/ActivityManager(  504): Start proc 2176:app.loltube.tv/u0a141 for next-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
+W/ActivityManager(  504): Slow operation: 59ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  504): Slow operation: 59ms so far, now at startProcess: done updating pids map
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10141. pid: 2176
+I/ActivityManager(  504): Start proc 2208:com.android.webview:webview_service/u0a102 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+I/ActivityManager(  504): Start proc 2226:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10102. pid: 2208
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 99000. pid: 2226
+I/ActivityManager(  504): Start proc 2261:com.android.webview:webview_apk/u0a102 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+I/ActivityManager(  504): Start proc 2264:com.android.localtransport/1000 for service {com.android.localtransport/com.android.localtransport.LocalTransportService}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2264
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10102. pid: 2261
 --------- beginning of main
-W/chromium( 2081): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
-I/ActivityManager(  505): Finished processing BOOT_COMPLETED for u0
-W/ActivityManager(  505): Slow operation: 93ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  505): Slow operation: 93ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  505): Slow operation: 93ms so far, now at startProcess: building log message
-I/ActivityManager(  505): Start proc 2371:com.android.carrierdefaultapp/u0a83 for broadcast {com.android.carrierdefaultapp/com.android.carrierdefaultapp.CarrierDefaultBroadcastReceiver}
-W/ActivityManager(  505): Slow operation: 93ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  505): Slow operation: 93ms so far, now at startProcess: done updating pids map
-I/chromium( 2081): [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.", source:  (0)
-I/chromium( 2081): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 2081): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 2081): [INFO:CONSOLE(0)] "The Content-Security-Policy directive name 'h5vcc-location-src' contains one or more invalid characters. Only ASCII alphanumeric characters or dashes '-' are allowed in directive names.", source: https://www.youtube.com/tv (0)
-I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10083. pid: 2371
-I/chromium( 2215): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
-I/ActivityManager(  505): reportOnUserCompletedEvent(0): stored=10, eligible=111
-I/chromium( 2081): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAgAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkkhemgBG8Lw73av-UKJrbeEU5vLw/m=base (1204)
-I/chromium( 2081): [INFO:CONSOLE(1)] "Failed to create WebGPU Context Provider", source:  (1)
-I/chromium( 2081): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAgAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkkhemgBG8Lw73av-UKJrbeEU5vLw/m=base (1204)
+W/chromium( 2176): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
+I/ActivityManager(  504): Start proc 2332:com.android.carrierdefaultapp/u0a82 for broadcast {com.android.carrierdefaultapp/com.android.carrierdefaultapp.CarrierDefaultBroadcastReceiver}
+I/ActivityManager(  504): Finished processing BOOT_COMPLETED for u0
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10082. pid: 2332
+I/chromium( 2176): [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.", source:  (0)
+I/chromium( 2176): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 2176): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 2176): [INFO:CONSOLE(0)] "The Content-Security-Policy directive name 'h5vcc-location-src' contains one or more invalid characters. Only ASCII alphanumeric characters or dashes '-' are allowed in directive names.", source: https://www.youtube.com/tv (0)
+I/chromium( 2226): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
+I/chromium( 2176): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAgAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkkhemgBG8Lw73av-UKJrbeEU5vLw/m=base (1204)
+I/chromium( 2176): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAgAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkkhemgBG8Lw73av-UKJrbeEU5vLw/m=base (1204)
+I/ActivityManager(  504): reportOnUserCompletedEvent(0): stored=10, eligible=111
+I/chromium( 2176): [INFO:CONSOLE(1)] "Failed to create WebGPU Context Provider", source:  (1)
