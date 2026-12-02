@@ -1,0 +1,57 @@
+--------- beginning of main
+--------- beginning of kernel
+--------- beginning of system
+W/ActivityManager(  501): Failure disconnecting service com.google.android.projection.gearhead/com.google.android.gearhead.service.SharedService to connection android.os.BinderProxy@90c522 (in com.google.android.projection.gearhead:shared)
+W/ActivityManager(  501): android.os.DeadObjectException
+W/ActivityManager(  501): 	at android.os.BinderProxy.transactNative(Native Method)
+W/ActivityManager(  501): 	at android.os.BinderProxy.transact(BinderProxy.java:540)
+W/ActivityManager(  501): 	at android.app.IServiceConnection$Stub$Proxy.connected(IServiceConnection.java:129)
+W/ActivityManager(  501): 	at com.android.server.am.ActiveServices.bringDownServiceLocked(ActiveServices.java:3289)
+W/ActivityManager(  501): 	at com.android.server.am.ActiveServices.bringDownServiceIfNeededLocked(ActiveServices.java:3270)
+W/ActivityManager(  501): 	at com.android.server.am.ActiveServices.removeConnectionLocked(ActiveServices.java:3566)
+W/ActivityManager(  501): 	at com.android.server.am.ActiveServices.killServicesLocked(ActiveServices.java:3947)
+W/ActivityManager(  501): 	at com.android.server.am.ActivityManagerService.cleanUpApplicationRecordLocked(ActivityManagerService.java:14771)
+W/ActivityManager(  501): 	at com.android.server.am.ActivityManagerService.handleAppDiedLocked(ActivityManagerService.java:3772)
+W/ActivityManager(  501): 	at com.android.server.am.ActivityManagerService.appDiedLocked(ActivityManagerService.java:3926)
+W/ActivityManager(  501): 	at com.android.server.am.ActivityManagerService$AppDeathRecipient.binderDied(ActivityManagerService.java:1601)
+W/ActivityManager(  501): 	at android.os.IBinder$DeathRecipient.binderDied(IBinder.java:305)
+W/ActivityManager(  501): 	at android.os.BinderProxy.sendDeathNotice(BinderProxy.java:654)
+W/ActivityManager(  501): setHasOverlayUi called on unknown pid: 3855
+W/ActivityManager(  501): Slow operation: 59ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  501): Slow operation: 59ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  501): Slow operation: 59ms so far, now at startProcess: building log message
+W/ActivityManager(  501): Slow operation: 59ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  501): Slow operation: 59ms so far, now at startProcess: done updating pids map
+W/ActivityManager(  501): Slow operation: 88ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  501): Slow operation: 88ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  501): Slow operation: 88ms so far, now at startProcess: building log message
+W/ActivityManager(  501): Slow operation: 88ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  501): Slow operation: 88ms so far, now at startProcess: done updating pids map
+W/ActivityManager(  501): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+W/ActivityManager(  501): Unbind failed: could not find connection for android.os.BinderProxy@dda07d4
+--------- beginning of crash
+E/AndroidRuntime( 5781): FATAL EXCEPTION: main
+E/AndroidRuntime( 5781): Process: app.loltube.tv, PID: 5781
+E/AndroidRuntime( 5781): java.lang.RuntimeException: Unable to start activity ComponentInfo{app.loltube.tv/app.loltube.tv.MainActivity}: java.lang.NullPointerException: Attempt to invoke virtual method 'android.view.WindowInsetsController com.android.internal.policy.DecorView.getWindowInsetsController()' on a null object reference
+E/AndroidRuntime( 5781): 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:3449)
+E/AndroidRuntime( 5781): 	at android.app.ActivityThread.handleLaunchActivity(ActivityThread.java:3601)
+E/AndroidRuntime( 5781): 	at android.app.servertransaction.LaunchActivityItem.execute(LaunchActivityItem.java:85)
+E/AndroidRuntime( 5781): 	at android.app.servertransaction.TransactionExecutor.executeCallbacks(TransactionExecutor.java:135)
+E/AndroidRuntime( 5781): 	at android.app.servertransaction.TransactionExecutor.execute(TransactionExecutor.java:95)
+E/AndroidRuntime( 5781): 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2066)
+E/AndroidRuntime( 5781): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+E/AndroidRuntime( 5781): 	at android.os.Looper.loop(Looper.java:223)
+E/AndroidRuntime( 5781): 	at android.app.ActivityThread.main(ActivityThread.java:7656)
+E/AndroidRuntime( 5781): 	at java.lang.reflect.Method.invoke(Native Method)
+E/AndroidRuntime( 5781): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:592)
+E/AndroidRuntime( 5781): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:947)
+E/AndroidRuntime( 5781): Caused by: java.lang.NullPointerException: Attempt to invoke virtual method 'android.view.WindowInsetsController com.android.internal.policy.DecorView.getWindowInsetsController()' on a null object reference
+E/AndroidRuntime( 5781): 	at com.android.internal.policy.PhoneWindow.getInsetsController(PhoneWindow.java:3880)
+E/AndroidRuntime( 5781): 	at app.loltube.tv.Installer$$ExternalSyntheticApiModelOutline0.m(D8$$SyntheticClass:0)
+E/AndroidRuntime( 5781): 	at app.loltube.tv.MainActivity.goFullScreen(MainActivity.kt:410)
+E/AndroidRuntime( 5781): 	at app.loltube.tv.MainActivity.onCreate(MainActivity.kt:66)
+E/AndroidRuntime( 5781): 	at android.app.Activity.performCreate(Activity.java:7994)
+E/AndroidRuntime( 5781): 	at android.app.Activity.performCreate(Activity.java:7978)
+E/AndroidRuntime( 5781): 	at android.app.Instrumentation.callActivityOnCreate(Instrumentation.java:1309)
+E/AndroidRuntime( 5781): 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:3422)
+E/AndroidRuntime( 5781): 	... 11 more

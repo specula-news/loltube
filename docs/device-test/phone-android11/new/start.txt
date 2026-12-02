@@ -1,0 +1,7 @@
+Starting: Intent { cmp=app.loltube.tv/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: app.loltube.tv/.MainActivity
+TotalTime: 721
+WaitTime: 724
+Complete
