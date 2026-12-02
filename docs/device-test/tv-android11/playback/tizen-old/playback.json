@@ -1,1 +1,383 @@
-{"error": "no page", "pages": []}
+{
+ "url": "https://www.youtube.com/tv#/",
+ "ua": "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/6.0 TV Safari/538.1",
+ "first": {
+  "paused": true,
+  "time": 0,
+  "readyState": 0,
+  "network": 0,
+  "error": null,
+  "size": "0x0",
+  "src": ""
+ },
+ "second": {
+  "paused": true,
+  "time": 0,
+  "readyState": 0,
+  "network": 0,
+  "error": null,
+  "size": "0x0",
+  "src": ""
+ },
+ "playing": false,
+ "playerState": 5,
+ "videoData": {
+  "id": "aqz-KE-bpKQ",
+  "title": "",
+  "errorCode": null
+ },
+ "mse": {
+  "vp9": true,
+  "vp9_4k": true,
+  "h264": true,
+  "av1": true,
+  "opus": true,
+  "aac": true
+ },
+ "loltubeHomeVisible": false,
+ "ltStartedOk": true,
+ "ltErrors": [],
+ "ltOwn": true,
+ "ltPressLog": [],
+ "ltCommands": [
+  {
+   "text": "Add account",
+   "tag": "ytlr-tile-renderer",
+   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"Ed\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
+   "props": [
+    "__incrementalDOMData",
+    "__instance",
+    "Lfa",
+    "idomKey"
+   ]
+  },
+  {
+   "text": "Add a kid account",
+   "tag": "ytlr-tile-renderer",
+   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"Ed\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
+   "props": [
+    "__incrementalDOMData",
+    "__instance",
+    "Lfa",
+    "idomKey"
+   ]
+  },
+  {
+   "text": "Watch as guest",
+   "tag": "yt-button-container",
+   "command": null,
+   "props": [
+    "__incrementalDOMData",
+    "__instance",
+    "Lfa",
+    "idomKey"
+   ]
+  }
+ ],
+ "ltPlayer": true,
+ "ltStarted": false,
+ "ltScreen": true,
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nBack to Home",
+ "ltRead": {
+  "title": "Who\u2019s watching?",
+  "lines": [],
+  "code": null,
+  "qr": null,
+  "root": "YTLR-ACCOUNT-SELECTOR",
+  "buttons": [
+   "Add account",
+   "Add a kid account",
+   "Watch as guest"
+  ],
+  "key": "###Add account|Add a kid account|Watch as guest"
+ },
+ "bodyText": "Add account\nAdd a kid account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n17:26\n0:00\n10\n10\nUp next\n1:30:46\nCats | FULL MOVIE | Dermot Mulroney | Family Animals Animation Adventure\n1:32:47\nA Turtle's Tale 2: Sammy's Escape From Paradise\n1:04:22\nAnimal Planet OLED Demo HDR 8K Ultra HD Dolby Vision\u2122 60fps\n1:43:47\nTHE LOST KIND | FULL MOVIE | 4K Epic Dark Fantasy Film (Complete Story)\n1:29:53\nNorth - Hans Christian Andersen's The Snow Queen | Full HD Movie\n1:25:11\nThunder And The House Of Magic\n2:22:01\nMake The Most Satisfying Art, Win $1,000!\n1:06:01\n\ud83d\udc36 Lassie the Hero Dog & Friendship & Rescue! \ud83c\udf3f + More Cartoons for Kids @VIEWEDkids\n1:37:13\nThe Angry Birds Movie\n1:30:36\nOscar \u00c7\u00f6llerde \ud83e\udd8e ",
+ "dom": [
+  [
+   3,
+   "ytlr-player-container",
+   "",
+   "F7NZWe Gy3ftf",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "0,0,3840,2160",
+   ""
+  ],
+  [
+   4,
+   "ytlr-account-selector",
+   "",
+   "QOx7M y3Dcbb zylon-focus",
+   ",",
+   "-1",
+   "",
+   "",
+   "",
+   "0,0,3840,2160",
+   ""
+  ],
+  [
+   5,
+   "zylon-provider-1",
+   "",
+   "zylon-provider-1",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "0,0,3840,2160",
+   ""
+  ],
+  [
+   6,
+   "ytlr-logo-entity",
+   "",
+   "lJjg6 TA64D",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "1677,249,486,171",
+   ""
+  ],
+  [
+   7,
+   "ytlr-thumbnail-details",
+   "",
+   "cFXl0 XVmJGe cFrowd",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "1677,249,486,171",
+   ""
+  ],
+  [
+   6,
+   "yt-virtual-list",
+   "",
+   "PIsHOd zylon-focus rEsqC Qt6mV",
+   "",
+   "-1",
+   ",",
+   "",
+   "",
+   "1191,612,1457,2160",
+   ""
+  ],
+  [
+   9,
+   "ytlr-carousel-account",
+   "",
+   "drtGKc rwARHc zylon-focus uoh6N JCuLmf Jcc39 zylon-ve",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "1191,612,725,1008",
+   ""
+  ],
+  [
+   11,
+   "ytlr-tile-renderer",
+   "ytlr-tile-renderer:x",
+   "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid HTybHf zylon-",
+   "button",
+   "-1",
+   "",
+   "",
+   "",
+   "1257,708,594,984",
+   "FOCUS"
+  ],
+  [
+   12,
+   "ytlr-tile-header-renderer",
+   "ytlr-tile-renderer:y",
+   "ptYQ6c Eaookd Yovhdb yDUxac DC68Tc",
+   "gridcell",
+   "-1",
+   "",
+   "",
+   "",
+   "1227,649,653,653",
+   ""
+  ],
+  [
+   17,
+   "yt-icon",
+   "",
+   "VJuuuc hASs0c ieYpu xXbHle",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "1425,649,257,257",
+   ""
+  ],
+  [
+   12,
+   "ytlr-tile-metadata-renderer",
+   "ytlr-tile-renderer:z",
+   "EjOpZe IYlICe q7qcQb oMmRd SngJrf",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "1257,1350,594,96",
+   ""
+  ],
+  [
+   14,
+   "yt-formatted-string",
+   "",
+   "XGffTd dxLAmd",
+   "",
+   "-1",
+   "",
+   "Add account",
+   "",
+   "1351,1356,407,85",
+   ""
+  ],
+  [
+   9,
+   "ytlr-carousel-account",
+   "",
+   "drtGKc rwARHc uoh6N zylon-ve",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "1893,612,725,1008",
+   ""
+  ],
+  [
+   11,
+   "ytlr-tile-renderer",
+   "ytlr-tile-renderer:14",
+   "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid ogtZLe",
+   "button",
+   "-1",
+   "",
+   "",
+   "",
+   "1959,708,594,984",
+   ""
+  ],
+  [
+   12,
+   "ytlr-tile-header-renderer",
+   "ytlr-tile-renderer:15",
+   "Eaookd soEYqe Yovhdb yDUxac DC68Tc",
+   "gridcell",
+   "-1",
+   "",
+   "",
+   "",
+   "1959,708,594,594",
+   ""
+  ],
+  [
+   16,
+   "ytlr-thumbnail-details",
+   "",
+   "cFXl0 TKhRkf cFrowd XhGZye",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "1959,708,594,594",
+   ""
+  ],
+  [
+   12,
+   "ytlr-tile-metadata-renderer",
+   "ytlr-tile-renderer:16",
+   "EjOpZe q7qcQb oMmRd SngJrf",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "1959,1350,594,96",
+   ""
+  ],
+  [
+   14,
+   "yt-formatted-string",
+   "",
+   "XGffTd dxLAmd",
+   "",
+   "-1",
+   "",
+   "Add a kid account",
+   "",
+   "1966,1356,580,85",
+   ""
+  ],
+  [
+   6,
+   "yt-focus-container",
+   "",
+   "MFDzfe JLCjt",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "0,1824,3840,144",
+   ""
+  ],
+  [
+   7,
+   "ytlr-button-renderer",
+   "",
+   "vlElK uhfAPe zylon-ve",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "1683,1824,474,144",
+   ""
+  ],
+  [
+   8,
+   "yt-button-container",
+   "",
+   "CgA6bd UMztjd uK31Af JhbRId DVVOjd i87KWb GmzS r9zwG zylon-v",
+   "button",
+   "-1",
+   "",
+   "",
+   "",
+   "1683,1824,474,144",
+   ""
+  ],
+  [
+   10,
+   "yt-formatted-string",
+   "",
+   "XGffTd OqGroe",
+   "",
+   "-1",
+   "",
+   "Watch as guest",
+   "",
+   "1755,1868,330,56",
+   ""
+  ]
+ ]
+}
