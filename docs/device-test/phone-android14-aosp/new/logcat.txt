@@ -1,0 +1,23 @@
+--------- beginning of system
+I/ActivityManager(  501): Start proc 2178:app.loltube.tv/u0a141 for next-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
+I/ActivityManager(  501): Start proc 2195:com.android.carrierdefaultapp/u0a84 for broadcast {com.android.carrierdefaultapp/com.android.carrierdefaultapp.CarrierDefaultBroadcastReceiver}
+I/ActivityManager(  501): Flag disabled. Ignoring finishAttachApplication from uid: 10141. pid: 2178
+I/ActivityManager(  501): Flag disabled. Ignoring finishAttachApplication from uid: 10084. pid: 2195
+I/ActivityManager(  501): Start proc 2227:com.android.webview:webview_service/u0a102 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+I/ActivityManager(  501): Start proc 2253:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
+I/ActivityManager(  501): Flag disabled. Ignoring finishAttachApplication from uid: 10102. pid: 2227
+I/ActivityManager(  501): Flag disabled. Ignoring finishAttachApplication from uid: 99000. pid: 2253
+I/ActivityManager(  501): Finished processing BOOT_COMPLETED for u0
+--------- beginning of main
+W/chromium( 2178): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
+I/chromium( 2178): [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.", source:  (0)
+I/chromium( 2178): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 2178): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 2178): [INFO:CONSOLE(0)] "The Content-Security-Policy directive name 'h5vcc-location-src' contains one or more invalid characters. Only ASCII alphanumeric characters or dashes '-' are allowed in directive names.", source: https://www.youtube.com/tv (0)
+I/ActivityManager(  501): reportOnUserCompletedEvent(0): stored=10, eligible=111
+I/chromium( 2253): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
+I/ActivityManager(  501): Start proc 2377:com.android.webview:webview_apk/u0a102 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+I/ActivityManager(  501): Flag disabled. Ignoring finishAttachApplication from uid: 10102. pid: 2377
+I/chromium( 2178): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkwXNAPLNds2Y2npsaNe62n5QL8wg/m=base (1204)
+I/chromium( 2178): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkwXNAPLNds2Y2npsaNe62n5QL8wg/m=base (1204)
+I/chromium( 2178): [INFO:CONSOLE(1)] "Failed to create WebGPU Context Provider", source:  (1)
