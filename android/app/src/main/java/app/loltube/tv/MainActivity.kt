@@ -78,6 +78,8 @@ class MainActivity : ComponentActivity() {
 			isTv = detectTv()
 			prefs = Prefs(this, isTv)
 			applyOrientation()
+			// adb shell am start -n app.loltube.tv/.MainActivity --ez loltube.debug true → inspect the page in Chrome.
+			if (intent?.getBooleanExtra(EXTRA_DEBUG, false) == true) WebView.setWebContentsDebuggingEnabled(true)
 			webView = createWebView()
 		} catch (e: Throwable) {
 			val noWebView = e.javaClass.name.contains("WebView") || (e.message ?: "").contains("WebView")
@@ -520,6 +522,7 @@ class MainActivity : ComponentActivity() {
 
 	companion object {
 		const val HOME_URL = "https://www.youtube.com/tv"
+		const val EXTRA_DEBUG = "loltube.debug"
 
 		/** YouTube's TV screens go back with Escape. */
 		const val BACK_TO_YOUTUBE =

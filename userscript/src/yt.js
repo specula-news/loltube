@@ -88,46 +88,106 @@ export function patchResolveCommand(handler) {
 	return true;
 }
 
+/** YouTube's own InnerTube client (signed in as the user); some builds hand it over as a promise. */
+async function innerTubeClient() {
+	const m = mappings();
+	let client = m && safeGet(m, 'KabukiInnerTubeClient');
+	if (client && typeof client.fetch !== 'function' && typeof client.then === 'function') {
+		try {
+			client = await client;
+		} catch (e) {
+			client = null;
+		}
+	}
+	return client && typeof client.fetch === 'function' ? client : null;
+}
+
 /** Calls YouTube's InnerTube API through the app's own client (so it is signed in as the user). */
 export function innertube(path, payload, timeoutMs) {
-	const m = mappings();
-	const client = m && safeGet(m, 'KabukiInnerTubeClient');
-	if (!client) return Promise.reject(new Error('YouTube is not ready yet'));
-	const identityService = safeGet(m, 'CurrentIdentityService');
+	return innerTubeClient().then((client) => {
+		if (!client) return direct(path, payload, timeoutMs);
+		const identityService = safeGet(mappings(), 'CurrentIdentityService');
 
-	const send = (identity) =>
-		new Promise((res, rej) => {
-			const timer = setTimeout(() => rej(new Error('YouTube did not answer')), timeoutMs || 20000);
-			const request = { path };
-			if (payload) request.payload = payload;
-			if (identity) request.identity = identity;
+		const send = (identity) =>
+			new Promise((res, rej) => {
+				const timer = setTimeout(() => rej(new Error('YouTube did not answer')), timeoutMs || 20000);
+				const request = { path };
+				if (payload) request.payload = payload;
+				if (identity) request.identity = identity;
+				try {
+					client.fetch(request).subscribe(
+						(response) => {
+							clearTimeout(timer);
+							res(response);
+						},
+						(err) => {
+							clearTimeout(timer);
+							rej(err instanceof Error ? err : new Error(String(err && err.message ? err.message : err)));
+						}
+					);
+				} catch (e) {
+					clearTimeout(timer);
+					rej(e);
+				}
+			});
+
+		if (identityService && typeof identityService.get === 'function') {
+			let p;
 			try {
-				client.fetch(request).subscribe(
-					(response) => {
-						clearTimeout(timer);
-						res(response);
-					},
-					(err) => {
-						clearTimeout(timer);
-						rej(err instanceof Error ? err : new Error(String(err && err.message ? err.message : err)));
-					}
-				);
+				p = identityService.get();
 			} catch (e) {
-				clearTimeout(timer);
-				rej(e);
+				p = null;
 			}
-		});
-
-	if (identityService && typeof identityService.get === 'function') {
-		let p;
-		try {
-			p = identityService.get();
-		} catch (e) {
-			p = null;
+			if (p && typeof p.then === 'function') return p.then(send, () => send(null));
 		}
-		if (p && typeof p.then === 'function') return p.then(send, () => send(null));
+		return send(null);
+	});
+}
+
+function cfg(name) {
+	try {
+		if (window.ytcfg && typeof window.ytcfg.get === 'function') {
+			const v = window.ytcfg.get(name);
+			if (v !== undefined) return v;
+		}
+	} catch (e) {}
+	try {
+		return window.yt && window.yt.config_ ? window.yt.config_[name] : undefined;
+	} catch (e) {
+		return undefined;
 	}
-	return send(null);
+}
+
+/** Without the app's client: the public InnerTube endpoint with the page's own settings (and cookies). */
+function direct(path, payload, timeoutMs) {
+	const context = cfg('INNERTUBE_CONTEXT');
+	if (!context) return Promise.reject(new Error('YouTube is not ready yet'));
+	const key = cfg('INNERTUBE_API_KEY');
+	const url = 'https://www.youtube.com' + path + '?prettyPrint=false' + (key ? '&key=' + encodeURIComponent(key) : '');
+	const headers = { 'Content-Type': 'application/json' };
+	const name = cfg('INNERTUBE_CONTEXT_CLIENT_NAME');
+	const version = cfg('INNERTUBE_CONTEXT_CLIENT_VERSION');
+	if (name) headers['X-Youtube-Client-Name'] = String(name);
+	if (version) headers['X-Youtube-Client-Version'] = String(version);
+	const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+	const timer = setTimeout(() => ctrl && ctrl.abort(), timeoutMs || 20000);
+	return fetch(url, {
+		method: 'POST',
+		credentials: 'include',
+		headers,
+		body: JSON.stringify(Object.assign({ context }, payload || {})),
+		signal: ctrl ? ctrl.signal : undefined,
+	}).then(
+		(r) => {
+			clearTimeout(timer);
+			if (!r.ok) throw new Error('YouTube answered ' + r.status);
+			return r.json();
+		},
+		(e) => {
+			clearTimeout(timer);
+			throw e;
+		}
+	);
 }
 
 export function browse(browseId, params) {

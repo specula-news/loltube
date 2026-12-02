@@ -44,8 +44,10 @@ jobs:
         run: |
           mkdir -p apk/new apk/old
           gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk/new
-          gh release download v1.0.1 --repo "$GITHUB_REPOSITORY" --pattern '*.apk' --dir apk/old || true
           ls -la apk/*
+
+      - name: DevTools client for the YouTube probe
+        run: python3 -m pip install --break-system-packages --quiet websocket-client
 
       - name: Enable KVM
         run: |
@@ -60,7 +62,7 @@ jobs:
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
           force-avd-creation: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -dns-server 8.8.8.8
           disable-animations: true
           script: bash .github/scripts/device-test-all.sh "${{ matrix.name }}"
 

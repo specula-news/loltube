@@ -10,7 +10,7 @@ mkdir -p "$out"
 adb uninstall app.loltube.tv >/dev/null 2>&1 || true
 adb install -r "$apk" >"$out/install.txt" 2>&1
 adb logcat -c || true
-adb shell am start -W -n app.loltube.tv/.MainActivity >"$out/start.txt" 2>&1
+adb shell am start -W -n app.loltube.tv/.MainActivity --ez loltube.debug true >"$out/start.txt" 2>&1
 sleep 40
 
 pid="$(adb shell pidof app.loltube.tv 2>/dev/null | tr -d '\r')"
@@ -26,5 +26,11 @@ top="$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumed
 adb exec-out screencap -p >"$out/screen.png" 2>/dev/null || true
 adb logcat -d -b crash >"$out/crash.txt" 2>&1 || true
 adb logcat -d -v brief AndroidRuntime:E ActivityManager:W chromium:I cr_Console:V '*:S' >"$out/logcat.txt" 2>&1 || true
+# A look inside the real YouTube page (needs the loltube.debug start flag, v1.0.3+).
+if [ -n "$pid" ]; then
+  adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" >/dev/null 2>&1 \
+    && python3 .github/scripts/probe.py >"$out/probe.json" 2>"$out/probe-error.txt" || true
+  adb forward --remove tcp:9222 >/dev/null 2>&1 || true
+fi
 cat "$out/result.txt"
 head -40 "$out/crash.txt" || true
