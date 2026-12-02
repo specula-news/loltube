@@ -35,24 +35,27 @@
   "aac": true
  },
  "loltubeHomeVisible": false,
+ "ltStartedOk": true,
+ "ltErrors": [],
  "ltOwn": true,
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nAdd account\nWatch as guest\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nBack to Home",
  "ltRead": {
-  "title": "",
+  "title": "Who\u2019s watching?",
   "lines": [],
   "code": null,
   "qr": null,
   "buttons": [
    "Add account",
+   "Add a kid account",
    "Watch as guest"
   ],
-  "key": "###Add account|Watch as guest",
+  "key": "###Add account|Add a kid account|Watch as guest",
   "root": "YTLR-ACCOUNT-SELECTOR"
  },
- "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n12:45\n0:00\n10\n10\nYOUTUBE\nAdd account\nWatch as guest\nBack to Home\nThis video didn't start\nYouTube did not start playing it. Check the connection, or sign in to YouTube if it keeps happening.\nTry again\nSign in\nHome",
+ "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n13:06\n0:00\n10\n10\nYOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nBack to Home\nThis video didn't start\nYouTube did not start playing it. Check the connection, or sign in to YouTube if it keeps happening.\nTry again\nSign in\nHome",
  "dom": [
   [
    12,
@@ -64,7 +67,7 @@
    "",
    "",
    "",
-   "403,870,167,167",
+   "313,870,167,167",
    ""
   ],
   [
@@ -77,7 +80,7 @@
    "",
    "",
    "",
-   "453,870,66,66",
+   "364,870,66,66",
    ""
   ]
  ]
