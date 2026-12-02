@@ -35,6 +35,24 @@
   "aac": true
  },
  "loltubeHomeVisible": false,
+ "ltOwn": false,
+ "ltPlayer": false,
+ "ltStarted": false,
+ "ltScreen": false,
+ "ltScreenText": "",
+ "ltRead": {
+  "title": "",
+  "lines": [],
+  "code": null,
+  "qr": null,
+  "buttons": [
+   "Add account",
+   "Add a kid account",
+   "Watch as guest"
+  ],
+  "key": "###Add account|Add a kid account|Watch as guest",
+  "root": "YTLR-ACCOUNT-SELECTOR"
+ },
  "bodyText": "Add account\nAdd a kid account\nWatch as guest",
  "dom": [
   [
