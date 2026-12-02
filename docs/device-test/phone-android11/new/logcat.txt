@@ -1,26 +1,33 @@
 --------- beginning of main
 --------- beginning of system
+W/ActivityManager(  499): UserLifecycleEvent 6 received without an active userJourneySession.
 --------- beginning of kernel
-E/chromium( 3855): [ERROR:filesystem_posix.cc(62)] mkdir /data/user/0/app.loltube.tv/cache/WebView/Crashpad: No such file or directory (2)
-I/chromium( 3855): [INFO:CONSOLE(0)] "The source list for Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 3855): [INFO:CONSOLE(0)] "The source list for Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 3855): [INFO:CONSOLE(0)] "Unrecognized Content-Security-Policy directive 'h5vcc-location-src'.
-I/chromium( 3855): ", source: https://www.youtube.com/tv (0)
-I/chromium( 3898): [INFO:audio_latency.cc(143)] audioHardwareBufferSize = 2048
-W/ActivityManager(  501): Scheduling restart of crashed service com.google.android.gm/.job.GmailInitialSetupJob$GmailInitialSetupJobService in 1000ms for connection
-W/ActivityManager(  501): Unable to start service Intent { cmp=com.google.android.gm/com.android.email.service.AttachmentService } U=0: not found
-W/ActivityManager(  501): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
-W/ActivityManager(  501): Unbind failed: could not find connection for android.os.BinderProxy@b49164f
-W/ActivityManager(  501): setHasOverlayUi called on unknown pid: 1171
-W/ActivityManager(  501): Unable to start service Intent { act=com.android.vending.contentfilters.IContentFiltersService.BIND pkg=com.android.vending } U=0: not found
-W/ActivityManager(  501): Foreground service started from background can not have location/camera/microphone access: service com.google.android.videos/com.google.android.apps.play.movies.common.service.pinning.TransferService
-I/chromium( 3855): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAgAjADFAQxBQ/d=1/excm=main/rs=ANjRhVkkhemgBG8Lw73av-UKJrbeEU5vLw/m=base (1204)
-I/chromium( 3855): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAgAjADFAQxBQ/d=1/excm=main/rs=ANjRhVkkhemgBG8Lw73av-UKJrbeEU5vLw/m=base (1204)
-W/ActivityManager(  501): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
-W/ActivityManager(  501): Unbind failed: could not find connection for android.os.BinderProxy@28560c1
-W/ActivityManager(  501): Unable to start service Intent { cmp=com.google.android.gm/com.android.email.service.AttachmentService } U=0: not found
-W/ActivityManager(  501): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
-W/ActivityManager(  501): Unbind failed: could not find connection for android.os.BinderProxy@e5239b3
-W/ActivityManager(  501): Unable to start service Intent { act=com.google.android.c2dm.intent.REGISTRATION pkg=com.google.android.apps.maps } U=0: not found
-W/ActivityManager(  501): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
-W/ActivityManager(  501): Unbind failed: could not find connection for android.os.BinderProxy@6145342
+W/ActivityManager(  499): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+W/ActivityManager(  499): Unbind failed: could not find connection for android.os.BinderProxy@790b061
+E/chromium( 3793): [ERROR:filesystem_posix.cc(62)] mkdir /data/user/0/app.loltube.tv/cache/WebView/Crashpad: No such file or directory (2)
+W/ActivityManager(  499): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+W/ActivityManager(  499): Unbind failed: could not find connection for android.os.BinderProxy@728b2a6
+I/chromium( 3793): [INFO:CONSOLE(0)] "The source list for Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 3793): [INFO:CONSOLE(0)] "The source list for Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 3793): [INFO:CONSOLE(0)] "Unrecognized Content-Security-Policy directive 'h5vcc-location-src'.
+I/chromium( 3793): ", source: https://www.youtube.com/tv (0)
+I/chromium( 3869): [INFO:audio_latency.cc(143)] audioHardwareBufferSize = 2048
+I/chromium( 3793): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoAjADFAQxBQ/d=1/excm=main/rs=ANjRhVkwXNAPLNds2Y2npsaNe62n5QL8wg/m=base (1204)
+I/chromium( 3793): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoAjADFAQxBQ/d=1/excm=main/rs=ANjRhVkwXNAPLNds2Y2npsaNe62n5QL8wg/m=base (1204)
+W/ActivityManager(  499): Scheduling restart of crashed service com.google.android.gm/com.android.email.job.UpgradeJob$UpgradeJobService in 1000ms for connection
+W/ActivityManager(  499): Scheduling restart of crashed service com.google.android.gm/.job.GmailInitialSetupJob$GmailInitialSetupJobService in 10997ms for connection
+W/ActivityManager(  499): Unable to start service Intent { cmp=com.google.android.gm/com.android.email.service.AttachmentService } U=0: not found
+W/ActivityManager(  499): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+W/ActivityManager(  499): Unbind failed: could not find connection for android.os.BinderProxy@5a12e82
+W/ActivityManager(  499): setHasOverlayUi called on unknown pid: 1185
+W/ActivityManager(  499): Unable to start service Intent { act=com.android.vending.contentfilters.IContentFiltersService.BIND pkg=com.android.vending } U=0: not found
+W/ActivityManager(  499): Foreground service started from background can not have location/camera/microphone access: service com.google.android.videos/com.google.android.apps.play.movies.common.service.pinning.TransferService
+W/ActivityManager(  499): Slow operation: 78ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  499): Slow operation: 78ms so far, now at startProcess: building log message
+W/ActivityManager(  499): Slow operation: 78ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  499): Slow operation: 78ms so far, now at startProcess: done updating pids map
+W/ActivityManager(  499): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+W/ActivityManager(  499): Unbind failed: could not find connection for android.os.BinderProxy@3c46032
+W/ActivityManager(  499): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+W/ActivityManager(  499): Unbind failed: could not find connection for android.os.BinderProxy@fd48a9d
+W/ActivityManager(  499): Unable to start service Intent { act=com.google.android.c2dm.intent.REGISTRATION pkg=com.google.android.apps.maps } U=0: not found

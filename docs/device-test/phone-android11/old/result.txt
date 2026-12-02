@@ -1,5 +1,0 @@
-apk: loltube-v1.0.1-release.apk
-android: 11 (API 30)
-webview: versionName=83.0.4103.106
-running: no
-top:     mResumedActivity: ActivityRecord{e0cc5e9 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t8}
