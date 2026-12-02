@@ -1,42 +1,54 @@
 --------- beginning of system
-I/ActivityManager(  504): Killing 2025:com.android.intentresolver/u0a61 (adj 905): change com.android.intentresolver
-I/ActivityManager(  504): Killing 2043:com.android.nfc/1027 (adj 905): change com.android.nfc
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10067. pid: 2074
-I/ActivityManager(  504): com.android.shell is exempt from freezer
-I/ActivityManager(  504): Start proc 2117:com.android.shell/2000 for broadcast {com.android.shell/com.android.shell.HeapDumpReceiver}
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10122. pid: 2097
-I/ActivityManager(  504): Start proc 2140:com.android.carrierdefaultapp/u0a83 for broadcast {com.android.carrierdefaultapp/com.android.carrierdefaultapp.CarrierDefaultBroadcastReceiver}
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 2000. pid: 2117
-W/ActivityManager(  504): Slow operation: 68ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  504): Slow operation: 68ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  504): Slow operation: 68ms so far, now at startProcess: building log message
-I/ActivityManager(  504): Start proc 2143:app.loltube.tv/u0a141 for next-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
-W/ActivityManager(  504): Slow operation: 68ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  504): Slow operation: 107ms so far, now at startProcess: done updating pids map
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10141. pid: 2143
-I/ActivityManager(  504): Start proc 2184:com.android.statementservice/u0a57 for broadcast {com.android.statementservice/com.android.statementservice.domain.BootCompletedReceiver}
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10083. pid: 2140
-I/ActivityManager(  504): Start proc 2209:com.android.webview:webview_service/u0a103 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
-I/ActivityManager(  504): Start proc 2223:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10057. pid: 2184
-I/ActivityManager(  504): Finished processing BOOT_COMPLETED for u0
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 99000. pid: 2223
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10103. pid: 2209
+I/ActivityManager(  505): Start proc 2049:com.android.contacts/u0a95 for broadcast {com.android.contacts/com.android.contacts.interactions.OnBootOrUpgradeReceiver}
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 1993
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10082. pid: 2000
+I/ActivityManager(  505): Start proc 2056:app.loltube.tv/u0a141 for next-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
+I/ActivityManager(  505): Start proc 2085:com.android.dynsystem/1000 for broadcast {com.android.dynsystem/com.android.dynsystem.BootCompletedReceiver}
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10141. pid: 2056
+I/ActivityManager(  505): Start proc 2103:com.android.imsserviceentitlement/u0a94 for broadcast {com.android.imsserviceentitlement/com.android.imsserviceentitlement.ImsEntitlementReceiver}
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10095. pid: 2049
+I/ActivityManager(  505): Start proc 2129:com.android.intentresolver/u0a60 for broadcast {com.android.intentresolver/com.android.intentresolver.ChooserActivityReEnabler}
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2085
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10094. pid: 2103
+I/ActivityManager(  505): Start proc 2131:com.android.webview:webview_service/u0a102 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+I/ActivityManager(  505): Start proc 2136:com.android.dynsystem:dynsystem/1000 for service {com.android.dynsystem/com.android.dynsystem.DynamicSystemInstallationService}
+I/ActivityManager(  505): Start proc 2173:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10060. pid: 2129
+I/ActivityManager(  505): Killing 2129:com.android.intentresolver/u0a60 (adj 0): change com.android.intentresolver
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2136
+W/ActivityManager(  505): finishReceiver: no app for android.os.BinderProxy@ec23abf
+W/ActivityManager(  505): Slow operation: 71ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  505): Slow operation: 72ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  505): Slow operation: 72ms so far, now at startProcess: building log message
+I/ActivityManager(  505): Start proc 2211:com.android.nfc/1027 for broadcast {com.android.nfc/com.android.nfc.NfcBootCompletedReceiver}
+W/ActivityManager(  505): Slow operation: 72ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  505): Slow operation: 72ms so far, now at startProcess: done updating pids map
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10102. pid: 2131
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 99000. pid: 2173
+I/ActivityManager(  505): Start proc 2235:com.android.rkpdapp/u0a119 for broadcast {com.android.rkpdapp/com.android.rkpdapp.BootReceiver}
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 1027. pid: 2211
+I/ActivityManager(  505): Killing 2211:com.android.nfc/1027 (adj 0): change com.android.nfc
+W/ActivityManager(  505): finishReceiver: no app for android.os.BinderProxy@1f4f602
+I/ActivityManager(  505): Start proc 2238:com.android.webview:webview_apk/u0a102 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+I/ActivityManager(  505): com.android.shell is exempt from freezer
+I/ActivityManager(  505): Start proc 2269:com.android.shell/2000 for broadcast {com.android.shell/com.android.shell.HeapDumpReceiver}
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10102. pid: 2238
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10119. pid: 2235
+I/ActivityManager(  505): Start proc 2305:com.android.statementservice/u0a57 for broadcast {com.android.statementservice/com.android.statementservice.domain.BootCompletedReceiver}
 --------- beginning of main
-W/chromium( 2143): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
-W/ActivityManager(  504): Slow operation: 67ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  504): Slow operation: 69ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  504): Slow operation: 69ms so far, now at startProcess: building log message
-I/ActivityManager(  504): Start proc 2319:com.android.webview:webview_apk/u0a103 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
-W/ActivityManager(  504): Slow operation: 69ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  504): Slow operation: 69ms so far, now at startProcess: done updating pids map
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10103. pid: 2319
-I/chromium( 2143): [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.", source:  (0)
-I/chromium( 2143): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 2143): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 2143): [INFO:CONSOLE(0)] "The Content-Security-Policy directive name 'h5vcc-location-src' contains one or more invalid characters. Only ASCII alphanumeric characters or dashes '-' are allowed in directive names.", source: https://www.youtube.com/tv (0)
-I/chromium( 2223): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
-I/ActivityManager(  504): reportOnUserCompletedEvent(0): stored=10, eligible=111
-I/chromium( 2143): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkwXNAPLNds2Y2npsaNe62n5QL8wg/m=base (1204)
-I/chromium( 2143): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkwXNAPLNds2Y2npsaNe62n5QL8wg/m=base (1204)
-I/chromium( 2143): [INFO:CONSOLE(1)] "Failed to create WebGPU Context Provider", source:  (1)
+W/chromium( 2056): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
+I/ActivityManager(  505): com.android.packageinstaller is exempt from freezer
+I/ActivityManager(  505): Start proc 2333:com.android.packageinstaller/u0a66 for broadcast {com.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver}
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 2000. pid: 2269
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10057. pid: 2305
+I/ActivityManager(  505): Flag disabled. Ignoring finishAttachApplication from uid: 10066. pid: 2333
+I/ActivityManager(  505): Finished processing BOOT_COMPLETED for u0
+I/chromium( 2056): [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.", source:  (0)
+I/chromium( 2056): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 2056): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 2056): [INFO:CONSOLE(0)] "The Content-Security-Policy directive name 'h5vcc-location-src' contains one or more invalid characters. Only ASCII alphanumeric characters or dashes '-' are allowed in directive names.", source: https://www.youtube.com/tv (0)
+I/chromium( 2173): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
+I/ActivityManager(  505): reportOnUserCompletedEvent(0): stored=10, eligible=111
+I/chromium( 2056): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAgAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkkhemgBG8Lw73av-UKJrbeEU5vLw/m=base (1204)
+I/chromium( 2056): [INFO:CONSOLE(1)] "Failed to create WebGPU Context Provider", source:  (1)
+I/chromium( 2056): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAgAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkkhemgBG8Lw73av-UKJrbeEU5vLw/m=base (1204)
