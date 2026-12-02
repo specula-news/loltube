@@ -1,0 +1,27 @@
+{
+ "url": "chrome-error://chromewebdata/",
+ "ua": "Mozilla/5.0 Cobalt/25 (Sony, PS4, Wired)",
+ "loltube": false,
+ "yttvKeys": null,
+ "holderKeys": null,
+ "mappings": "undefined",
+ "svc_KabukiInnerTubeClient": {
+  "error": "TypeError: Cannot read properties of undefined (reading 'get')"
+ },
+ "svc_CurrentIdentityService": {
+  "error": "TypeError: Cannot read properties of undefined (reading 'get')"
+ },
+ "svc_InnerTubeClient": {
+  "error": "TypeError: Cannot read properties of undefined (reading 'get')"
+ },
+ "svc_NetworkService": {
+  "error": "TypeError: Cannot read properties of undefined (reading 'get')"
+ },
+ "svc_PlayerService": {
+  "error": "TypeError: Cannot read properties of undefined (reading 'get')"
+ },
+ "ytcfg": false,
+ "ytcfgDataKeys": null,
+ "loltubeError": null,
+ "bodyText": "Webpage not available\n\nThe webpage at https://www.youtube.com/tv could not be loaded because:\n\nnet::ERR_INTERNET_DISCONNECTED"
+}

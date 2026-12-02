@@ -1,196 +1,137 @@
 --------- beginning of system
-W/ActivityManager(  558): Unable to start service Intent { act=com.google.android.play.core.splitinstall.BIND_SPLIT_INSTALL_SERVICE pkg=com.android.vending } U=0: not found
-W/ActivityManager(  558): Slow operation: 70ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 75ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 75ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 87ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Unable to start service Intent { act=com.google.android.play.core.splitinstall.BIND_SPLIT_INSTALL_SERVICE pkg=com.android.vending } U=0: not found
-W/ActivityManager(  558): Slow operation: 151ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 303ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 303ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 303ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 305ms so far, now at startProcess: done updating pids map
+W/ActivityManager(  554): Slow operation: 139ms so far, now at startProcess: done creating new process record
+W/ActivityManager(  554): Slow operation: 140ms so far, now at startProcess: stepping in to startProcess
+W/ActivityManager(  554): Slow operation: 143ms so far, now at startProcess: done starting proc!
+W/ActivityManager(  554): Slow operation: 88ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  554): Slow operation: 88ms so far, now at startProcess: building log message
+W/ActivityManager(  554): Slow operation: 88ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  554): Slow operation: 101ms so far, now at startProcess: done updating pids map
 --------- beginning of main
-W/chromium( 1382): [1202/074928.235335:WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
-W/ActivityManager(  558): Slow operation: 55ms so far, now at finishAttachApplicationInner: after mServices.attachApplicationLocked
-W/ActivityManager(  558): Slow operation: 55ms so far, now at finishAttachApplicationInner: after dispatching broadcasts
-W/ActivityManager(  558): Slow operation: 84ms so far, now at finishAttachApplicationInner: after mServices.attachApplicationLocked
-W/ActivityManager(  558): Slow operation: 84ms so far, now at finishAttachApplicationInner: after dispatching broadcasts
-W/ActivityManager(  558): Service lookup failed: association not allowed between packages com.google.android.as.oss and com.google.android.gms
-I/chromium( 2022): [1202/074928.655925:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
-I/chromium( 2022): [1202/074928.667628:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
-W/ActivityManager(  558): Slow operation: 51ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 51ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 51ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 51ms so far, now at startProcess: done updating pids map
-W/chromium( 2022): [WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
-W/ActivityManager(  558): Slow operation: 460ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 476ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 477ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 477ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 481ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 56ms so far, now at startProcess: done creating new process record
-W/ActivityManager(  558): Slow operation: 56ms so far, now at startProcess: stepping in to startProcess
-W/ActivityManager(  558): Slow operation: 70ms so far, now at startProcess: done starting proc!
-W/ActivityManager(  558): Slow operation: 116ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 116ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 117ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 122ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 74ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 142ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 142ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 142ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 147ms so far, now at startProcess: done updating pids map
-W/chromium( 2151): [WARNING:runtime_features.cc(694)] SharedStorage for M118+ cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI,SharedStorageAPIM118 in addition.
-W/chromium( 2151): [WARNING:runtime_features.cc(730)] AttributionReportingCrossAppWeb cannot be enabled in this configuration. Use --enable-features=ConversionMeasurement,AttributionReportingCrossAppWeb in addition.
-W/ActivityManager(  558): Slow operation: 162ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 162ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 162ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 162ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 162ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 107ms so far, now at startProcess: asking zygote to start proc
-W/ActivityManager(  558): Slow operation: 129ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 130ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 130ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 130ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 130ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 67ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 67ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 55ms so far, now at finishAttachApplicationInner: after mServices.attachApplicationLocked
-W/ActivityManager(  558): Slow operation: 135ms so far, now at finishAttachApplicationInner: after dispatching broadcasts
-W/ActivityManager(  558): Slow operation: 256ms so far, now at finishAttachApplicationInner: after mServices.attachApplicationLocked
-W/ActivityManager(  558): Slow operation: 256ms so far, now at finishAttachApplicationInner: after dispatching broadcasts
-W/ActivityManager(  558): Slow operation: 272ms so far, now at finishAttachApplicationInner: after updateOomAdjLocked
-W/ActivityManager(  558): Slow operation: 102ms so far, now at finishAttachApplicationInner: after mServices.attachApplicationLocked
-W/ActivityManager(  558): Slow operation: 139ms so far, now at finishAttachApplicationInner: after dispatching broadcasts
-W/ActivityManager(  558): Slow operation: 59ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 68ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 75ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 78ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 51ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 96ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 98ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 106ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 106ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 51ms so far, now at attachApplicationLocked: before bindApplication
-W/ActivityManager(  558): Slow operation: 71ms so far, now at attachApplicationLocked: immediately before bindApplication
-W/ActivityManager(  558): Slow operation: 71ms so far, now at attachApplicationLocked: immediately after bindApplication
-W/ActivityManager(  558): Slow operation: 71ms so far, now at attachApplicationLocked: after updateLruProcessLocked
-W/ActivityManager(  558): Slow operation: 100ms so far, now at attachApplicationLocked: after updateOomAdjLocked
-W/ActivityManager(  558): Slow operation: 51ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 77ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 81ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 132ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 132ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 132ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 113ms so far, now at startProcess: asking zygote to start proc
-W/ActivityManager(  558): Slow operation: 163ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 176ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 176ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 176ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 177ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 54ms so far, now at attachApplicationLocked: after updateOomAdjLocked
-W/ActivityManager(  558): Slow operation: 82ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 82ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 82ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 82ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 82ms so far, now at startProcess: done updating pids map
-W/chromium( 1679): [1202/074940.053790:WARNING:url_request_context_config.cc(716)] Unrecognized Cronet experimental option "enable_telemetry" with params "false
+I/chromium( 1998): [1202/080129.419301:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+I/chromium( 1998): [INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+W/chromium( 1998): [WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
+W/ActivityManager(  554): Slow operation: 133ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  554): Slow operation: 146ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  554): Slow operation: 146ms so far, now at startProcess: building log message
+W/ActivityManager(  554): Slow operation: 146ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  554): Slow operation: 146ms so far, now at startProcess: done updating pids map
+W/chromium( 2111): [WARNING:runtime_features.cc(694)] SharedStorage for M118+ cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI,SharedStorageAPIM118 in addition.
+W/chromium( 2111): [WARNING:runtime_features.cc(730)] AttributionReportingCrossAppWeb cannot be enabled in this configuration. Use --enable-features=ConversionMeasurement,AttributionReportingCrossAppWeb in addition.
+W/ActivityManager(  554): Service lookup failed: association not allowed between packages com.google.android.as.oss and com.google.android.gms
+W/ActivityManager(  554): Slow operation: 69ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  554): Slow operation: 69ms so far, now at startProcess: building log message
+W/ActivityManager(  554): Slow operation: 69ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  554): Slow operation: 69ms so far, now at startProcess: done updating pids map
+W/chromium( 1168): [1202/080132.337448:WARNING:dns_config_service_android.cc(81)] Failed to read DnsConfig.
+W/ActivityManager(  554): Foreground service started from background can not have location/camera/microphone access: service com.google.android.inputmethod.latin/com.google.android.apps.inputmethod.libs.dataservice.superpacks.SuperpacksForegroundTaskService
+W/ActivityManager(  554): Slow operation: 100ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  554): Slow operation: 100ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  554): Slow operation: 101ms so far, now at startProcess: building log message
+W/ActivityManager(  554): Slow operation: 101ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  554): Slow operation: 101ms so far, now at startProcess: done updating pids map
+W/ActivityManager(  554): Slow operation: 89ms so far, now at startProcess: asking zygote to start proc
+W/ActivityManager(  554): Slow operation: 119ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  554): Slow operation: 120ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  554): Slow operation: 120ms so far, now at startProcess: building log message
+W/ActivityManager(  554): Slow operation: 120ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  554): Slow operation: 122ms so far, now at startProcess: done updating pids map
+W/chromium( 1679): [1202/080138.826447:WARNING:url_request_context_config.cc(716)] Unrecognized Cronet experimental option "enable_telemetry" with params "false
 W/chromium( 1679): 
-W/ActivityManager(  558): Foreground service started from background can not have location/camera/microphone access: service com.google.android.inputmethod.latin/com.google.android.apps.inputmethod.libs.dataservice.superpacks.SuperpacksForegroundTaskService
-W/ActivityManager(  558): Slow operation: 52ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 53ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 53ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 53ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 53ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 114ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 122ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 122ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 122ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 122ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 63ms so far, now at attachApplicationLocked: after updateOomAdjLocked
-W/ActivityManager(  558): finishReceiver: no app for android.os.BinderProxy@4d95642
-W/ActivityManager(  558): Slow operation: 65ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 65ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 65ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 65ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 76ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 100ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 101ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 101ms so far, now at startProcess: done updating pids map
-E/ActivityManager(  558): Unable to freeze binder for 1416: -11
-W/ActivityManager(  558): Scheduling restart of crashed service com.google.android.ext.services/android.ext.services.autofill.InlineSuggestionRenderServiceImpl in 10000ms for connection
-W/ActivityManager(  558): finishReceiver: no app for android.os.BinderProxy@8b6fc9a
-E/ActivityManager(  558): Unable to freeze binder for 2399: -11
-W/ActivityManager(  558): Scheduling restart of crashed service com.google.android.devicelockcontroller/com.android.devicelockcontroller.DeviceLockControllerService in 39816ms for connection
-W/ActivityManager(  558): Scheduling restart of crashed service com.google.android.devicelockcontroller/androidx.work.impl.background.systemjob.SystemJobService in 69815ms for connection
-W/ActivityManager(  558): Rescheduling restart of crashed service com.google.android.ext.services/android.ext.services.autofill.InlineSuggestionRenderServiceImpl in 19687ms for mem-pressure-event
-W/ActivityManager(  558): finishReceiver: no app for android.os.BinderProxy@3761763
-W/ActivityManager(  558): Slow operation: 182ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 182ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 183ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 183ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 110ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 110ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 110ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 110ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 108ms so far, now at startProcess: asking zygote to start proc
-W/ActivityManager(  558): Slow operation: 151ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 79ms so far, now at attachApplicationLocked: after updateOomAdjLocked
-W/ActivityManager(  558): Slow operation: 213ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 214ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 214ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 215ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Slow operation: 216ms so far, now at startProcess: asking zygote to start proc
-W/ActivityManager(  558): Slow operation: 235ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  558): Slow operation: 264ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  558): Slow operation: 264ms so far, now at startProcess: building log message
-W/ActivityManager(  558): Slow operation: 264ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  558): Slow operation: 268ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Foreground service started from background can not have location/camera/microphone access: service com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService
-W/ActivityManager(  558): Slow operation: 56ms so far, now at startProcess: done updating pids map
-W/ActivityManager(  558): Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
-W/chromium( 1679): [1202/074956.548241:WARNING:url_request_context_config.cc(716)] Unrecognized Cronet experimental option "enable_telemetry" with params "false
+W/ActivityManager(  554): Slow operation: 113ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  554): Slow operation: 117ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  554): Slow operation: 117ms so far, now at startProcess: building log message
+W/ActivityManager(  554): Slow operation: 119ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  554): Slow operation: 122ms so far, now at startProcess: done updating pids map
+W/ActivityManager(  554): Slow operation: 78ms so far, now at finishAttachApplicationInner: after mServices.attachApplicationLocked
+W/ActivityManager(  554): Slow operation: 79ms so far, now at finishAttachApplicationInner: after dispatching broadcasts
+W/ActivityManager(  554): Slow operation: 53ms so far, now at finishAttachApplicationInner: after dispatching broadcasts
+W/ActivityManager(  554): Slow operation: 170ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  554): Slow operation: 180ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  554): Slow operation: 181ms so far, now at startProcess: building log message
+W/ActivityManager(  554): Slow operation: 181ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  554): Slow operation: 181ms so far, now at startProcess: done updating pids map
+E/ActivityManager(  554): Unable to freeze binder for 2151: -11
+W/ActivityManager(  554): Scheduling restart of crashed service com.google.android.devicelockcontroller/androidx.work.impl.background.systemjob.SystemJobService in 10000ms for connection
+W/ActivityManager(  554): Scheduling restart of crashed service com.google.android.devicelockcontroller/com.android.devicelockcontroller.DeviceLockControllerService in 29984ms for connection
+E/ActivityManager(  554): Unable to freeze binder for 3009: -11
+W/ActivityManager(  554): finishReceiver: no app for android.os.BinderProxy@eeb992e
+E/ActivityManager(  554): Unable to freeze binder for 3132: -11
+W/ActivityManager(  554): Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.RoutinesJobIntentService in 1000ms for connection
+W/ActivityManager(  554): Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.ComputeNewInferencesJobService in 11000ms for connection
+W/ActivityManager(  554): Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.PruneDatabaseJobService in 21000ms for connection
+W/ActivityManager(  554): finishReceiver: no app for android.os.BinderProxy@661f42b
+W/ActivityManager(  554): ProcessRecord{a67339c 0:com.google.android.settings.intelligence/u0a139} is attached to a previous process 3132
+W/ActivityManager(  554): pid 1168 com.google.android.gms.persistent sent binder code 3 with flags 0 to frozen apps and got error -32
+W/ActivityManager(  554): Rescheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.RoutinesJobIntentService in 29977ms for mem-pressure-event
+W/ActivityManager(  554): Rescheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.ComputeNewInferencesJobService in 69977ms for mem-pressure-event
+W/ActivityManager(  554): ProcessRecord{754375d 0:com.google.android.settings.intelligence/u0a139} start not valid, killing pid=3175, killedByAm=true;No entry in mProcessNames;pendingStart=false;
+W/chromium( 1679): [1202/080143.798171:WARNING:url_request_context_config.cc(716)] Unrecognized Cronet experimental option "enable_telemetry" with params "false
 W/chromium( 1679): 
-W/ActivityManager(  558): pid 1332 com.google.android.gms sent binder code 1 with flags 2 to frozen apps and got error -2147483646
-W/ActivityManager(  558): Unable to start service Intent { act=android.settings.hats.START_SERVICE pkg=com.google.android.settings.intelligence (has extras) } U=0: not found
-E/ActivityManager(  558): Unable to freeze binder for 3216: -11
-W/ActivityManager(  558): Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.RoutinesJobIntentService in 1000ms for connection
-W/ActivityManager(  558): Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.appsearchindexing.impl.AppSearchIndexUpdateJobService in 10996ms for connection
-W/ActivityManager(  558): Rescheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.RoutinesJobIntentService in 9946ms for mem-pressure-event
-W/ActivityManager(  558): Rescheduling restart of crashed service com.google.android.settings.intelligence/.modules.appsearchindexing.impl.AppSearchIndexUpdateJobService in 29946ms for mem-pressure-event
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): Rescheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.RoutinesJobIntentService in 0ms for mem-pressure-event
-W/ActivityManager(  558): Foreground service started from background can not have location/camera/microphone access: service com.google.android.inputmethod.latin/com.google.android.apps.inputmethod.libs.dataservice.superpacks.SuperpacksForegroundTaskService
-W/ActivityManager(  558): Foreground service started from background can not have location/camera/microphone access: service com.google.android.inputmethod.latin/com.google.android.apps.inputmethod.libs.dataservice.superpacks.SuperpacksForegroundTaskService
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
-W/ActivityManager(  558): pid 558 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): Unable to start service Intent { cmp=com.google.android.apps.tachyon/.clientapi.ClientApiService } U=0: not found
+W/ActivityManager(  554): Slow operation: 264ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  554): Slow operation: 264ms so far, now at startProcess: building log message
+W/ActivityManager(  554): Slow operation: 264ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  554): Slow operation: 264ms so far, now at startProcess: done updating pids map
+W/ActivityManager(  554): Slow operation: 228ms so far, now at startProcess: asking zygote to start proc
+W/ActivityManager(  554): Slow operation: 249ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  554): Slow operation: 296ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  554): Slow operation: 296ms so far, now at startProcess: building log message
+W/ActivityManager(  554): Slow operation: 296ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  554): Slow operation: 296ms so far, now at startProcess: done updating pids map
+W/ActivityManager(  554): Slow operation: 81ms so far, now at startProcess: asking zygote to start proc
+W/ActivityManager(  554): Slow operation: 96ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  554): Slow operation: 97ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  554): Slow operation: 98ms so far, now at startProcess: building log message
+W/ActivityManager(  554): Slow operation: 98ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  554): Slow operation: 98ms so far, now at startProcess: done updating pids map
+W/ActivityManager(  554): pid 1316 com.google.android.gms sent binder code 1 with flags 2 to frozen apps and got error -2147483646
+W/ActivityManager(  554): Foreground service started from background can not have location/camera/microphone access: service com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService
+W/ActivityManager(  554): Foreground service started from background can not have location/camera/microphone access: service com.google.android.apps.messaging/com.google.apps.tiktok.concurrent.InternalForegroundService
+W/ActivityManager(  554): Slow operation: 70ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  554): Slow operation: 70ms so far, now at startProcess: building log message
+W/ActivityManager(  554): Slow operation: 70ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  554): Slow operation: 72ms so far, now at startProcess: done updating pids map
+W/ActivityManager(  554): Unable to start service Intent { act=android.settings.hats.START_SERVICE pkg=com.google.android.settings.intelligence (has extras) } U=0: not found
+E/ActivityManager(  554): Unable to freeze binder for 3176: -11
+W/ActivityManager(  554): Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.appsearchindexing.impl.AppSearchIndexUpdateJobService in 1000ms for connection
+W/ActivityManager(  554): Scheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.RoutinesJobIntentService in 11000ms for connection
+W/ActivityManager(  554): Rescheduling restart of crashed service com.google.android.settings.intelligence/.modules.appsearchindexing.impl.AppSearchIndexUpdateJobService in 19986ms for mem-pressure-event
+W/ActivityManager(  554): Rescheduling restart of crashed service com.google.android.settings.intelligence/.modules.routines.impl.RoutinesJobIntentService in 49986ms for mem-pressure-event
+W/ActivityManager(  554): Foreground service started from background can not have location/camera/microphone access: service com.google.android.inputmethod.latin/com.google.android.apps.inputmethod.libs.dataservice.superpacks.SuperpacksForegroundTaskService
+W/ActivityManager(  554): Foreground service started from background can not have location/camera/microphone access: service com.google.android.inputmethod.latin/com.google.android.apps.inputmethod.libs.dataservice.superpacks.SuperpacksForegroundTaskService
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): Unable to start service Intent { act=android.settings.hats.START_SERVICE pkg=com.google.android.settings.intelligence (has extras) } U=0: not found
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): pid 554 system sent binder code 2 with flags 1 to frozen apps and got error -32
+W/ActivityManager(  554): Unable to start service Intent { act=android.settings.hats.START_SERVICE pkg=com.google.android.settings.intelligence (has extras) } U=0: not found
+W/ActivityManager(  554): Unable to start service Intent { act=android.settings.hats.START_SERVICE pkg=com.google.android.settings.intelligence (has extras) } U=0: not found
+W/ActivityManager(  554): Unable to start service Intent { act=android.settings.hats.START_SERVICE pkg=com.google.android.settings.intelligence (has extras) } U=0: not found

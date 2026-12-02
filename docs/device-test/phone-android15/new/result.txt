@@ -1,5 +1,5 @@
-apk: loltube-v1.0.2-release.apk
+apk: loltube-v1.0.3-release.apk
 android: 15 (API 35)
 webview: versionName=124.0.6367.219
-running: 2022
-top:     topResumedActivity=ActivityRecord{922fdd u0 app.loltube.tv/.MainActivity t8}
+running: 1998
+top:     topResumedActivity=ActivityRecord{1db1bde u0 app.loltube.tv/.MainActivity t8}
