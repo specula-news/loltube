@@ -47,18 +47,7 @@
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Lfa",
-    "idomKey"
-   ]
-  },
-  {
-   "text": "Add a kid account",
-   "tag": "ytlr-tile-renderer",
-   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"Ed\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
-   "props": [
-    "__incrementalDOMData",
-    "__instance",
-    "Lfa",
+    "Sfa",
     "idomKey"
    ]
   },
@@ -69,7 +58,7 @@
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Lfa",
+    "Sfa",
     "idomKey"
    ]
   }
@@ -77,7 +66,7 @@
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nWatch as guest\nAnswer on YouTube\u2019s screen\nBack to Home",
  "ltRead": {
   "title": "Who\u2019s watching?",
   "lines": [],
@@ -86,12 +75,11 @@
   "root": "YTLR-ACCOUNT-SELECTOR",
   "buttons": [
    "Add account",
-   "Add a kid account",
    "Watch as guest"
   ],
-  "key": "###Add account|Add a kid account|Watch as guest"
+  "key": "###Add account|Watch as guest"
  },
- "bodyText": "Add account\nAdd a kid account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n17:25\n0:00\n10\n10\nUp next\n44:52\nPeter Rabbit - Sweet Friendship Moments | Cartoons for Kids\n2:26:07\nWe Found Scary PEPPA PIG in Minecraft..\n1:30:36\nOscar \u00c7\u00f6llerde \ud83e\udd8e | Tak\u0131m Ruhu! \ud83e\udd29| Minika\n51:51\nDad's Smart Trick Teaches Leo Important Safety Rules About Dangerous Toys! | English Story (A2)\n1:07:38\n1 Hour of Every Time the Krusty Krab was Booked and Busy \ud83c\udf54 | SpongeBob\n19:39\n\"Great Maia\" | Dinosauria Series | Animated Short Film (2026)\n3:35:16\nBaby Learning with Ms Rachel - Baby Songs, Speech, Sign Language for Babies - BABY VIDEOS\n1:18:35\nLuis & The Aliens | Full Movie in English (HD)\n5:00:25\nCHICKY episodios en V",
+ "bodyText": "Add account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n18:32\n0:00\n10\n10\nUp next\n1:18:35\nLuis & The Aliens | Full Movie in English (HD)\n4:12:43\n(NO MID-ROLL ADS) Relaxing Instrumental Christmas Playlist & Crackling \ud83c\udf84 Peaceful Holiday 2027\n1:25:11\nThunder And The House Of Magic\n1:56:21\n18 FULL EPISODES! Bingo's Favourite Episodes \ud83e\udde1 | Bingo - Official Channel\n1:46:19\n\ud83c\udfe1 Mountain Cabin Construction: Bathroom, Pool Waterproofing & Apple Preserves \ud83c\udf4e\ud83d\udd28\n3:04:49\nMystical Jellyfish Aquarium 4K \ud83e\udebc Tranquil Music for Deep Sleep \ud83c\udf19 Escape Anxiety & Find Inner Peace\n42:41\nLobster For Two? | Funny Episodes | Mr Bean World\n39:15\nCurious George \ud83d\udc35For The Birds \ud83d\udc35Kids Cartoon \ud83d\udc35Kids Movies \ud83d\udc35Videos fo",
  "dom": [
   [
    3,
@@ -168,7 +156,7 @@
    ",",
    "",
    "",
-   "304,861,372,551",
+   "394,861,193,551",
    ""
   ],
   [
@@ -181,33 +169,33 @@
    "",
    "",
    "",
-   "304,861,185,257",
+   "394,861,185,257",
    ""
   ],
   [
    11,
    "ytlr-tile-renderer",
-   "ytlr-tile-renderer:x",
+   "ytlr-tile-renderer:w",
    "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid HTybHf zylon-",
    "button",
    "-1",
    "",
    "",
    "",
-   "321,885,152,251",
+   "410,885,152,251",
    "FOCUS"
   ],
   [
    12,
    "ytlr-tile-header-renderer",
-   "ytlr-tile-renderer:y",
+   "ytlr-tile-renderer:x",
    "ptYQ6c Eaookd Yovhdb yDUxac DC68Tc",
    "gridcell",
    "-1",
    "",
    "",
    "",
-   "313,870,167,167",
+   "403,870,167,167",
    ""
   ],
   [
@@ -220,20 +208,20 @@
    "",
    "",
    "",
-   "364,870,66,66",
+   "453,870,66,66",
    ""
   ],
   [
    12,
    "ytlr-tile-metadata-renderer",
-   "ytlr-tile-renderer:z",
+   "ytlr-tile-renderer:y",
    "EjOpZe IYlICe q7qcQb oMmRd SngJrf",
    "",
    "-1",
    "",
    "",
    "",
-   "321,1049,152,24",
+   "410,1049,152,24",
    ""
   ],
   [
@@ -246,85 +234,7 @@
    "",
    "Add account",
    "",
-   "345,1050,104,21",
-   ""
-  ],
-  [
-   9,
-   "ytlr-carousel-account",
-   "",
-   "drtGKc rwARHc uoh6N zylon-ve",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "483,861,185,257",
-   ""
-  ],
-  [
-   11,
-   "ytlr-tile-renderer",
-   "ytlr-tile-renderer:14",
-   "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid ogtZLe",
-   "button",
-   "-1",
-   "",
-   "",
-   "",
-   "500,885,152,251",
-   ""
-  ],
-  [
-   12,
-   "ytlr-tile-header-renderer",
-   "ytlr-tile-renderer:15",
-   "Eaookd soEYqe Yovhdb yDUxac DC68Tc",
-   "gridcell",
-   "-1",
-   "",
-   "",
-   "",
-   "500,885,152,152",
-   ""
-  ],
-  [
-   16,
-   "ytlr-thumbnail-details",
-   "",
-   "cFXl0 TKhRkf cFrowd XhGZye",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "500,885,152,152",
-   ""
-  ],
-  [
-   12,
-   "ytlr-tile-metadata-renderer",
-   "ytlr-tile-renderer:16",
-   "EjOpZe q7qcQb oMmRd SngJrf",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "500,1049,152,24",
-   ""
-  ],
-  [
-   14,
-   "yt-formatted-string",
-   "",
-   "XGffTd dxLAmd",
-   "",
-   "-1",
-   "",
-   "Add a kid account",
-   "",
-   "502,1050,148,21",
+   "434,1050,104,21",
    ""
   ],
   [

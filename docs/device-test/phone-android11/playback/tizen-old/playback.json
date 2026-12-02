@@ -47,18 +47,7 @@
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Lfa",
-    "idomKey"
-   ]
-  },
-  {
-   "text": "Add a kid account",
-   "tag": "ytlr-tile-renderer",
-   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"Ed\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
-   "props": [
-    "__incrementalDOMData",
-    "__instance",
-    "Lfa",
+    "Sfa",
     "idomKey"
    ]
   },
@@ -69,7 +58,7 @@
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Lfa",
+    "Sfa",
     "idomKey"
    ]
   }
@@ -77,7 +66,7 @@
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nWatch as guest\nAnswer on YouTube\u2019s screen\nBack to Home",
  "ltRead": {
   "title": "Who\u2019s watching?",
   "lines": [],
@@ -86,12 +75,11 @@
   "root": "YTLR-ACCOUNT-SELECTOR",
   "buttons": [
    "Add account",
-   "Add a kid account",
    "Watch as guest"
   ],
-  "key": "###Add account|Add a kid account|Watch as guest"
+  "key": "###Add account|Watch as guest"
  },
- "bodyText": "Add account\nAdd a kid account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n17:26\n0:00\n10\n10\nUp next\n2:26:07\nWe Found Scary PEPPA PIG in Minecraft..\n1:18:35\nLuis & The Aliens | Full Movie in English (HD)\n1:07:38\n1 Hour of Every Time the Krusty Krab was Booked and Busy \ud83c\udf54 | SpongeBob\n51:51\nDad's Smart Trick Teaches Leo Important Safety Rules About Dangerous Toys! | English Story (A2)\n1:09:46\nBLUEY DIY | Let's Make 7 Paper Craft Characters! Bluey, Bingo & Friends\n21:43\nOlaf's Frozen Adventure \u2744\ufe0f\u2603\ufe0f | Full Episode | @disneykids\n5:00:25\nCHICKY episodios en VIVO \ud83d\udc23 LIVE CARTOON \ud83d\udd34 Dibujos Animados para Ni\u00f1os\n44:52\nPeter Rabbit - Sweet Friendship Moments | Cartoons for Kids\n1:30:46\nCats | FULL MO",
+ "bodyText": "Add account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n18:34\n0:00\n10\n10\nUp next\n1:18:35\nLuis & The Aliens | Full Movie in English (HD)\n1:24:24\nMia And Me: The Hero Of Centopia | FULL MOVIE | Unicorn Animaton Family Fantasy Adventure\n1:00:42\nJacob (2026 Film) When the Supernatural Happens | Full Biblical Movie 4K\n40:32\nJungle Book Mega Episode | Jungle Book Cartoon For Kids | English Stories | Funny Wild Animals\n1:56:21\n18 FULL EPISODES! Bingo's Favourite Episodes \ud83e\udde1 | Bingo - Official Channel\n1:24:24\nAINBO: Spirit of the Amazon\n1:06:23\nBee and PuppyCat Full Series (Ep. 1-10) - Cartoon Hangover\n1:30:46\nCats | FULL MOVIE | Dermot Mulroney | Family Animals Animation Adventure\n1:06:01\n\ud83d\udc36 La",
  "dom": [
   [
    3,
@@ -168,7 +156,7 @@
    ",",
    "",
    "",
-   "304,861,372,551",
+   "394,861,193,551",
    ""
   ],
   [
@@ -181,33 +169,33 @@
    "",
    "",
    "",
-   "304,861,185,257",
+   "394,861,185,257",
    ""
   ],
   [
    11,
    "ytlr-tile-renderer",
-   "ytlr-tile-renderer:x",
+   "ytlr-tile-renderer:w",
    "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid HTybHf zylon-",
    "button",
    "-1",
    "",
    "",
    "",
-   "321,885,152,251",
+   "410,885,152,251",
    "FOCUS"
   ],
   [
    12,
    "ytlr-tile-header-renderer",
-   "ytlr-tile-renderer:y",
+   "ytlr-tile-renderer:x",
    "ptYQ6c Eaookd Yovhdb yDUxac DC68Tc",
    "gridcell",
    "-1",
    "",
    "",
    "",
-   "313,870,167,167",
+   "403,870,167,167",
    ""
   ],
   [
@@ -220,20 +208,20 @@
    "",
    "",
    "",
-   "364,870,66,66",
+   "453,870,66,66",
    ""
   ],
   [
    12,
    "ytlr-tile-metadata-renderer",
-   "ytlr-tile-renderer:z",
+   "ytlr-tile-renderer:y",
    "EjOpZe IYlICe q7qcQb oMmRd SngJrf",
    "",
    "-1",
    "",
    "",
    "",
-   "321,1049,152,24",
+   "410,1049,152,24",
    ""
   ],
   [
@@ -246,85 +234,7 @@
    "",
    "Add account",
    "",
-   "345,1050,104,21",
-   ""
-  ],
-  [
-   9,
-   "ytlr-carousel-account",
-   "",
-   "drtGKc rwARHc uoh6N zylon-ve",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "483,861,185,257",
-   ""
-  ],
-  [
-   11,
-   "ytlr-tile-renderer",
-   "ytlr-tile-renderer:14",
-   "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid ogtZLe",
-   "button",
-   "-1",
-   "",
-   "",
-   "",
-   "500,885,152,251",
-   ""
-  ],
-  [
-   12,
-   "ytlr-tile-header-renderer",
-   "ytlr-tile-renderer:15",
-   "Eaookd soEYqe Yovhdb yDUxac DC68Tc",
-   "gridcell",
-   "-1",
-   "",
-   "",
-   "",
-   "500,885,152,152",
-   ""
-  ],
-  [
-   16,
-   "ytlr-thumbnail-details",
-   "",
-   "cFXl0 TKhRkf cFrowd XhGZye",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "500,885,152,152",
-   ""
-  ],
-  [
-   12,
-   "ytlr-tile-metadata-renderer",
-   "ytlr-tile-renderer:16",
-   "EjOpZe q7qcQb oMmRd SngJrf",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "500,1049,152,24",
-   ""
-  ],
-  [
-   14,
-   "yt-formatted-string",
-   "",
-   "XGffTd dxLAmd",
-   "",
-   "-1",
-   "",
-   "Add a kid account",
-   "",
-   "502,1050,148,21",
+   "434,1050,104,21",
    ""
   ],
   [
