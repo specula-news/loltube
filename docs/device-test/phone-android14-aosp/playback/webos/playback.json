@@ -20,8 +20,9 @@
   "src": ""
  },
  "playing": false,
- "playerState": -1,
+ "playerState": 5,
  "videoData": {
+  "id": "aqz-KE-bpKQ",
   "title": "",
   "errorCode": null
  },
@@ -34,25 +35,52 @@
   "aac": true
  },
  "loltubeHomeVisible": false,
+ "ltStartedOk": true,
+ "ltErrors": [],
  "ltOwn": true,
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nWatch the latest videos, just for you\nAnyone can add an account to get their YouTube favorites\nGet started\nTerms & Privacy\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nWatch as guest\nBack to Home",
  "ltRead": {
-  "title": "Watch the latest videos, just for you",
-  "lines": [
-   "Anyone can add an account to get their YouTube favorites"
-  ],
+  "title": "Who\u2019s watching?",
+  "lines": [],
   "code": null,
   "qr": null,
   "buttons": [
-   "Get started",
-   "Terms & Privacy"
+   "Add account",
+   "Watch as guest"
   ],
-  "key": "Watch the latest videos, just for you##Anyone can add an account to get their YouTube favorites#Get started|Terms & Privacy",
-  "root": "YTLR-WELCOME"
+  "key": "###Add account|Watch as guest",
+  "root": "YTLR-ACCOUNT-SELECTOR"
  },
- "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n12:43\n0:00\n10\n10\nYOUTUBE\nWatch the latest videos, just for you\nAnyone can add an account to get their YouTube favorites\nGet started\nTerms & Privacy\nBack to Home\nThis video didn't start\nYouTube did not start playing it. Check the connection, or sign in to YouTube if it keeps happening.\nTry again\nSign in\nHome",
- "dom": []
+ "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n13:04\n0:00\n10\n10\nYOUTUBE\nWho\u2019s watching?\nAdd account\nWatch as guest\nBack to Home\nThis video didn't start\nYouTube did not start playing it. Check the connection, or sign in to YouTube if it keeps happening.\nTry again\nSign in\nHome",
+ "dom": [
+  [
+   12,
+   "ytlr-tile-header-renderer",
+   "ytlr-tile-renderer:y",
+   "ptYQ6c Eaookd Yovhdb yDUxac DC68Tc",
+   "gridcell",
+   "-1",
+   "",
+   "",
+   "",
+   "403,870,167,167",
+   ""
+  ],
+  [
+   17,
+   "yt-icon",
+   "",
+   "VJuuuc hASs0c ieYpu xXbHle",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "453,870,66,66",
+   ""
+  ]
+ ]
 }
