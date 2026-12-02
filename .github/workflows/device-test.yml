@@ -1,7 +1,7 @@
 name: Device test
 
 # After every build: opens the newest Loltube release on Android emulators (a phone with
-# Android 11, a phone with Android 15 and an Android TV) and keeps the results in
+# Android 11, a phone with Android 14 and an Android TV) and keeps the results in
 # docs/device-test: is it still running, a screenshot, and any crash report.
 
 on:
@@ -26,8 +26,8 @@ jobs:
             api: 30
             target: google_apis
             arch: x86_64
-          - name: phone-android15
-            api: 35
+          - name: phone-android14
+            api: 34
             target: google_apis
             arch: x86_64
           - name: tv-android11

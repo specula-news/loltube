@@ -379,8 +379,17 @@ function startupScreen() {
 	// While YouTube starts, Loltube Home shows its loading cards. If YouTube needs you to
 	// sign in or pick an account first, it gets the screen until it reaches its Home.
 	const started = Date.now();
+	let askedSignIn = false;
 	const t = setInterval(() => {
 		if (Date.now() - started > 20000) return clearInterval(t);
+		// Nobody signed in: YouTube's own welcome screen comes first (sign in, or go on without an
+		// account). Back on YouTube's Home, or the green button, opens Loltube Home.
+		if (mode === 'home' && !askedSignIn && yt.signedIn() === false) {
+			askedSignIn = true;
+			showYouTube(false);
+			toast('Sign in to YouTube first. Back on YouTube Home (or the green button) opens Loltube.', { icon: 'star', ms: 8000 });
+			return;
+		}
 		const r = yt.route();
 		if (mode === 'home' && /sign|account|identity|onboard|welcome|select|consent/i.test(r.path)) {
 			showYouTube(true);

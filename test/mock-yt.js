@@ -278,10 +278,14 @@
 
 	// YouTube's app takes a moment to start.
 	setTimeout(() => {
+		const services = new Map([['KabukiInnerTubeClient', client], ['CurrentIdentityService', { get: () => Promise.resolve({ id: 'me' }) }]]);
+		// Newer YouTube TV builds answer get() with { type, value } entries.
+		const registry = window.__mockWrap ? { j: services, get: (n) => (services.has(n) ? { type: 1, value: services.get(n) } : undefined) } : services;
 		window._yttv = {
 			a1: { instance },
-			b2: { mappings: new Map([['KabukiInnerTubeClient', client], ['CurrentIdentityService', { get: () => Promise.resolve({ id: 'me' }) }]]) },
+			b2: { mappings: registry },
 		};
+		if (window.__mockLoggedOut) window.ytcfg = { get: (k) => (k === 'LOGGED_IN' ? false : undefined) };
 		// YouTube loads its menu at startup.
 		JSON.parse(JSON.stringify(guideResponse()));
 	}, window.__mockBoot || 400);

@@ -89,7 +89,9 @@ async function newPage(browser, opts) {
 	await page.addInitScript((cfg) => {
 		if (cfg.config) localStorage.setItem('loltube-config', JSON.stringify(cfg.config));
 		if (cfg.boot) window.__mockBoot = cfg.boot;
-	}, { config: opts.config || null, boot: opts.boot || null });
+		if (cfg.wrap) window.__mockWrap = true;
+		if (cfg.loggedOut) window.__mockLoggedOut = true;
+	}, { config: opts.config || null, boot: opts.boot || null, wrap: !!opts.wrap, loggedOut: !!opts.loggedOut });
 	await page.addInitScript(mock);
 	await page.addInitScript(script);
 	await page.goto('https://www.youtube.com/tv');
@@ -376,6 +378,29 @@ try {
 		await wait(page, 900);
 		const recovered = await page.evaluate(() => document.querySelectorAll('.lt-card.lt-f').length);
 		check('Try again loads the page', recovered > 10, String(recovered));
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 7. Newer YouTube builds, nobody signed in ──
+	console.log('YouTube variants');
+	{
+		const { page, context, errors } = await newPage(browser, { wrap: true });
+		await wait(page, 2500);
+		const cards = await page.evaluate(() => document.querySelectorAll('.lt-card.lt-f').length);
+		check('services handed over as { type, value } still load Home', cards > 10, String(cards));
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+	{
+		const { page, context, errors } = await newPage(browser, { loggedOut: true });
+		await wait(page, 2500);
+		const home = await page.evaluate(() => !!document.querySelector('.lt-app.lt-visible'));
+		check("signed out: YouTube's own welcome / sign-in screen comes first", !home);
+		await key(page, 'F2');
+		await wait(page, 600);
+		const back = await page.evaluate(() => !!document.querySelector('.lt-app.lt-visible'));
+		check('green button opens Loltube Home', back);
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}

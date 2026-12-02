@@ -48,6 +48,38 @@ PROBE = r"""
   for (const n of ['KabukiInnerTubeClient', 'CurrentIdentityService', 'InnerTubeClient', 'NetworkService', 'PlayerService']) r['svc_' + n] = await get(n);
   try { r.ytcfg = !!(window.ytcfg && window.ytcfg.get); r.apiKey = window.ytcfg && window.ytcfg.get && !!window.ytcfg.get('INNERTUBE_API_KEY'); r.ctx = window.ytcfg && window.ytcfg.get && JSON.stringify(window.ytcfg.get('INNERTUBE_CONTEXT')).slice(0, 300); } catch (e) { r.ytcfgErr = String(e); }
   try { r.ytcfgDataKeys = window.ytcfg && window.ytcfg.data_ ? Object.keys(window.ytcfg.data_).slice(0, 120) : null; } catch (e) {}
+  // YouTube's own answers (home, search, menu), to check Loltube's reading of them.
+  const unwrap = (v) => (v && typeof v === 'object' && typeof v.fetch !== 'function' && typeof v.get !== 'function' && 'value' in v && 'type' in v ? v.value : v);
+  let client = null;
+  let idSvc = null;
+  try { const raw = m.get('KabukiInnerTubeClient'); r.clientEntryType = raw && raw.type; client = unwrap(raw); r.client = describe(client); } catch (e) { r.clientErr = String(e); }
+  try { idSvc = unwrap(m.get('CurrentIdentityService')); r.identityService = describe(idSvc); } catch (e) {}
+  const cut = (o) => { const s = JSON.stringify(o); return s && s.length > 300000 ? { truncated: s.length, head: s.slice(0, 300000) } : o; };
+  const viaClient = (path, payload) => new Promise((res) => {
+    const timer = setTimeout(() => res({ timeout: true }), 15000);
+    const go = (identity) => {
+      try {
+        const req = { path };
+        if (payload) req.payload = payload;
+        if (identity) req.identity = identity;
+        client.fetch(req).subscribe((x) => { clearTimeout(timer); res(x); }, (e) => { clearTimeout(timer); res({ error: String((e && e.message) || e) }); });
+      } catch (e) { clearTimeout(timer); res({ error: String(e) }); }
+    };
+    try { const p = idSvc && idSvc.get && idSvc.get(); if (p && p.then) p.then(go, () => go(null)); else go(null); } catch (e) { go(null); }
+  });
+  if (client && typeof client.fetch === 'function') {
+    r.homeViaClient = cut(await viaClient('/youtubei/v1/browse', { browseId: 'FEwhat_to_watch' }));
+    r.searchViaClient = cut(await viaClient('/youtubei/v1/search', { query: 'music' }));
+    r.guideViaClient = cut(await viaClient('/youtubei/v1/guide'));
+  }
+  try {
+    const c = (k) => window.ytcfg.get(k);
+    const resp = await fetch('/youtubei/v1/browse?prettyPrint=false&key=' + c('INNERTUBE_API_KEY'), { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json', 'X-Youtube-Client-Name': String(c('INNERTUBE_CONTEXT_CLIENT_NAME')), 'X-Youtube-Client-Version': String(c('INNERTUBE_CONTEXT_CLIENT_VERSION')) }, body: JSON.stringify({ context: c('INNERTUBE_CONTEXT'), browseId: 'FEwhat_to_watch' }) });
+    r.homeDirectStatus = resp.status;
+    r.homeDirect = cut(await resp.json());
+  } catch (e) { r.homeDirectErr = String(e); }
+  try { r.loggedIn = window.ytcfg.get('LOGGED_IN'); } catch (e) {}
+  r.loltubeHomeVisible = !!document.querySelector('.lt-app.lt-visible');
   try { r.loltubeError = (document.querySelector('.lt-status, .lt-error, [class*="lt-err"]') || {}).textContent || null; } catch (e) {}
   try { r.bodyText = document.body.innerText.slice(0, 400); } catch (e) {}
   return JSON.stringify(r);

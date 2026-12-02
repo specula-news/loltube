@@ -33,10 +33,22 @@ export function isReady() {
 
 function safeGet(m, name) {
 	try {
-		return m.get(name);
+		return unwrap(m.get(name));
 	} catch (e) {
 		return null;
 	}
+}
+
+/** Newer YouTube TV builds keep { type, value } entries in their service registry. */
+function unwrap(v) {
+	if (v && typeof v === 'object' && typeof v.fetch !== 'function' && typeof v.get !== 'function' && 'value' in v && 'type' in v) return v.value;
+	return v;
+}
+
+/** true / false when YouTube says whether someone is signed in, null while it is unknown. */
+export function signedIn() {
+	const v = cfg('LOGGED_IN');
+	return typeof v === 'boolean' ? v : null;
 }
 
 /** Waits until the YouTube app has started (or gives up after timeoutMs). */
