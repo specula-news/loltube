@@ -1,0 +1,203 @@
+{
+ "url": "https://www.youtube.com/tv#/",
+ "ua": "Mozilla/5.0 Cobalt/25 (Sony, PS4, Wired)",
+ "loltube": true,
+ "yttvKeys": [
+  "_F_toggles_initialize",
+  "aa",
+  "ca",
+  "ea",
+  "fa",
+  "aaa",
+  "ja",
+  "na",
+  "pa",
+  "qa",
+  "va",
+  "xa",
+  "ya",
+  "Aa",
+  "Ba",
+  "Ca",
+  "Ea",
+  "Fa",
+  "Ha",
+  "Ja",
+  "kaa",
+  "Ka",
+  "La",
+  "Ma",
+  "Na",
+  "Pa",
+  "Ra",
+  "Sa",
+  "Ua",
+  "paa",
+  "raa",
+  "Ya",
+  "Za",
+  "$a",
+  "db",
+  "gb",
+  "yaa",
+  "kb",
+  "Aaa",
+  "lb",
+  "mb",
+  "nb",
+  "pb",
+  "Eaa",
+  "Faa",
+  "qb",
+  "rb",
+  "tb",
+  "sb",
+  "ub"
+ ],
+ "holderKeys": [
+  "mappings",
+  "A"
+ ],
+ "mappings": {
+  "type": "object",
+  "ctor": "Ny",
+  "then": false,
+  "own": [
+   "j"
+  ],
+  "protos": [
+   [
+    "constructor",
+    "contains",
+    "get",
+    "set",
+    "yg",
+    "remove"
+   ]
+  ]
+ },
+ "svc_KabukiInnerTubeClient": {
+  "value": {
+   "type": "object",
+   "ctor": "Object",
+   "then": false,
+   "own": [
+    "type",
+    "value"
+   ],
+   "protos": []
+  }
+ },
+ "svc_CurrentIdentityService": {
+  "value": {
+   "type": "object",
+   "ctor": "Object",
+   "then": false,
+   "own": [
+    "type",
+    "value"
+   ],
+   "protos": []
+  }
+ },
+ "svc_InnerTubeClient": {
+  "value": {
+   "type": "object",
+   "ctor": "Object",
+   "then": false,
+   "own": [
+    "type",
+    "value"
+   ],
+   "protos": []
+  }
+ },
+ "svc_NetworkService": {
+  "value": "undefined"
+ },
+ "svc_PlayerService": {
+  "value": {
+   "type": "object",
+   "ctor": "Object",
+   "then": false,
+   "own": [
+    "type",
+    "value"
+   ],
+   "protos": []
+  }
+ },
+ "ytcfg": true,
+ "apiKey": true,
+ "ctx": "{\"client\":{\"hl\":\"en\",\"gl\":\"US\",\"remoteHost\":\"3.41.210.132\",\"deviceMake\":\"Sony\",\"deviceModel\":\"PS4\",\"visitorData\":\"CgtPTGlsOXlFbU5LSSjjoL_YBjIKCgJVUxIEGgAgTUgBYq0CCqoCQ3R3QkNBVVNqZ0VCREI2UERBNVBMVVdhWnlqX1FEVkN4MWVFZ090cy11Z3FFQmNSeGhsY0E4STBKbmh5UHBNZzZiVkx3YjBEcWY3blZsX2lpZHpUbjFEbW1EZVE4aDNsTHRVVz",
+ "ytcfgDataKeys": [
+  "CLIENT_CANARY_STATE",
+  "EVENT_ID",
+  "EXPERIMENT_FLAGS",
+  "GAPI_LOCALE",
+  "GL",
+  "HL",
+  "HTML_LANG",
+  "INNERTUBE_API_KEY",
+  "INNERTUBE_API_VERSION",
+  "INNERTUBE_CLIENT_NAME",
+  "INNERTUBE_CLIENT_VERSION",
+  "INNERTUBE_CONTEXT",
+  "INNERTUBE_CONTEXT_CLIENT_NAME",
+  "INNERTUBE_CONTEXT_CLIENT_VERSION",
+  "INNERTUBE_CONTEXT_GL",
+  "INNERTUBE_CONTEXT_HL",
+  "LATEST_ECATCHER_SERVICE_TRACKING_PARAMS",
+  "LOGGED_IN",
+  "PAGE_BUILD_LABEL",
+  "PAGE_CL",
+  "scheduler",
+  "SERVER_NAME",
+  "WEB_PLAYER_CONTEXT_CONFIGS",
+  "SERVER_VERSION",
+  "DATASYNC_ID",
+  "SERIALIZED_CLIENT_CONFIG_DATA",
+  "FEXP_EXPERIMENTS",
+  "DEVICE_MEASUREMENT_NONCE",
+  "CLIENT_PROTOCOL",
+  "CLIENT_TRANSPORT",
+  "PLAYER_CLIENT_VERSION",
+  "TIME_CREATED_MS",
+  "NEW_KID_VISITOR_DATA",
+  "VALID_SESSION_TEMPDATA_DOMAINS",
+  "PAYMENTS_URL",
+  "SERIALIZED_LAVA_DEVICE_CONTEXT",
+  "LAVA_VERSION",
+  "SERIALIZED_DERP_COOKIE_VALUE",
+  "LIVING_ROOM_APP_QUALITY",
+  "LIVING_ROOM_CERTIFICATION_SCOPE",
+  "LIVING_ROOM_PO_TOKEN_ID",
+  "LIVING_ROOM_DEVICE_DIAL_SECURE_COMPLIANT",
+  "LIVING_ROOM_COBALT_SPLASH_PAGES",
+  "DEVICE_EXPERIMENT_ID_DEBUG_INFO",
+  "INITIAL_CSS_URL",
+  "LIVING_ROOM_EACR_TOKEN",
+  "ERRORS",
+  "YTLR_STORAGE_NAMESPACE",
+  "VISITOR_DATA",
+  "YTLR_LAST_RECORDED_PREMIUM_STATE",
+  "MAIN_VISITOR_DATA",
+  "KIDS_SANDBOXED_VISITOR_ID",
+  "INNERTUBE_OMIT_API_KEY_WHEN_AUTH_HEADER_IS_PRESENT",
+  "YUMI",
+  "OISI_TIMESTAMP",
+  "RAW_HOT_CONFIG_GROUP",
+  "SERIALIZED_HOT_HASH_DATA",
+  "csn-to-ctt-auth-info",
+  "client-screen-nonce-store",
+  "ROOT_VE_TYPE",
+  "ytLoggingEventsDefaultDisabled",
+  "TIMING_AFT_KEYS",
+  "TIMING_ACTION",
+  "DCLKSTAT",
+  "IS_MDX_INITIALIZED",
+  "BATCH_CLIENT_COUNTER"
+ ],
+ "loltubeError": null,
+ "bodyText": "Watch the latest videos, just for you\nAnyone can add an account to get their YouTube favorites\nGet started\nTerms & Privacy"
+}
