@@ -47,18 +47,7 @@
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Lfa",
-    "idomKey"
-   ]
-  },
-  {
-   "text": "Add a kid account",
-   "tag": "ytlr-tile-renderer",
-   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"Ed\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
-   "props": [
-    "__incrementalDOMData",
-    "__instance",
-    "Lfa",
+    "Sfa",
     "idomKey"
    ]
   },
@@ -69,7 +58,7 @@
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Lfa",
+    "Sfa",
     "idomKey"
    ]
   }
@@ -77,7 +66,7 @@
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nWatch as guest\nAnswer on YouTube\u2019s screen\nBack to Home",
  "ltRead": {
   "title": "Who\u2019s watching?",
   "lines": [],
@@ -86,12 +75,11 @@
   "root": "YTLR-ACCOUNT-SELECTOR",
   "buttons": [
    "Add account",
-   "Add a kid account",
    "Watch as guest"
   ],
-  "key": "###Add account|Add a kid account|Watch as guest"
+  "key": "###Add account|Watch as guest"
  },
- "bodyText": "Add account\nAdd a kid account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n17:26\n0:00\n10\n10\nUp next\n1:30:46\nCats | FULL MOVIE | Dermot Mulroney | Family Animals Animation Adventure\n1:32:47\nA Turtle's Tale 2: Sammy's Escape From Paradise\n1:04:22\nAnimal Planet OLED Demo HDR 8K Ultra HD Dolby Vision\u2122 60fps\n1:43:47\nTHE LOST KIND | FULL MOVIE | 4K Epic Dark Fantasy Film (Complete Story)\n1:29:53\nNorth - Hans Christian Andersen's The Snow Queen | Full HD Movie\n1:25:11\nThunder And The House Of Magic\n2:22:01\nMake The Most Satisfying Art, Win $1,000!\n1:06:01\n\ud83d\udc36 Lassie the Hero Dog & Friendship & Rescue! \ud83c\udf3f + More Cartoons for Kids @VIEWEDkids\n1:37:13\nThe Angry Birds Movie\n1:30:36\nOscar \u00c7\u00f6llerde \ud83e\udd8e ",
+ "bodyText": "Add account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n18:34\n0:00\n10\n10\nUp next\n1:14:40\nLEO THE LION \ud83e\udd81 The Vegetarian King of the Jungle (4K Ultra HD) | Full Animation Movie Multisubs\n1:29:53\nNorth - Hans Christian Andersen's The Snow Queen | Full HD Movie\n1:53:55\nMy Best Animal Videos of 2025!\n1:11:47\nA Flood Swept Campers Into a Lake, So I Bought a Boat to Get Them Back\n1:37:13\nThe Angry Birds Movie\n1:00:39\nJungle Book Cartoon 2 For Kids | Jungle Book Mega Episode | English Stories | Funny Wild Animals\n1:57:09\nSpooky Lost in Antarctica! \ud83c\udf83 - Jungle Beat | Kids Cartoons | WildBrain Toon Town\n1:46:19\n\ud83c\udfe1 Mountain Cabin Construction: Bathroom, Pool Waterproofing & Apple Preserves \ud83c\udf4e\ud83d\udd28\n1:",
  "dom": [
   [
    3,
@@ -168,7 +156,7 @@
    ",",
    "",
    "",
-   "1191,612,1457,2160",
+   "1542,612,755,2160",
    ""
   ],
   [
@@ -181,33 +169,33 @@
    "",
    "",
    "",
-   "1191,612,725,1008",
+   "1542,612,725,1008",
    ""
   ],
   [
    11,
    "ytlr-tile-renderer",
-   "ytlr-tile-renderer:x",
+   "ytlr-tile-renderer:w",
    "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid HTybHf zylon-",
    "button",
    "-1",
    "",
    "",
    "",
-   "1257,708,594,984",
+   "1608,708,594,984",
    "FOCUS"
   ],
   [
    12,
    "ytlr-tile-header-renderer",
-   "ytlr-tile-renderer:y",
+   "ytlr-tile-renderer:x",
    "ptYQ6c Eaookd Yovhdb yDUxac DC68Tc",
    "gridcell",
    "-1",
    "",
    "",
    "",
-   "1227,649,653,653",
+   "1578,649,653,653",
    ""
   ],
   [
@@ -220,20 +208,20 @@
    "",
    "",
    "",
-   "1425,649,257,257",
+   "1776,649,257,257",
    ""
   ],
   [
    12,
    "ytlr-tile-metadata-renderer",
-   "ytlr-tile-renderer:z",
+   "ytlr-tile-renderer:y",
    "EjOpZe IYlICe q7qcQb oMmRd SngJrf",
    "",
    "-1",
    "",
    "",
    "",
-   "1257,1350,594,96",
+   "1608,1350,594,96",
    ""
   ],
   [
@@ -246,85 +234,7 @@
    "",
    "Add account",
    "",
-   "1351,1356,407,85",
-   ""
-  ],
-  [
-   9,
-   "ytlr-carousel-account",
-   "",
-   "drtGKc rwARHc uoh6N zylon-ve",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "1893,612,725,1008",
-   ""
-  ],
-  [
-   11,
-   "ytlr-tile-renderer",
-   "ytlr-tile-renderer:14",
-   "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid ogtZLe",
-   "button",
-   "-1",
-   "",
-   "",
-   "",
-   "1959,708,594,984",
-   ""
-  ],
-  [
-   12,
-   "ytlr-tile-header-renderer",
-   "ytlr-tile-renderer:15",
-   "Eaookd soEYqe Yovhdb yDUxac DC68Tc",
-   "gridcell",
-   "-1",
-   "",
-   "",
-   "",
-   "1959,708,594,594",
-   ""
-  ],
-  [
-   16,
-   "ytlr-thumbnail-details",
-   "",
-   "cFXl0 TKhRkf cFrowd XhGZye",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "1959,708,594,594",
-   ""
-  ],
-  [
-   12,
-   "ytlr-tile-metadata-renderer",
-   "ytlr-tile-renderer:16",
-   "EjOpZe q7qcQb oMmRd SngJrf",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "1959,1350,594,96",
-   ""
-  ],
-  [
-   14,
-   "yt-formatted-string",
-   "",
-   "XGffTd dxLAmd",
-   "",
-   "-1",
-   "",
-   "Add a kid account",
-   "",
-   "1966,1356,580,85",
+   "1702,1356,407,85",
    ""
   ],
   [
