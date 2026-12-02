@@ -1,7 +1,8 @@
 {
  "pressed": null,
  "buttons": [
-  "Sign in with your phone",
+  "Submit report",
+  "Back",
   "Back to Home"
  ]
 }
