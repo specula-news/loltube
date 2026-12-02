@@ -1,23 +1,44 @@
 --------- beginning of system
-I/ActivityManager(  501): Start proc 2178:app.loltube.tv/u0a141 for next-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
-I/ActivityManager(  501): Start proc 2195:com.android.carrierdefaultapp/u0a84 for broadcast {com.android.carrierdefaultapp/com.android.carrierdefaultapp.CarrierDefaultBroadcastReceiver}
-I/ActivityManager(  501): Flag disabled. Ignoring finishAttachApplication from uid: 10141. pid: 2178
-I/ActivityManager(  501): Flag disabled. Ignoring finishAttachApplication from uid: 10084. pid: 2195
-I/ActivityManager(  501): Start proc 2227:com.android.webview:webview_service/u0a102 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
-I/ActivityManager(  501): Start proc 2253:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
-I/ActivityManager(  501): Flag disabled. Ignoring finishAttachApplication from uid: 10102. pid: 2227
-I/ActivityManager(  501): Flag disabled. Ignoring finishAttachApplication from uid: 99000. pid: 2253
-I/ActivityManager(  501): Finished processing BOOT_COMPLETED for u0
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2028
+I/ActivityManager(  506): Start proc 2076:com.android.intentresolver/u0a60 for broadcast {com.android.intentresolver/com.android.intentresolver.ChooserActivityReEnabler}
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2032
+I/ActivityManager(  506): Start proc 2077:com.android.dynsystem:dynsystem/1000 for service {com.android.dynsystem/com.android.dynsystem.DynamicSystemInstallationService}
+I/ActivityManager(  506): Start proc 2085:app.loltube.tv/u0a141 for next-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 10141. pid: 2085
+I/ActivityManager(  506): Start proc 2119:com.android.nfc/1027 for broadcast {com.android.nfc/com.android.nfc.NfcBootCompletedReceiver}
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 10060. pid: 2076
+I/ActivityManager(  506): Killing 2076:com.android.intentresolver/u0a60 (adj 0): change com.android.intentresolver
+W/ActivityManager(  506): finishReceiver: no app for android.os.BinderProxy@deaf04f
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2077
+I/ActivityManager(  506): Start proc 2156:com.android.carrierdefaultapp/u0a83 for broadcast {com.android.carrierdefaultapp/com.android.carrierdefaultapp.CarrierDefaultBroadcastReceiver}
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 1027. pid: 2119
+I/ActivityManager(  506): Start proc 2163:com.android.webview:webview_service/u0a103 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+I/ActivityManager(  506): Killing 2119:com.android.nfc/1027 (adj 0): change com.android.nfc
+I/ActivityManager(  506): Start proc 2176:com.android.rkpdapp/u0a131 for broadcast {com.android.rkpdapp/com.android.rkpdapp.BootReceiver}
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 10083. pid: 2156
+I/ActivityManager(  506): com.android.shell is exempt from freezer
+I/ActivityManager(  506): Start proc 2213:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 10103. pid: 2163
+I/ActivityManager(  506): Start proc 2233:com.android.shell/2000 for broadcast {com.android.shell/com.android.shell.HeapDumpReceiver}
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 10131. pid: 2176
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 99000. pid: 2213
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 2000. pid: 2233
+I/ActivityManager(  506): Start proc 2267:com.android.statementservice/u0a59 for broadcast {com.android.statementservice/com.android.statementservice.domain.BootCompletedReceiver}
+I/ActivityManager(  506): Start proc 2273:com.android.webview:webview_apk/u0a103 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+I/ActivityManager(  506): com.android.packageinstaller is exempt from freezer
+I/ActivityManager(  506): Start proc 2303:com.android.packageinstaller/u0a66 for broadcast {com.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver}
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 10059. pid: 2267
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 10103. pid: 2273
+I/ActivityManager(  506): Flag disabled. Ignoring finishAttachApplication from uid: 10066. pid: 2303
+I/ActivityManager(  506): Finished processing BOOT_COMPLETED for u0
 --------- beginning of main
-W/chromium( 2178): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
-I/chromium( 2178): [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.", source:  (0)
-I/chromium( 2178): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 2178): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 2178): [INFO:CONSOLE(0)] "The Content-Security-Policy directive name 'h5vcc-location-src' contains one or more invalid characters. Only ASCII alphanumeric characters or dashes '-' are allowed in directive names.", source: https://www.youtube.com/tv (0)
-I/ActivityManager(  501): reportOnUserCompletedEvent(0): stored=10, eligible=111
-I/chromium( 2253): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
-I/ActivityManager(  501): Start proc 2377:com.android.webview:webview_apk/u0a102 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
-I/ActivityManager(  501): Flag disabled. Ignoring finishAttachApplication from uid: 10102. pid: 2377
-I/chromium( 2178): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkwXNAPLNds2Y2npsaNe62n5QL8wg/m=base (1204)
-I/chromium( 2178): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkwXNAPLNds2Y2npsaNe62n5QL8wg/m=base (1204)
-I/chromium( 2178): [INFO:CONSOLE(1)] "Failed to create WebGPU Context Provider", source:  (1)
+W/chromium( 2085): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
+I/chromium( 2085): [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.", source:  (0)
+I/chromium( 2085): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 2085): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 2085): [INFO:CONSOLE(0)] "The Content-Security-Policy directive name 'h5vcc-location-src' contains one or more invalid characters. Only ASCII alphanumeric characters or dashes '-' are allowed in directive names.", source: https://www.youtube.com/tv (0)
+I/chromium( 2213): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
+I/ActivityManager(  506): reportOnUserCompletedEvent(0): stored=10, eligible=111
+I/chromium( 2085): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkwXNAPLNds2Y2npsaNe62n5QL8wg/m=base (1204)
+I/chromium( 2085): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoAjADFAQxBQ/d=1/excm=main/br=1/rs=ANjRhVkwXNAPLNds2Y2npsaNe62n5QL8wg/m=base (1204)
+I/chromium( 2085): [INFO:CONSOLE(1)] "Failed to create WebGPU Context Provider", source:  (1)

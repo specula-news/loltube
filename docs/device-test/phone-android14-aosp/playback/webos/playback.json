@@ -1,0 +1,39 @@
+{
+ "url": "https://www.youtube.com/tv#/",
+ "ua": "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Safari/537.36 WebAppManager",
+ "first": {
+  "paused": true,
+  "time": 0,
+  "readyState": 0,
+  "network": 0,
+  "error": null,
+  "size": "0x0",
+  "src": ""
+ },
+ "second": {
+  "paused": true,
+  "time": 0,
+  "readyState": 0,
+  "network": 0,
+  "error": null,
+  "size": "0x0",
+  "src": ""
+ },
+ "playing": false,
+ "playerState": 5,
+ "videoData": {
+  "id": "aqz-KE-bpKQ",
+  "title": "",
+  "errorCode": null
+ },
+ "mse": {
+  "vp9": true,
+  "vp9_4k": true,
+  "h264": true,
+  "av1": true,
+  "opus": true,
+  "aac": true
+ },
+ "loltubeHomeVisible": true,
+ "bodyText": "Add account\nAdd a kid account\nWatch as guest\nL\nHome\nNothing here yet. If you are not signed in to YouTube, sign in from Classic YouTube.\nTry again\nOpen in YouTube"
+}

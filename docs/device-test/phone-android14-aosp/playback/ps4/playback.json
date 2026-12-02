@@ -1,0 +1,39 @@
+{
+ "url": "https://www.youtube.com/tv#/watch?v=aqz-KE-bpKQ",
+ "ua": "Mozilla/5.0 (PS4; Leanback Shell) Gecko/20100101 Firefox/65.0 LeanbackShell/01.00.01.75 Sony PS4/ (PS4, , no, CH)",
+ "first": {
+  "paused": true,
+  "time": 0,
+  "readyState": 0,
+  "network": 0,
+  "error": null,
+  "size": "0x0",
+  "src": ""
+ },
+ "second": {
+  "paused": true,
+  "time": 0,
+  "readyState": 0,
+  "network": 0,
+  "error": null,
+  "size": "0x0",
+  "src": ""
+ },
+ "playing": false,
+ "playerState": -1,
+ "videoData": {
+  "id": "aqz-KE-bpKQ",
+  "title": "",
+  "errorCode": null
+ },
+ "mse": {
+  "vp9": true,
+  "vp9_4k": true,
+  "h264": true,
+  "av1": true,
+  "opus": true,
+  "aac": true
+ },
+ "loltubeHomeVisible": false,
+ "bodyText": "Sign in to confirm you\u2019re not a bot\nThis helps protect our community\nSign in with your phone\nScan QR code or go to\nyt.be/activate\nEnter the code\nWMN-GKF-VKZX"
+}
