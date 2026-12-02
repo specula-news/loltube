@@ -41,45 +41,46 @@
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nGuest\nAdd a kid account\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nBack to Home",
  "ltRead": {
   "title": "Who\u2019s watching?",
   "lines": [],
   "code": null,
   "qr": null,
   "buttons": [
-   "Guest",
-   "Add a kid account"
+   "Add account",
+   "Add a kid account",
+   "Watch as guest"
   ],
-  "key": "###Guest|Add a kid account",
+  "key": "###Add account|Add a kid account|Watch as guest",
   "root": "YTLR-ACCOUNT-SELECTOR"
  },
- "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n13:26\n0:00\n10\n10\nYOUTUBE\nWho\u2019s watching?\nGuest\nAdd a kid account\nBack to Home\nThis video didn't start\nYouTube did not start playing it. Check the connection, or sign in to YouTube if it keeps happening.\nTry again\nSign in\nHome",
+ "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n14:34\n0:00\n10\n10\nUp next\n1:37:13\nThe Angry Birds Movie\n30:23\nJUNGLE BOOK 3 IN 1 Mega Episode 12 | Jungle Book Cartoon 2 | English Stories | Funny Wild Animals\n22:12\n\u0627\u0644\u0631\u062c\u0644 \u0627\u0644\u0639\u0646\u0643\u0628\u0648\u062a \u0627\u0646\u0642\u0627\u0630 \u0628\u0627\u062a\u0645\u0627\u0646 Spider-Man Rescue batman vs iron man vs venom funny Game GTA 5 superhero\n1:13:15\nShe Gave Birth to Three Dragons\u2026 | The Dragon Mother - Complete Collection (Remastered Edition) 4K\n23:57\nThe Good Dinosaur - Best Scenes\n10:35\nBig Buck Bunny 1080p 60fps, 4K UHD 60fps\n1:06:01\n\ud83d\udc15 Snake Bite & Dog vs. the Mountain Storm and More Cartoons for Kids | Lassie Episode Compilation\n1:30:36\nOscar \u00c7\u00f6llerde \ud83e\udd8e | Tak\u0131m Ruhu! \ud83e\udd29| Minika\n32:07\nThe King - Animation vs. Minecraft Shorts Ep ",
  "dom": [
   [
    12,
    "ytlr-tile-header-renderer",
-   "ytlr-tile-renderer:15",
+   "ytlr-tile-renderer:y",
    "ptYQ6c Eaookd Yovhdb yDUxac DC68Tc",
    "gridcell",
    "-1",
    "",
    "",
    "",
-   "403,870,167,167",
+   "313,870,167,167",
    ""
   ],
   [
    17,
    "yt-icon",
    "",
-   "I3JLLd hASs0c ieYpu xXbHle",
+   "VJuuuc hASs0c ieYpu xXbHle",
    "",
    "-1",
    "",
    "",
    "",
-   "453,870,66,66",
+   "364,870,66,66",
    ""
   ]
  ]
