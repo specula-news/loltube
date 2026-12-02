@@ -1,5 +1,5 @@
-apk: loltube-v1.0.4-release.apk
+apk: loltube-v1.0.5-release.apk
 android: 14 (API 34)
 webview: versionName=113.0.5672.136
 running: no
-top:       topResumedActivity=ActivityRecord{faa76c3 u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
+top:       topResumedActivity=ActivityRecord{9d2da8f u0 com.google.android.apps.nexuslauncher/.NexusLauncherActivity t7}
