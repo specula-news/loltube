@@ -1,0 +1,28 @@
+--------- beginning of crash
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: FATAL EXCEPTION: main
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: Process: app.loltube.tv, PID: 4078
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: java.lang.RuntimeException: Unable to start activity ComponentInfo{app.loltube.tv/app.loltube.tv.MainActivity}: java.lang.NullPointerException: Attempt to invoke virtual method 'android.view.WindowInsetsController com.android.internal.policy.DecorView.getWindowInsetsController()' on a null object reference
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:4048)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.ActivityThread.handleLaunchActivity(ActivityThread.java:4235)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.servertransaction.LaunchActivityItem.execute(LaunchActivityItem.java:112)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.servertransaction.TransactionExecutor.executeNonLifecycleItem(TransactionExecutor.java:174)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.servertransaction.TransactionExecutor.executeTransactionItems(TransactionExecutor.java:109)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.servertransaction.TransactionExecutor.execute(TransactionExecutor.java:81)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2636)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.os.Handler.dispatchMessage(Handler.java:107)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.os.Looper.loopOnce(Looper.java:232)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.os.Looper.loop(Looper.java:317)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.ActivityThread.main(ActivityThread.java:8705)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at java.lang.reflect.Method.invoke(Native Method)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:580)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:886)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: Caused by: java.lang.NullPointerException: Attempt to invoke virtual method 'android.view.WindowInsetsController com.android.internal.policy.DecorView.getWindowInsetsController()' on a null object reference
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at com.android.internal.policy.PhoneWindow.getInsetsController(PhoneWindow.java:4092)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at app.loltube.tv.Installer$$ExternalSyntheticApiModelOutline0.m(D8$$SyntheticClass:0)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at app.loltube.tv.MainActivity.goFullScreen(MainActivity.kt:410)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at app.loltube.tv.MainActivity.onCreate(MainActivity.kt:66)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.Activity.performCreate(Activity.java:9002)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.Activity.performCreate(Activity.java:8980)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.Instrumentation.callActivityOnCreate(Instrumentation.java:1526)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:4030)
+12-02 07:50:18.857  4078  4078 E AndroidRuntime: 	... 13 more
