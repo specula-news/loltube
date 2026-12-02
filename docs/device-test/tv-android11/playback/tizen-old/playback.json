@@ -41,20 +41,21 @@
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd a kid account\nWatch as guest\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nBack to Home",
  "ltRead": {
   "title": "Who\u2019s watching?",
   "lines": [],
   "code": null,
   "qr": null,
   "buttons": [
+   "Add account",
    "Add a kid account",
    "Watch as guest"
   ],
-  "key": "###Add a kid account|Watch as guest",
+  "key": "###Add account|Add a kid account|Watch as guest",
   "root": "YTLR-ACCOUNT-SELECTOR"
  },
- "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n13:05\n0:00\n10\n10\nYOUTUBE\nWho\u2019s watching?\nAdd a kid account\nWatch as guest\nBack to Home\nThis video didn't start\nYouTube did not start playing it. Check the connection, or sign in to YouTube if it keeps happening.\nTry again\nSign in\nHome",
+ "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n13:28\n0:00\n10\n10\nUp next\n1:18:35\nLuis & The Aliens | Full Movie in English (HD)\n27:21\nExtreme Hide and Seek In One Color!\n1:25:29\nSurf's Up\n52:54\nLooney Tunes | Bugs Bunny and Daffy Duck Mega Compilation | Warner Classics\n3:05:51\nWildlife Animals Relaxation Film 4K - Peaceful Relaxing Music - 4k Video UltraHD\n1:43:47\nTHE LOST KIND | FULL MOVIE | 4K Epic Dark Fantasy Film (Complete Story)\n2:12:02\n\ud83d\udc36 Saving Animals & Making New Friends! | The New Adventures of Lassie | Cartoons For Kids\n1:06:01\n\ud83d\udc36 Lassie the Hero Dog & Friendship & Rescue! \ud83c\udf3f + More Cartoons for Kids @VIEWEDkids\n1:06:01\n\ud83d\udc15 Snake Bite & Dog vs. the Mountain Storm and More Cartoons for Kids | Las",
  "dom": [
   [
    12,
@@ -66,7 +67,7 @@
    "",
    "",
    "",
-   "1578,649,653,653",
+   "1227,649,653,653",
    ""
   ],
   [
@@ -79,7 +80,7 @@
    "",
    "",
    "",
-   "1776,649,257,257",
+   "1425,649,257,257",
    ""
   ]
  ]

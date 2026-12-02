@@ -41,20 +41,21 @@
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd a kid account\nWatch as guest\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nBack to Home",
  "ltRead": {
   "title": "Who\u2019s watching?",
   "lines": [],
   "code": null,
   "qr": null,
   "buttons": [
+   "Add account",
    "Add a kid account",
    "Watch as guest"
   ],
-  "key": "###Add a kid account|Watch as guest",
+  "key": "###Add account|Add a kid account|Watch as guest",
   "root": "YTLR-ACCOUNT-SELECTOR"
  },
- "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n13:04\n0:00\n10\n10\nYOUTUBE\nWho\u2019s watching?\nAdd a kid account\nWatch as guest\nBack to Home\nThis video didn't start\nYouTube did not start playing it. Check the connection, or sign in to YouTube if it keeps happening.\nTry again\nSign in\nHome",
+ "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n13:26\n0:00\n10\n10\nUp next\n52:54\nLooney Tunes | Bugs Bunny and Daffy Duck Mega Compilation | Warner Classics\n1:18:35\nLuis & The Aliens | Full Movie in English (HD)\n1:43:49\nInvestigating Minecraft\u2019s Forgotten Worlds... | PrestonPlayz\n3:05:51\nWildlife Animals Relaxation Film 4K - Peaceful Relaxing Music - 4k Video UltraHD\n2:10:06\nBreathtaking Colors of Nature in 4K III \ud83d\udc26Beautiful Nature - Sleep Relax Music 4K UHD TV Screensaver\n3:59:01\n8K BIRDS - EXCLUSIVE BIRDS COLLECTION 8K ULTRA HD (60 pfs )\n47:49\nPeaceful Lake & Sunrise | Chatcolet Lake, Idaho | 4K Binaural\ufffc Nature Walk \ufffc\n1:30:36\nOscar \u00c7\u00f6llerde \ud83e\udd8e | Tak\u0131m Ruhu! \ud83e\udd29| Minika\n2:02:11\nMoominmamma & Moominpappa | ",
  "dom": [
   [
    12,
@@ -66,7 +67,7 @@
    "",
    "",
    "",
-   "1578,649,653,653",
+   "1227,649,653,653",
    ""
   ],
   [
@@ -79,7 +80,7 @@
    "",
    "",
    "",
-   "1776,649,257,257",
+   "1425,649,257,257",
    ""
   ]
  ]
