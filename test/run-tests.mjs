@@ -91,7 +91,8 @@ async function newPage(browser, opts) {
 		if (cfg.boot) window.__mockBoot = cfg.boot;
 		if (cfg.wrap) window.__mockWrap = true;
 		if (cfg.loggedOut) window.__mockLoggedOut = true;
-	}, { config: opts.config || null, boot: opts.boot || null, wrap: !!opts.wrap, loggedOut: !!opts.loggedOut });
+		if (cfg.blocked) window.__mockBlocked = true;
+	}, { config: opts.config || null, boot: opts.boot || null, wrap: !!opts.wrap, loggedOut: !!opts.loggedOut, blocked: !!opts.blocked });
 	await page.addInitScript(mock);
 	await page.addInitScript(script);
 	await page.goto('https://www.youtube.com/tv');
@@ -175,19 +176,60 @@ try {
 		const f2 = await focused(page);
 		check('down again → second row', /lt-card/.test(f2 || ''), f2);
 
-		// Play a video: hands over to YouTube's player.
+		// Play a video: Loltube's own player (YouTube's player only decodes the video underneath).
 		await key(page, 'Enter');
-		await wait(page, 500);
+		await wait(page, 1500);
 		const play = await page.evaluate(() => ({
 			hash: location.hash,
 			home: !!document.querySelector('.lt-app.lt-visible'),
+			player: !!document.querySelector('.lt-player.lt-visible'),
+			started: !!document.querySelector('.lt-player.lt-pl-started'),
 			resolved: window.__mockLog.filter((l) => l.resolve).length,
+			own: document.documentElement.classList.contains('lt-own'),
+			ytHidden:
+				getComputedStyle(document.getElementById('mock-player')).visibility === 'hidden' &&
+				getComputedStyle(document.getElementById('container')).visibility === 'hidden',
+			videoShown: getComputedStyle(document.querySelector('#mock-player video')).visibility === 'visible',
+			title: (document.querySelector('.lt-pl-title') || {}).textContent,
 		}));
-		check('OK on a card plays it in YouTube', /#\/watch\?v=/.test(play.hash) && !play.home && play.resolved === 1, JSON.stringify(play));
-		await key(page, 'Escape'); // YouTube closes its player
+		check("OK on a card plays it in Loltube's player", /#\/watch\?v=/.test(play.hash) && !play.home && play.player && play.resolved === 1, JSON.stringify(play));
+		check("YouTube's own screens stay hidden, only its video shows", play.own && play.ytHidden && play.videoShown, JSON.stringify(play));
+		check('the video plays', play.started, JSON.stringify(play));
+		check('the player shows the title', !!play.title, play.title);
+		await shot(page, '02b-player');
+		await key(page, 'Escape'); // the controls show for a moment when a video starts; Back hides them
+		await wait(page, 300);
+		await key(page, 'ArrowDown');
+		await wait(page, 500);
+		const ctrl = await page.evaluate(() => {
+			const f = document.querySelector('.lt-player .lt-focus');
+			return { on: !!document.querySelector('.lt-player.lt-pl-on'), focus: f && f.getAttribute('data-role'), related: document.querySelectorAll('.lt-pl-related:not(.lt-hidden) .lt-pl-card').length };
+		});
+		check('▼ shows Loltube’s controls, focus on play', ctrl.on && ctrl.focus === 'play', JSON.stringify(ctrl));
+		check('"Up next" row filled', ctrl.related >= 5, String(ctrl.related));
+		await shot(page, '02c-player-controls');
+		await key(page, 'Enter');
+		await wait(page, 300);
+		check('OK on play / pause pauses', await page.evaluate(() => document.querySelector('#mock-player video').paused));
+		await key(page, 'Enter');
+		await wait(page, 200);
+		await key(page, 'ArrowUp');
+		await wait(page, 200);
+		const t0 = await page.evaluate(() => document.querySelector('#mock-player video').currentTime);
+		await key(page, 'ArrowRight');
+		await key(page, 'ArrowRight');
+		await wait(page, 250);
+		await shot(page, '02d-player-seek');
+		await key(page, 'Enter');
+		await wait(page, 300);
+		const t1 = await page.evaluate(() => document.querySelector('#mock-player video').currentTime);
+		check('▶ ▶ on the timeline jumps forward', t1 - t0 > 15, t0.toFixed(1) + ' → ' + t1.toFixed(1));
+		await key(page, 'Escape'); // controls away
+		await wait(page, 300);
+		await key(page, 'Escape'); // leave the player
 		await wait(page, 900);
-		const back = await page.evaluate(() => !!document.querySelector('.lt-app.lt-visible'));
-		check('Back from the player returns to Loltube Home', back);
+		const back = await page.evaluate(() => ({ home: !!document.querySelector('.lt-app.lt-visible'), player: !!document.querySelector('.lt-player.lt-visible'), hash: location.hash, paused: document.querySelector('#mock-player video').paused }));
+		check('Back from the player returns to Loltube Home', back.home && !back.player && !/watch/.test(back.hash) && back.paused, JSON.stringify(back));
 		check('focus is back on the same card', (await focused(page)) === f2, await focused(page));
 
 		// Menu: up to the menu, move right, open Subscriptions.
@@ -344,17 +386,23 @@ try {
 		const card = await page.$('.lt-row .lt-card.lt-f');
 		await card.tap();
 		await wait(page, 600);
-		const watching = await page.evaluate(() => location.hash);
-		check('tapping a card plays it', /watch/.test(watching), watching);
-		await page.mouse.click(512, 300);
-		await wait(page, 300);
-		await shot(page, '14-car-touch-controls');
-		const bar = await page.evaluate(() => !document.querySelector('.lt-touch-bar').classList.contains('lt-hidden'));
-		check('touch buttons over the video', bar);
-		await page.click('.lt-touch-bar .lt-touch-btn'); // back
+		const watching = await page.evaluate(() => ({ hash: location.hash, player: !!document.querySelector('.lt-player.lt-visible') }));
+		check("tapping a card plays it in Loltube's player", /watch/.test(watching.hash) && watching.player, JSON.stringify(watching));
+		await wait(page, 1200);
+		const before = await page.evaluate(() => !!document.querySelector('.lt-player.lt-pl-on'));
+		await page.mouse.click(512, 170);
+		await wait(page, 600);
+		const after = await page.evaluate(() => !!document.querySelector('.lt-player.lt-pl-on'));
+		check('a tap shows / hides the player controls', before !== after, before + ' → ' + after);
+		if (!after) {
+			await page.mouse.click(512, 170);
+			await wait(page, 600);
+		}
+		await shot(page, '14-car-player');
+		await page.click('.lt-pl-btn[data-role="home"]');
 		await wait(page, 900);
 		const home = await page.evaluate(() => !!document.querySelector('.lt-app.lt-visible'));
-		check('touch Back returns to Loltube Home', home);
+		check('the Home button returns to Loltube Home', home);
 		// Portrait phone
 		await page.setViewportSize({ width: 600, height: 1000 });
 		await wait(page, 600);
@@ -393,14 +441,100 @@ try {
 		await context.close();
 	}
 	{
-		const { page, context, errors } = await newPage(browser, { loggedOut: true });
+		const { page, context, errors } = await newPage(browser, { loggedOut: true, scale: SHOT_SCALE });
+		await wait(page, 3800);
+		const s1 = await page.evaluate(() => ({
+			home: !!document.querySelector('.lt-app.lt-visible'),
+			screen: !!document.querySelector('.lt-screen.lt-visible'),
+			buttons: Array.from(document.querySelectorAll('.lt-screen-buttons .lt-btn')).map((b) => b.textContent.trim()),
+			ytHidden: getComputedStyle(document.querySelector('ytlr-account-selector')).visibility === 'hidden',
+		}));
+		check("signed out: Loltube Home stays, YouTube's own screens stay hidden", s1.home && s1.ytHidden, JSON.stringify(s1));
+		check('"Who\'s watching?" shown in Loltube\'s style', s1.screen && s1.buttons.indexOf('Watch as guest') >= 0 && s1.buttons.indexOf('Add account') >= 0, JSON.stringify(s1.buttons));
+		await shot(page, '17-whos-watching');
+		const guest = s1.buttons.indexOf('Watch as guest');
+		for (let i = 0; i < guest; i++) {
+			await key(page, 'ArrowRight');
+			await wait(page, 120);
+		}
+		await key(page, 'Enter');
+		await wait(page, 2800);
+		const s2 = await page.evaluate(() => ({ screen: !!document.querySelector('.lt-screen.lt-visible'), pressed: window.__mockLog.filter((l) => l.pressed).map((l) => l.pressed) }));
+		check("Loltube's button presses YouTube's (hidden) button", s2.pressed.indexOf('Watch as guest') >= 0, JSON.stringify(s2.pressed));
+		check('the question closes when YouTube moves on', !s2.screen, JSON.stringify(s2));
+		// Sign in from Loltube: YouTube's code / QR screen, in Loltube's style.
+		await page.evaluate(() => window.__loltube.app.ctl.signIn());
+		await wait(page, 1200);
+		const s3 = await page.evaluate(() => ({
+			screen: !!document.querySelector('.lt-screen.lt-visible'),
+			code: (document.querySelector('.lt-screen-code') || {}).textContent,
+			qr: !!document.querySelector('.lt-screen-qr img'),
+			title: (document.querySelector('.lt-screen-title') || {}).textContent,
+		}));
+		check('sign-in code and QR shown in Loltube’s style', s3.screen && s3.code === 'ABCD-EFGH' && s3.qr, JSON.stringify(s3));
+		await shot(page, '18-sign-in');
+		await page.evaluate(() => window.__mockFinishSignIn());
+		await wait(page, 3500);
+		check('signed in: the sign-in screen closes', await page.evaluate(() => !document.querySelector('.lt-screen.lt-visible')));
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 8. YouTube asks before playing ("not a bot"), the end of a video, search ──
+	console.log('Player questions, end screen, search');
+	{
+		const { page, context, errors } = await newPage(browser, { blocked: true, scale: SHOT_SCALE });
+		await wait(page, 2400);
+		await key(page, 'ArrowDown');
+		await wait(page, 300);
+		await key(page, 'Enter');
+		await wait(page, 5200);
+		const q = await page.evaluate(() => ({
+			screen: !!document.querySelector('.lt-screen.lt-visible'),
+			title: (document.querySelector('.lt-screen-title') || {}).textContent,
+			code: (document.querySelector('.lt-screen-code') || {}).textContent,
+			qr: !!document.querySelector('.lt-screen-qr img'),
+			buttons: Array.from(document.querySelectorAll('.lt-screen-buttons .lt-btn')).map((b) => b.textContent.trim()),
+			ytHidden: getComputedStyle(document.querySelector('ytlr-overlay-section-renderer')).visibility === 'hidden',
+		}));
+		check('"Confirm you\'re not a bot" shown in Loltube\'s style', q.screen && /not a bot/.test(q.title || '') && q.code === 'KPT-TZL-CRGF' && q.qr && q.ytHidden, JSON.stringify(q));
+		await shot(page, '19-not-a-bot');
+		await key(page, 'Enter'); // "Sign in with your phone" (the mock lets the video play then)
+		await wait(page, 2600);
+		const p2 = await page.evaluate(() => ({ screen: !!document.querySelector('.lt-screen.lt-visible'), started: !!document.querySelector('.lt-player.lt-pl-started') }));
+		check('answered: the video plays in Loltube’s player', !p2.screen && p2.started, JSON.stringify(p2));
+		// Menus
+		await key(page, 'ArrowDown');
+		await wait(page, 300);
+		await page.evaluate(() => document.querySelector('.lt-pl-btn[data-role="quality"]').click());
+		await wait(page, 400);
+		const qd = await page.evaluate(() => Array.from(document.querySelectorAll('.lt-dialog .lt-item-label')).map((e) => e.textContent));
+		check('quality menu lists YouTube’s qualities', qd.indexOf('1080p') >= 0 && qd.indexOf('720p') >= 0, JSON.stringify(qd));
+		await shot(page, '20-player-quality');
+		await key(page, 'Escape');
+		await wait(page, 300);
+		// The end: "Up next" with a countdown.
+		await page.evaluate(() => (document.querySelector('#mock-player video').currentTime = 298.5));
 		await wait(page, 2500);
-		const home = await page.evaluate(() => !!document.querySelector('.lt-app.lt-visible'));
-		check("signed out: YouTube's own welcome / sign-in screen comes first", !home);
+		const end = await page.evaluate(() => ({ end: !!document.querySelector('.lt-pl-end:not(.lt-hidden)'), head: (document.querySelector('.lt-pl-end-head') || {}).textContent, count: (document.querySelector('.lt-pl-end-count') || {}).textContent }));
+		check('end of the video: "Up next" with a countdown', end.end && end.head === 'Up next' && /Starts in/.test(end.count || ''), JSON.stringify(end));
+		await shot(page, '21-up-next');
+		await key(page, 'Escape');
+		await wait(page, 900);
+		check('Back on the end screen returns to Home', await page.evaluate(() => !!document.querySelector('.lt-app.lt-visible')));
+		// Search (green button)
 		await key(page, 'F2');
-		await wait(page, 600);
-		const back = await page.evaluate(() => !!document.querySelector('.lt-app.lt-visible'));
-		check('green button opens Loltube Home', back);
+		await wait(page, 400);
+		const sd = await page.evaluate(() => (document.querySelector('.lt-dialog-title') || {}).textContent);
+		check('green opens Loltube search', sd === 'Search', sd);
+		await key(page, 'Enter');
+		await page.keyboard.type('space');
+		await shot(page, '22-search');
+		await key(page, 'Enter');
+		await wait(page, 1300);
+		const res = await page.evaluate(() => ({ head: (document.querySelector('.lt-pagehead') || {}).textContent, rows: document.querySelectorAll('.lt-row').length, dialog: !!document.querySelector('.lt-dialog') }));
+		check('search results as a Loltube page', res.head === '“space”' && res.rows >= 1 && !res.dialog, JSON.stringify(res));
+		await shot(page, '23-search-results');
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}

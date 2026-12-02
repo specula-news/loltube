@@ -139,6 +139,12 @@ PLAYBACK = r"""
     };
   } catch (e) { r.mseErr = String(e); }
   r.loltubeHomeVisible = !!document.querySelector('.lt-app.lt-visible');
+  r.ltOwn = document.documentElement.classList.contains('lt-own');
+  r.ltPlayer = !!document.querySelector('.lt-player.lt-visible');
+  r.ltStarted = !!document.querySelector('.lt-player.lt-pl-started');
+  r.ltScreen = !!document.querySelector('.lt-screen.lt-visible');
+  try { r.ltScreenText = (document.querySelector('.lt-screen') || {}).innerText || ''; } catch (e) {}
+  try { r.ltRead = window.__ltReadYouTube ? window.__ltReadYouTube('player') : 'n/a'; } catch (e) { r.ltRead = String(e); }
   try { r.bodyText = document.body.innerText.slice(0, 700); } catch (e) {}
   try { r.dom = (() => {
     const out = [];
@@ -167,9 +173,22 @@ PLAYBACK = r"""
 })()
 """
 
+# Answers YouTube's question through Loltube's own screen (presses Loltube's button, which
+# presses YouTube's hidden one), like a person with the remote would.
+ANSWER = r"""
+(() => {
+  const want = ['Watch as guest'];
+  const btns = Array.from(document.querySelectorAll('.lt-screen.lt-visible .lt-screen-buttons .lt-btn'));
+  const b = btns.find((x) => want.indexOf(x.textContent.trim()) >= 0);
+  if (!b || !b.__ltActivate) return JSON.stringify({ pressed: null, buttons: btns.map((x) => x.textContent.trim()) });
+  b.__ltActivate(b);
+  return JSON.stringify({ pressed: b.textContent.trim() });
+})()
+"""
+
 
 def main():
-    expression = PLAYBACK if "--playback" in sys.argv else PROBE
+    expression = ANSWER if "--answer" in sys.argv else PLAYBACK if "--playback" in sys.argv else PROBE
     pages = []
     for _ in range(10):
         try:

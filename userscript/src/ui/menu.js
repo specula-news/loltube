@@ -52,7 +52,8 @@ export const ICON_CHOICES = [
 
 /** Every item the menu can have (before your order / names / hiding). */
 export function allItems() {
-	const items = BUILTIN.map((b) => Object.assign({}, b));
+	// "Classic YouTube" only exists while YouTube's own screens are switched on (Settings › Developer).
+	const items = BUILTIN.filter((b) => b.action !== 'classic' || config.get('youtubeScreens')).map((b) => Object.assign({}, b));
 	const seen = {};
 	for (const g of guideEntries()) {
 		const ep = g.endpoint || {};

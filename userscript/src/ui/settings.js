@@ -48,6 +48,14 @@ const BACKGROUNDS = [
 	['#0B1320', 'Deep blue'], ['#10170F', 'Forest'], ['#1B1B1F', 'Graphite'], ['#F3F0EA', 'Light'],
 ];
 
+function ctx_signedIn() {
+	try {
+		return !!(window.ytcfg && window.ytcfg.get && window.ytcfg.get('LOGGED_IN'));
+	} catch (e) {
+		return false;
+	}
+}
+
 function sections() {
 	const list = [
 		{
@@ -110,7 +118,6 @@ function sections() {
 			title: 'Home & cards',
 			icon: 'home',
 			options: [
-				{ key: 'startIn', label: 'Start in', type: 'choice', choices: [['home', 'Loltube Home'], ['classic', 'Classic YouTube']] },
 				{ key: 'hero', label: 'Big banner', type: 'toggle' },
 				{ key: 'heroScale', label: 'Banner height', type: 'slider', values: range(50, 140, 5), format: pct },
 				{ key: 'heroSeconds', label: 'Banner turns every', type: 'choice', choices: [[0, 'Never'], [5, '5 seconds'], [10, '10 seconds'], [15, '15 seconds'], [20, '20 seconds'], [30, '30 seconds']] },
@@ -193,16 +200,22 @@ function sections() {
 				{ key: 'rememberSpeed', label: 'Remember the last speed', type: 'toggle' },
 				{ key: 'preferredQuality', label: 'Preferred quality', type: 'choice', choices: [['auto', 'Automatic'], ['2160', '4K (2160p)'], ['1440', '1440p'], ['1080', '1080p'], ['720', '720p'], ['480', '480p']] },
 				{ key: 'preferredCodec', label: 'Video format', hint: 'Only if your TV struggles with one', type: 'choice', choices: [['any', 'Any (recommended)'], ['vp9', 'VP9'], ['av01', 'AV1'], ['avc1', 'H.264']] },
+				{ key: 'seekStep', label: '◀ ▶ jump', hint: 'How far the arrows and the jump buttons go', type: 'choice', choices: [5, 10, 15, 30, 60].map((v) => [v, v + ' seconds']) },
+				{ key: 'autoplayNext', label: 'Play the next video by itself', type: 'toggle' },
+				{ key: 'autoplaySeconds', label: 'Countdown before the next video', type: 'choice', choices: [3, 5, 8, 10, 15, 20].map((v) => [v, v + ' seconds']) },
+				{ key: 'controlsSeconds', label: 'Hide the controls after', type: 'choice', choices: [3, 5, 8, 12].map((v) => [v, v + ' seconds']) },
+				{ key: 'playerRelated', label: '"Up next" row in the player', type: 'toggle' },
+				{ key: 'playerClock', label: 'Clock in the player', type: 'toggle' },
 			],
 		},
 		{
-			id: 'classic',
-			title: 'Classic YouTube',
-			icon: 'youtube',
+			id: 'account',
+			title: 'Account & search',
+			icon: 'account',
 			options: [
-				{ label: 'Open Classic YouTube', type: 'action', icon: 'youtube', run: (ctx) => { ctx.close(); ctx.openClassic(); } },
-				{ key: 'classicColors', label: 'Loltube colors on YouTube’s screens', type: 'toggle' },
-				{ label: 'YouTube’s side menu', hint: 'Hide entries in YouTube’s own menu', type: 'action', icon: 'tune', run: () => guideDialog() },
+				{ label: 'Sign in to YouTube', hint: () => (ctx_signedIn() ? 'Add another account' : 'With your phone: a code or a QR code'), type: 'action', icon: 'account', run: (ctx) => { ctx.close(); ctx.signIn(); } },
+				{ key: 'keepSearchHistory', label: 'Remember my searches', type: 'toggle' },
+				{ label: 'Clear recent searches', type: 'action', icon: 'remove', run: () => { config.set('searchHistory', []); message('Search', 'Recent searches cleared.'); } },
 			],
 		},
 		{
@@ -210,6 +223,18 @@ function sections() {
 			title: 'Jellyfin',
 			icon: 'movie',
 			options: [{ label: "Lolish's Project (Jellyfin)", hint: isAndroid ? 'Download, update or open the Jellyfin app' : 'Get the Jellyfin app for Android TV', type: 'action', icon: 'download', run: () => openJellyfin() }],
+		},
+		{
+			id: 'dev',
+			title: 'Developer',
+			icon: 'tune',
+			options: [
+				{ key: 'youtubeScreens', label: 'Show YouTube’s own screens', hint: 'Off: Loltube draws every screen itself (recommended)', type: 'toggle' },
+				config.get('youtubeScreens') && { key: 'startIn', label: 'Start in', type: 'choice', choices: [['home', 'Loltube Home'], ['classic', 'YouTube’s own screens']] },
+				config.get('youtubeScreens') && { label: 'Open YouTube’s own screens', type: 'action', icon: 'youtube', run: (ctx) => { ctx.close(); ctx.openClassic(); } },
+				config.get('youtubeScreens') && { key: 'classicColors', label: 'Loltube colors on YouTube’s screens', type: 'toggle' },
+				config.get('youtubeScreens') && { label: 'YouTube’s side menu', hint: 'Hide entries in YouTube’s own menu', type: 'action', icon: 'tune', run: () => guideDialog() },
+			],
 		},
 		{
 			id: 'about',
@@ -269,7 +294,7 @@ function menuItemsDialog(ctx) {
 
 function guideDialog() {
 	const entries = guideEntries().filter((e) => !/^UC/.test(e.key));
-	if (!entries.length) return message('YouTube’s side menu', 'Open Classic YouTube once so Loltube can see its menu, then try again.');
+	if (!entries.length) return message('YouTube’s side menu', 'Open YouTube’s own screens once so Loltube can see its menu, then try again.');
 	const render = () =>
 		entries.map((e) => {
 			const hidden = (config.get('classicGuideHidden') || []).indexOf(e.key) >= 0;
@@ -331,7 +356,7 @@ export function openSettings(ctx) {
 	layer('panel').appendChild(panel);
 	setTimeout(() => panel.classList.add('lt-in'), 10);
 
-	let sectionId = 'look';
+	let sectionId = ctx.section && sections().some((x) => x.id === ctx.section) ? ctx.section : 'look';
 	let sc = null;
 	const api = {
 		close() {
@@ -343,6 +368,7 @@ export function openSettings(ctx) {
 		},
 		openClassic: ctx.openClassic,
 		editMenuItem: ctx.editMenuItem,
+		signIn: ctx.signIn,
 	};
 
 	function renderSide() {

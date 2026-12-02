@@ -19,6 +19,13 @@ for ua in default tizen webos tizen-old ps4; do
   if [ -n "$pid" ]; then
     adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" >/dev/null 2>&1 \
       && python3 .github/scripts/probe.py --playback >"$d/playback.json" 2>"$d/probe-error.txt" || true
+    # YouTube asked "who's watching?": answer "Watch as guest" through Loltube's screen, look again.
+    if grep -q '"ltScreen": true' "$d/playback.json" 2>/dev/null; then
+      python3 .github/scripts/probe.py --answer >"$d/answer.json" 2>>"$d/probe-error.txt" || true
+      sleep 25
+      adb exec-out screencap -p >"$d/screen-after.png" 2>/dev/null || true
+      python3 .github/scripts/probe.py --playback >"$d/playback-after.json" 2>>"$d/probe-error.txt" || true
+    fi
     adb forward --remove tcp:9222 >/dev/null 2>&1 || true
   fi
   echo "== $ua"

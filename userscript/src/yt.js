@@ -253,8 +253,17 @@ export function player() {
 }
 
 export function video() {
-	return document.querySelector('video');
+	const p = player();
+	return (p && p.querySelector('video')) || document.querySelector('video');
 }
+
+/** Related videos and the autoplay pick for a video. */
+export function next(videoId) {
+	return innertube('/youtubei/v1/next', { videoId });
+}
+
+/** The command behind YouTube's own "Sign in" button (shows the code / QR sign-in screen). */
+export const SIGN_IN_COMMAND = { signInEndpoint: { nextEndpoint: { browseEndpoint: { browseId: 'FEwhat_to_watch' } } } };
 
 /** Opens a page in YouTube's own screens by address, the fallback when commands are unavailable. */
 export function go(hashPath) {

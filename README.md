@@ -50,9 +50,17 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
 - **Ad blocking:** video ads, home page ads, ads between Shorts, the "paid promotion" note, shopping buttons.
 - **SponsorBlock:** skips sponsors, self-promotion, "like and subscribe" reminders and more; choose per category: skip, only show on the timeline, or off.
 - **DeArrow:** honest titles (and optionally thumbnails) instead of clickbait.
-- **Player:** default speed, remember the last speed, preferred quality (up to 4K), preferred video format.
 - **Hide Shorts**, hide end-screen cards, never ask "Are you still watching?".
-- **Classic YouTube** is always one press away (green button, or the menu), with the Loltube colors on it if you like. YouTube's own side menu gets "Loltube Home" and "Loltube settings" entries.
+
+### Everything in Loltube's own screens
+
+You never see YouTube's own TV screens: YouTube only decodes the video underneath, and Loltube draws the rest.
+
+- **Loltube player:** title and channel, a timeline with SponsorBlock segments, ±10 s (or your own jump), play/pause, next video, subtitles, speed, quality, repeat, video details, and an "Up next" row. When a video ends: *Up next* with a countdown (or turn autoplay off).
+- **Search** in Loltube (green button or the menu), with your recent searches; results open as a Loltube page.
+- **When YouTube asks something** (sign in with a code or QR code, "confirm you're not a bot", who's watching, an error), Loltube shows the question in its own style; its buttons press YouTube's.
+- **Sign in** from Settings › Account & search.
+- Settings › Developer can show YouTube's own screens again (for testing).
 
 ### Jellyfin
 
@@ -63,7 +71,7 @@ The **Jellyfin** menu item downloads, updates or opens [Lolish's Project](https:
 - Fills any screen shape: 16:9 TVs, wide car screens, tablets and phones in portrait.
 - **Interface size** (Settings › Screen & touch) makes everything bigger for small screens; *Automatic* picks a bigger size on car units and phones.
 - **Compact layout** for narrow screens: icon-only menu, smaller banner.
-- **Touch:** tap cards and menu items, swipe rows sideways and the page up and down; over a video, tap for big buttons (back, ±10 s, play/pause, slower/faster, Loltube Home).
+- **Touch:** tap cards and menu items, swipe rows sideways and the page up and down; in the player, tap to show or hide the controls and double-tap the left or right side to jump back or forward.
 - Screen orientation: automatic, landscape or portrait.
 
 ---
@@ -74,7 +82,7 @@ The **Jellyfin** menu item downloads, updates or opens [Lolish's Project](https:
 
 1. Open **[Releases](https://github.com/specula-news/loltube/releases/latest)** and download `loltube-v1.0.N-release.apk`.
 2. Install it with a file manager, *Downloader* or `adb install`. Allow *Install unknown apps* when Android asks.
-3. Sign in to YouTube the first time (YouTube shows a code to enter on your phone).
+3. Sign in to YouTube the first time: Loltube shows YouTube's code and QR code to use on your phone.
 
 Loltube checks this page for new versions and offers each update (Settings › Updates & about).
 
@@ -89,13 +97,15 @@ TizenBrew keeps Loltube up to date by itself.
 
 ## The remote
 
-| Button | Loltube Home | YouTube's screens |
+| Button | Loltube Home | Player |
 |---|---|---|
-| ◀ ▲ ▼ ▶ / OK | move / open | as usual |
-| **Hold OK** | menu item: move, rename, icon, hide. Card: play from start, move or hide its row | |
-| **Back** | back to Home, then the menu, then *Exit?* | as usual; on YouTube's Home it returns to Loltube Home |
-| **Red** or **Menu** | Settings | Loltube settings |
-| **Green** | Classic YouTube | Loltube Home |
+| ◀ ▲ ▼ ▶ / OK | move / open | ◀ ▶ jump (hold to go faster), ▲ ▼ controls, OK play / pause |
+| **Hold OK** | menu item: move, rename, icon, hide. Card: play from start, move or hide its row | controls |
+| **Back** | back to Home, then the menu, then *Exit?* | hides the controls, then back to Home |
+| **Red** or **Menu** | Settings | player settings |
+| **Green** | Search | back to Home |
+| **Yellow / Blue** | | subtitles / quality |
+| ⏪ ⏩ ⏭ | | jump back / forward, next video |
 
 ## Settings at a glance
 
@@ -104,13 +114,14 @@ TizenBrew keeps Loltube up to date by itself.
 | Look | Theme, accent and background colors, font, italic titles, text size, rounded corners, artwork glow, blur, animations, clock |
 | Screen & touch | Interface size, layout (automatic / TV / compact), touch buttons, picture mode (4K / Full HD / this screen), orientation, which TV to identify as |
 | Menu & icons | Menu on top or left, menu size, icon size, names next to icons, menu items, reset |
-| Home & cards | Start in Loltube Home or Classic YouTube, banner (height, speed, how many videos), card size, selected card zoom, row title size, what cards show, hidden rows, row order |
+| Home & cards | Banner (height, speed, how many videos), card size, selected card zoom, row title size, what cards show, hidden rows, row order |
 | Layout editor | Move & resize on screen, show or hide each widget, reset |
 | Ad blocking | Ads, Shorts, paid promotion, shopping, sign-in reminders, end cards, "Are you still watching?" |
 | SponsorBlock | On/off, notifications, timeline markers, each category: skip / only show / off |
 | DeArrow | Better titles, better thumbnails |
-| Player | Speed, remember speed, preferred quality, video format |
-| Classic YouTube | Open it, Loltube colors on it, hide entries in YouTube's side menu |
+| Player | Speed, remember speed, preferred quality, video format, jump length, autoplay and its countdown, when the controls hide, "Up next" row, clock |
+| Account & search | Sign in to YouTube (code / QR), remember searches, clear them |
+| Developer | Show YouTube's own screens (off), and with them: start in them, Loltube colors on them, YouTube's side menu |
 | Jellyfin | Download, update or open Lolish's Project |
 | Updates & about | Version, check for updates, credits, reset everything |
 

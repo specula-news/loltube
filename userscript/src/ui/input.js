@@ -28,6 +28,8 @@ const KEYMAP = {
 	415: 'play',
 	19: 'pause',
 	10252: 'playpause',
+	417: 'ff', // FastForward
+	412: 'rew', // Rewind
 	93: 'menu', // ContextMenu
 };
 
@@ -45,6 +47,12 @@ const KEYNAMES = {
 	ColorF2Yellow: 'yellow',
 	ColorF3Blue: 'blue',
 	MediaPlayPause: 'playpause',
+	MediaPlay: 'play',
+	MediaPause: 'pause',
+	MediaFastForward: 'ff',
+	MediaRewind: 'rew',
+	MediaTrackNext: 'nexttrack',
+	MediaTrackPrevious: 'prevtrack',
 	ContextMenu: 'menu',
 };
 
@@ -107,6 +115,7 @@ function swallow(ev) {
 }
 
 function onKeyDown(ev) {
+	if (ev.__lt) return; // Loltube talking to YouTube
 	let key = keyOf(ev);
 	if (!topScope()) {
 		if (key) {
@@ -122,6 +131,7 @@ function onKeyDown(ev) {
 	// While typing in a Loltube text field, letters (and Backspace) belong to the field.
 	if (typingInField()) {
 		if (key === 'back' && ev.keyCode === 8) return;
+		if (key === 'ok') return; // Enter / the keyboard's "Done" belongs to the field (search, rename…)
 		if (key !== 'back' && key !== 'up' && key !== 'down' && key !== 'ok') return;
 	}
 	if (!key) {
@@ -151,6 +161,7 @@ function onKeyDown(ev) {
 }
 
 function onKeyUp(ev) {
+	if (ev.__lt) return;
 	const key = keyOf(ev);
 	if (!topScope()) {
 		okDownAt = 0;

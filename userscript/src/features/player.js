@@ -22,6 +22,13 @@ function setRate(rate) {
 	setTimeout(() => (ourRateChange = false), 300);
 }
 
+/** Sets the speed (from Loltube's player) and remembers it when that is switched on. */
+export function setSpeed(rate) {
+	setRate(rate);
+	config.set('lastSpeed', rate);
+	showSpeed(rate);
+}
+
 export function changeSpeed(delta) {
 	const v = yt.video();
 	if (!v) return;

@@ -1,5 +1,6 @@
-// The conductor: decides whether you see Loltube Home or YouTube's own screens, hands videos
-// to YouTube's player and brings you back to Loltube Home afterwards.
+// The conductor. Loltube draws every screen itself: Home, search, the player, and YouTube's
+// questions (sign in, who's watching, "not a bot") in Loltube's style. YouTube stays hidden
+// underneath and only decodes the video. (Settings › Developer can show YouTube's own screens.)
 import * as config from '../config.js';
 import * as yt from '../yt.js';
 import { isAndroid, exitApp } from '../platform.js';
@@ -16,16 +17,133 @@ import { openSettings } from './settings.js';
 import { openJellyfin } from './jellyfin.js';
 import { initTouch } from './touch.js';
 import { checkUpdatesOnStart } from './updates.js';
+import { createPlayer } from './player.js';
+import { createScreen, findInterrupt, keyToYouTube } from './screen.js';
+import { openSearch } from './search.js';
 
 let home = null;
-let mode = 'home'; // 'home' = Loltube Home on screen, 'youtube' = YouTube's own screens
+let player = null;
+let screen = null;
+// 'home' = Loltube Home, 'player' = Loltube's player, 'youtube' = YouTube's own screens (developer)
+let mode = 'home';
 let handoff = null; // { at, sawAway, back: 'home' | null }
+const dismissed = new WeakSet(); // YouTube questions you answered with "Not now"
+
+/** Loltube draws everything itself (YouTube's own screens stay hidden). */
+const own = () => !config.get('youtubeScreens');
+
+function applyOwn() {
+	document.documentElement.classList.toggle('lt-own', own());
+}
 
 function showHome(opts) {
+	const fromPlayer = mode === 'player' || (player && player.isOpen());
 	mode = 'home';
 	handoff = null;
+	if (player) player.close();
+	if (fromPlayer) detachYouTube();
+	if (screen && !(opts && opts.keepScreen)) screen.hide();
 	home.show(opts);
 	pauseStrayVideo();
+}
+
+/** Stops YouTube's (hidden) player and takes YouTube off the video page. */
+function detachYouTube() {
+	const v = yt.video();
+	try {
+		if (v && !v.paused) v.pause();
+	} catch (e) {
+		/* ignore */
+	}
+	if (yt.route().kind === 'watch' && !yt.resolve({ browseEndpoint: { browseId: 'default' } })) keyToYouTube('back');
+}
+
+/** Plays a video in Loltube's player. info: { title, channel, thumb } for the first moment. */
+function play(cmd, info) {
+	const id = cmd && cmd.watchEndpoint && cmd.watchEndpoint.videoId;
+	if (!own() || !id) return handOff(cmd);
+	mode = 'player';
+	handoff = null;
+	home.hide();
+	screen.hide();
+	player.open(Object.assign({ videoId: id }, info || {}));
+	if (!yt.resolve(cmd)) yt.go('/watch?v=' + encodeURIComponent(id) + (cmd.watchEndpoint.startTimeSeconds ? '&t=' + cmd.watchEndpoint.startTimeSeconds : ''));
+}
+
+function cardInfo(card) {
+	return card ? { title: card.title || '', channel: card.line1 || '', thumb: card.thumb || null } : {};
+}
+
+/** YouTube asks something (sign in, not a bot, who's watching, an error): show it Loltube's way. */
+function showQuestion(context, extra) {
+	if (!own() || screen.isOpen()) return screen.isOpen();
+	const info = player.isOpen() ? player.info() : null;
+	const inPlayer = mode === 'player';
+	return screen.show(
+		Object.assign(
+			{
+				reason: context,
+				context,
+				label: 'YouTube',
+				icon: 'youtube',
+				ignoreTexts: info ? [info.title, info.channel].filter(Boolean) : [],
+				onDone: () => {
+					if (player.isOpen()) player.retry();
+					else home.reload();
+				},
+				onBack: () => {
+					// "Not now": don't ask again while YouTube keeps this same screen up.
+					const q = findInterrupt(context);
+					if (q) dismissed.add(q);
+					if (mode === 'player') showHome();
+				},
+				backLabel: inPlayer ? 'Back to Home' : 'Not now',
+			},
+			extra || {}
+		)
+	);
+}
+
+function signIn() {
+	if (!own()) {
+		showYouTube(true);
+		yt.resolve(yt.SIGN_IN_COMMAND);
+		return;
+	}
+	if (mode === 'player') showHome();
+	screen.hide();
+	yt.resolve(yt.SIGN_IN_COMMAND);
+	screen.show({
+		reason: 'signin',
+		context: 'signin',
+		force: true,
+		label: 'Sign in',
+		icon: 'account',
+		waitTitle: 'Opening sign-in…',
+		waitMs: 15000,
+		keepMs: 2500,
+		backLabel: 'Cancel',
+		onDone: () => {
+			setTimeout(() => {
+				if (yt.signedIn()) toast('Signed in. Welcome!', { icon: 'account' });
+				home.reload();
+			}, 1500);
+		},
+		onBack: () => keyToYouTube('back'),
+	});
+}
+
+function videoFailed(info) {
+	openDialog({
+		title: "This video didn't start",
+		icon: 'info',
+		subtitle: 'YouTube did not start playing it. Check the connection, or sign in to YouTube if it keeps happening.',
+		buttons: [
+			{ label: 'Try again', primary: true, onSelect: () => info && info.videoId && play({ watchEndpoint: { videoId: info.videoId } }, info) },
+			yt.signedIn() === false ? { label: 'Sign in', onSelect: () => signIn() } : null,
+			{ label: 'Home', onSelect: () => showHome() },
+		].filter(Boolean),
+	});
 }
 
 function showYouTube(returnToHome) {
@@ -46,8 +164,19 @@ function pauseStrayVideo() {
 	}
 }
 
-/** Gives a YouTube command (play this video, open that page) to YouTube. */
+/** Gives a YouTube command (play this video, open that page) to YouTube's own screens. */
 function handOff(cmd) {
+	if (own()) {
+		if (cmd && cmd.browseEndpoint) {
+			if (!home.isVisible()) showHome();
+			home.openBrowse('', cmd.browseEndpoint);
+			return;
+		}
+		// Anything else YouTube has to do itself; if it then asks something, Loltube shows it.
+		if (!yt.resolve(cmd)) toast("YouTube isn't ready yet. Try again in a moment.", { icon: 'info' });
+		setTimeout(() => showQuestion('command'), 1200);
+		return;
+	}
 	showYouTube(true);
 	if (yt.resolve(cmd)) return;
 	const id = cmd && cmd.watchEndpoint && cmd.watchEndpoint.videoId;
@@ -81,10 +210,24 @@ const ctl = {
 	},
 
 	search() {
-		const ep = searchEndpoint();
-		showYouTube(true);
-		if (!(ep && yt.resolve(ep))) yt.go('/search');
+		if (!own()) {
+			const ep = searchEndpoint();
+			showYouTube(true);
+			if (!(ep && yt.resolve(ep))) yt.go('/search');
+			return;
+		}
+		openSearch((q) => {
+			if (mode !== 'home') showHome();
+			home.openSearch(q);
+		});
 	},
+
+	greenKey() {
+		if (own()) ctl.search();
+		else ctl.openClassic();
+	},
+
+	signIn: () => signIn(),
 
 	openCard(card, opts) {
 		const cmd = card.command || {};
@@ -95,10 +238,11 @@ const ctl = {
 		if (opts && opts.fromStart && cmd.watchEndpoint) {
 			const copy = JSON.parse(JSON.stringify(cmd));
 			copy.watchEndpoint.startTimeSeconds = 0;
-			handOff(copy);
+			play(copy, cardInfo(card));
 			return;
 		}
-		handOff(cmd);
+		if (cmd.watchEndpoint) play(cmd, cardInfo(card));
+		else handOff(cmd);
 	},
 
 	cardMenu(card) {
@@ -148,18 +292,24 @@ const ctl = {
 		askExit();
 	},
 
-	openSettings() {
+	openSettings(section) {
 		openSettings({
+			section: typeof section === 'string' ? section : null,
 			onClose: () => {
 				refreshClocks();
-				home.refresh();
+				if (home.isVisible()) home.refresh();
 			},
 			openClassic: () => ctl.openClassic(),
 			editMenuItem: (m) => openMenuEditor(m, null),
+			signIn: () => signIn(),
 		});
 	},
 
 	openClassic() {
+		if (own()) {
+			toast('YouTube’s own screens are switched off. Settings › Developer switches them on.', { icon: 'info', ms: 4500 });
+			return;
+		}
 		showYouTube(false);
 		toast('Classic YouTube. Back on its Home brings you to Loltube again.', { icon: 'youtube', ms: 4500 });
 	},
@@ -202,9 +352,9 @@ function askExit() {
 		icon: 'exit',
 		buttons: [
 			{ label: 'Exit', primary: true, onSelect: () => exitApp() },
-			{ label: 'Classic YouTube', onSelect: () => ctl.openClassic() },
+			own() ? null : { label: 'Classic YouTube', onSelect: () => ctl.openClassic() },
 			{ label: 'Cancel' },
-		],
+		].filter(Boolean),
 	});
 }
 
@@ -354,6 +504,17 @@ function watchRoutes() {
 	window.addEventListener('hashchange', tick);
 	setInterval(tick, 400);
 
+	// Loltube-only: whenever YouTube asks something (who's watching, a dialog), show it Loltube's way.
+	setInterval(() => {
+		if (!own() || mode === 'youtube') return;
+		if (mode === 'home') pauseStrayVideo();
+		if (screen.isOpen()) return;
+		if (mode === 'player' && !player.started()) return; // the player asks by itself while it waits
+		const ctx = mode === 'player' ? 'player' : 'start';
+		const q = findInterrupt(ctx);
+		if (q && !dismissed.has(q)) showQuestion(ctx);
+	}, 1500);
+
 	onPassiveKey((key) => {
 		// Colour buttons work on YouTube's screens too: red = Loltube settings, green = Loltube Home.
 		if (key === 'red' || key === 'menu') {
@@ -375,7 +536,37 @@ function watchRoutes() {
 	});
 }
 
+/** Not signed in: Loltube offers it (at most every few days). */
+function offerSignIn() {
+	if (screen.isOpen() || mode !== 'home') return;
+	const last = config.get('signInOffered') || 0;
+	if (Date.now() - last < 3 * 24 * 3600 * 1000) return;
+	config.set('signInOffered', Date.now());
+	openDialog({
+		title: 'Sign in to YouTube?',
+		icon: 'account',
+		subtitle:
+			'Your subscriptions, history and recommendations on Loltube Home. Without an account, YouTube may ask you to confirm you are not a bot before a video plays.',
+		buttons: [
+			{ label: 'Sign in', primary: true, onSelect: () => signIn() },
+			{ label: 'Not now' },
+		],
+	});
+}
+
 function startupScreen() {
+	if (own()) {
+		// YouTube's own start screens (welcome, who's watching) appear through the question watcher.
+		const started = Date.now();
+		const t = setInterval(() => {
+			if (Date.now() - started > 25000) return clearInterval(t);
+			if (Date.now() - started > 6000 && yt.signedIn() === false) {
+				clearInterval(t);
+				offerSignIn();
+			}
+		}, 1000);
+		return;
+	}
 	// While YouTube starts, Loltube Home shows its loading cards. If YouTube needs you to
 	// sign in or pick an account first, it gets the screen until it reaches its Home.
 	const started = Date.now();
@@ -412,6 +603,24 @@ export function startApp() {
 	loadFonts();
 	installInput();
 	home = createHome(ctl);
+	player = createPlayer({
+		play: (card) => ctl.openCard(card),
+		exit: () => showHome(),
+		openSettings: (section) => ctl.openSettings(section),
+		detach: () => detachYouTube(),
+		playing: () => {
+			if (screen.isOpen() && screen.reason() === 'player') screen.hide();
+		},
+		interrupt: () => showQuestion('player'),
+		failed: (info) => videoFailed(info),
+	});
+	screen = createScreen({ home: () => showHome() });
+	applyOwn();
+	config.onChange((key) => {
+		if (key !== 'youtubeScreens' && key !== '*') return;
+		applyOwn();
+		if (own() && mode === 'youtube') showHome();
+	});
 	initTouch({ showHome: () => showHome(), mode: () => mode });
 
 	config.onChange((key) => {
@@ -439,10 +648,14 @@ export function startApp() {
 	});
 
 	watchRoutes();
-	if (config.get('startIn') === 'classic') showYouTube(false);
-	// Opened with a YouTube link: the video plays, Loltube Home comes after it.
-	else if (yt.route().kind === 'watch') showYouTube(true);
-	else {
+	if (config.get('startIn') === 'classic' && !own()) showYouTube(false);
+	// Opened with a YouTube link: the video plays (YouTube is already on its way), Home comes after it.
+	else if (yt.route().kind === 'watch') {
+		if (own()) {
+			mode = 'player';
+			player.open({ videoId: yt.route().videoId });
+		} else showYouTube(true);
+	} else {
 		showHome();
 		startupScreen();
 	}
@@ -453,7 +666,7 @@ export function startApp() {
 		}, 4000);
 	}
 	if (isAndroid) setTimeout(checkUpdatesOnStart, 8000);
-	return { home, showHome, ctl };
+	return { home, showHome, ctl, player, screen, play };
 }
 
 // For the Back button outside a Loltube screen (used by touch controls).

@@ -5,7 +5,7 @@ const KEY = 'loltube-config';
 
 export const DEFAULTS = {
 	// ── Start ──
-	startIn: 'home', // 'home' (Loltube Home) | 'classic' (YouTube's own TV screens)
+	startIn: 'home', // 'home' (Loltube Home) | 'classic' (YouTube's own TV screens, developer option)
 
 	// ── Screen & touch (TVs, car screens, phones) ──
 	uiScale: 'auto', // 'auto' or a % (bigger = everything larger; car screens like ~130)
@@ -93,14 +93,26 @@ export const DEFAULTS = {
 	lastSpeed: 1,
 	preferredQuality: 'auto', // auto | 2160 | 1440 | 1080 | 720 | 480
 	preferredCodec: 'any', // any | vp9 | av01 | avc1
+	seekStep: 10, // seconds for ◀ ▶ in the player
+	autoplayNext: true, // play the next video when one ends
+	autoplaySeconds: 8, // countdown before the next video
+	controlsSeconds: 5, // the player's controls hide after this long
+	playerClock: true, // the clock in the player's top corner
+	playerRelated: true, // "Up next" row under the player's buttons
+	searchHistory: [], // your last searches (newest first)
+	keepSearchHistory: true,
 
-	// ── Classic YouTube ──
+	// ── Developer ──
+	// Loltube draws every screen itself; YouTube only plays the video underneath. This shows
+	// YouTube's own TV screens instead (for testing only).
+	youtubeScreens: false,
 	classicColors: true, // paint YouTube's own screens in the Loltube theme
 	classicGuideOrder: [], // browseIds in order
 	classicGuideHidden: [], // browseIds hidden from YouTube's side menu
 
 	// ── Misc ──
 	welcomeShown: false,
+	signInOffered: 0,
 	lastUpdateCheck: 0,
 	skippedUpdate: null,
 };

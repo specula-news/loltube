@@ -221,6 +221,18 @@
 		if (p.browseId === 'FEmy_youtube') return gridResponse('Watch later', 11);
 		if (/^UC/.test(p.browseId || '')) return channelResponse(p.browseId);
 		if (p.browseId === 'FEmusic_mock') return { contents: { sectionListRenderer: { contents: [shelf('Music mixes', range(8, (i) => tile(i + 140)))] } } };
+		if (req.path === '/youtubei/v1/next') {
+			const rel = range(10, (i) => tile(i + 200));
+			return {
+				contents: {
+					singleColumnWatchNextResults: {
+						autoplay: { autoplay: { sets: [{ autoplayVideo: rel[0].tileRenderer.onSelectCommand }] } },
+						pivot: { sectionListRenderer: { contents: [shelf('Up next', rel)] } },
+					},
+				},
+			};
+		}
+		if (req.path === '/youtubei/v1/search') return { contents: { sectionListRenderer: { contents: [shelf('Results for ' + p.query, range(9, (i) => tile(i + 240))), shelf('Channels', range(4, (i) => lockup(i + 260)))] } } };
 		return { contents: {} };
 	}
 
@@ -239,6 +251,54 @@
 		},
 	};
 
+	// A <video> that pretends to play (time runs, play/pause/seek work) without any media.
+	function fakeVideo(v, dur) {
+		let t = 0;
+		let paused = true;
+		let ended = false;
+		let rate = 1;
+		let last = performance.now();
+		const run = () => {
+			const now = performance.now();
+			if (!paused && !ended) {
+				t += ((now - last) / 1000) * rate;
+				if (t >= dur) {
+					t = dur;
+					ended = true;
+					paused = true;
+					v.dispatchEvent(new Event('ended'));
+				}
+			}
+			last = now;
+		};
+		setInterval(run, 50);
+		Object.defineProperties(v, {
+			currentTime: { get: () => (run(), t), set: (x) => ((t = Math.max(0, Math.min(dur, x))), (ended = false), v.dispatchEvent(new Event('seeked'))) },
+			duration: { get: () => dur },
+			paused: { get: () => paused },
+			ended: { get: () => ended },
+			readyState: { get: () => 4 },
+			playbackRate: { get: () => rate, set: (x) => ((rate = x), v.dispatchEvent(new Event('ratechange'))) },
+			buffered: { get: () => ({ length: 1, start: () => 0, end: () => Math.min(dur, t + 40) }) },
+			videoWidth: { get: () => 1920 },
+			videoHeight: { get: () => 1080 },
+		});
+		v.play = () => {
+			paused = false;
+			ended = false;
+			last = performance.now();
+			v.dispatchEvent(new Event('play'));
+			return Promise.resolve();
+		};
+		v.pause = () => {
+			paused = true;
+			v.dispatchEvent(new Event('pause'));
+		};
+	}
+
+	let current = null;
+	let quality = 'auto';
+	let captions = null;
 	function playerScreen(videoId) {
 		let el = document.getElementById('mock-player');
 		if (!el) {
@@ -247,14 +307,127 @@
 			el.className = 'html5-video-player';
 			el.style.cssText = 'position:fixed;left:0;top:0;right:0;bottom:0;background:#000;color:#fff;font:48px sans-serif;display:flex;align-items:center;justify-content:center;z-index:10';
 			const v = document.createElement('video');
-			v.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%';
+			v.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;background:linear-gradient(135deg,#1d3557,#457b9d 50%,#e63946)';
+			fakeVideo(v, 300);
 			el.appendChild(v);
 			el.appendChild(document.createElement('span'));
-			el.getVideoData = () => ({ video_id: videoId });
+			el.getVideoData = () => ({ video_id: current, title: 'Mock video ' + current, author: 'Mock channel' });
+			el.playVideo = () => v.play();
+			el.pauseVideo = () => v.pause();
+			el.seekTo = (x) => (v.currentTime = x);
+			el.getDuration = () => 300;
+			el.getAvailableQualityLevels = () => ['hd1080', 'hd720', 'large', 'auto'];
+			el.getPlaybackQuality = () => quality;
+			el.setPlaybackQualityRange = (q) => (quality = q);
+			el.getOption = (m, o) => (o === 'tracklist' ? [{ languageCode: 'en', displayName: 'English' }, { languageCode: 'sv', displayName: 'Swedish', kind: 'asr' }] : captions);
+			el.setOption = (m, o, val) => (captions = val && val.languageCode ? val : null);
+			el.loadModule = () => {};
 			document.body.appendChild(el);
 		}
 		el.lastChild.textContent = 'YouTube player (mock): ' + videoId;
 		el.style.display = videoId ? 'flex' : 'none';
+		const v = el.querySelector('video');
+		if (!videoId) {
+			v.pause();
+			current = null;
+			return;
+		}
+		if (current !== videoId) {
+			current = videoId;
+			v.currentTime = 0;
+			v.pause();
+			// Like signed-out YouTube from a data centre: "confirm you're not a bot" before it plays.
+			if (window.__mockBlocked) botCheck(() => v.play());
+			else setTimeout(() => current === videoId && v.play(), 400);
+		}
+	}
+
+	// YouTube TV's real markup for its questions (as recorded on Android emulators).
+	function node(tag, attrs, kids) {
+		const el = document.createElement(tag);
+		for (const k in attrs || {}) el.setAttribute(k, attrs[k]);
+		for (const c of kids || []) el.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+		return el;
+	}
+	const text = (t, size) => node('yt-formatted-string', { style: 'display:block;font-size:' + (size || 20) + 'px' }, [t]);
+	const QR = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 21 21"><rect width="21" height="21" fill="#fff"/><path d="M1 1h7v7H1zM13 1h7v7h-7zM1 13h7v7H1zM10 10h2v2h-2zM14 14h3v3h-3z" fill="#000"/></svg>');
+	function overlayStage() {
+		let st = document.querySelector('yt-unified-overlay-stage');
+		if (!st) {
+			st = node('yt-unified-overlay-stage', { style: 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;display:block' });
+			document.body.appendChild(st);
+		}
+		return st;
+	}
+	function menuButton(label, onPress) {
+		const b = node('ytlr-button', { role: 'menuitem', tabindex: '-1', style: 'display:block;padding:10px;background:#333;margin:6px 0' }, [text(label)]);
+		b.addEventListener('click', onPress);
+		return node('ytlr-menu-item', { style: 'display:block' }, [b]);
+	}
+	function botCheck(onDone) {
+		const dlg = node('ytlr-overlay-section-renderer', { role: 'dialog', style: 'display:flex;position:absolute;left:0;top:0;right:0;bottom:0;background:#111;color:#fff;padding:60px' }, [
+			node('div', { style: 'width:40%' }, [
+				text('Sign in to confirm you’re not a bot', 44),
+				text('This helps protect our community'),
+				menuButton('Sign in with your phone', () => {
+					log.push({ pressed: 'Sign in with your phone' });
+					dlg.remove();
+					onDone();
+				}),
+				menuButton('Sign in with your remote', () => log.push({ pressed: 'remote' })),
+			]),
+			node('div', { style: 'width:50%' }, [
+				node('ytlr-qr-code-renderer', { style: 'display:block;width:300px;height:200px;background:url("' + QR + '") center/contain no-repeat' }),
+				text('Scan QR code or go to'),
+				text('yt.be/activate', 26),
+				text('Enter the code'),
+				text('KPT-TZL-CRGF', 26),
+			]),
+		]);
+		overlayStage().appendChild(dlg);
+	}
+	// Signed out at start: "Who's watching?" with Add account / Watch as guest.
+	function accountSelector() {
+		let route = document.querySelector('yt-route');
+		if (!route) {
+			route = node('yt-route', { style: 'position:fixed;left:0;top:0;right:0;bottom:0;display:block;z-index:15;background:#000;color:#fff' });
+			document.body.appendChild(route);
+		}
+		const tileEl = (label) => {
+			const t = node('ytlr-tile-renderer', { role: 'button', tabindex: '-1', style: 'display:inline-block;width:150px;height:200px;margin:20px;background:#222' }, [
+				node('ytlr-thumbnail-details', { style: 'display:block;width:150px;height:150px;background:#555' }),
+				text(label),
+			]);
+			t.addEventListener('click', () => log.push({ pressed: label }));
+			return t;
+		};
+		const guest = node('yt-button-container', { role: 'button', tabindex: '-1', style: 'display:inline-block;padding:10px;background:#333' }, [text('Watch as guest')]);
+		guest.addEventListener('click', () => {
+			log.push({ pressed: 'Watch as guest' });
+			page.remove();
+		});
+		const page = node('ytlr-account-selector', { style: 'display:block;padding:60px' }, [tileEl('Add account'), tileEl('Add a kid account'), node('div', {}, [guest])]);
+		route.appendChild(page);
+	}
+	if (window.__mockLoggedOut) setTimeout(accountSelector, 600);
+	function signInPage() {
+		let route = document.querySelector('yt-route');
+		if (!route) {
+			route = node('yt-route', { style: 'position:fixed;left:0;top:0;right:0;bottom:0;display:block;z-index:15;background:#000;color:#fff' });
+			document.body.appendChild(route);
+		}
+		const pageEl = node('ytlr-sign-in-page', { style: 'display:block;padding:60px' }, [
+			text('Sign in to YouTube', 44),
+			node('ytlr-qr-code-renderer', { style: 'display:block;width:240px;height:240px;background:url("' + QR + '") center/contain no-repeat' }),
+			text('Go to'),
+			text('yt.be/activate', 26),
+			text('ABCD-EFGH', 26),
+		]);
+		route.appendChild(pageEl);
+		window.__mockFinishSignIn = () => {
+			pageEl.remove();
+			window.ytcfg = { get: (k) => (k === 'LOGGED_IN' ? true : undefined) };
+		};
 	}
 
 	const instance = {
@@ -263,6 +436,7 @@
 			if (cmd.watchEndpoint) location.hash = '#/watch?v=' + cmd.watchEndpoint.videoId;
 			else if (cmd.searchEndpoint) location.hash = '#/search';
 			else if (cmd.browseEndpoint) location.hash = '#/browse?c=' + cmd.browseEndpoint.browseId;
+			else if (cmd.signInEndpoint) signInPage();
 			return true;
 		},
 	};

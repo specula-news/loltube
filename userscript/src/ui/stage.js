@@ -80,7 +80,7 @@ export function createStage() {
 	if (stageEl) return stageEl;
 	stageEl = h('div', { id: 'loltube-stage', class: 'lt-stage' });
 	// Layers, bottom to top.
-	for (const name of ['home', 'widgets', 'touch', 'panel', 'dialog', 'editor', 'toast']) {
+	for (const name of ['home', 'player', 'widgets', 'screen', 'touch', 'panel', 'dialog', 'editor', 'toast']) {
 		layers[name] = h('div', { class: 'lt-layer lt-layer-' + name });
 		stageEl.appendChild(layers[name]);
 	}

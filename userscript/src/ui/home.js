@@ -352,15 +352,27 @@ export function createHome(ctl) {
 	function statusBox(page) {
 		const retry = h('div', { class: 'lt-f lt-btn lt-btn-primary lt-default' }, icon('refresh'), h('span', null, 'Try again'));
 		onActivate(retry, () => load(currentId, true));
-		const classic = h('div', { class: 'lt-f lt-btn' }, icon('youtube'), h('span', null, 'Open in YouTube'));
-		onActivate(classic, () => ctl.openInClassic(currentId));
+		const signedOut = yt.signedIn() === false;
+		const extra = [];
+		if (signedOut) {
+			const signIn = h('div', { class: 'lt-f lt-btn' }, icon('account'), h('span', null, 'Sign in'));
+			onActivate(signIn, () => ctl.signIn());
+			extra.push(signIn);
+		}
+		if (config.get('youtubeScreens')) {
+			const classic = h('div', { class: 'lt-f lt-btn' }, icon('youtube'), h('span', null, 'Open in YouTube'));
+			onActivate(classic, () => ctl.openInClassic(currentId));
+			extra.push(classic);
+		}
 		const text =
 			page && page.status === 'error'
 				? "Couldn't load this page" + (page.error ? ' (' + page.error + ')' : '') + '.'
-				: currentId === 'home'
-					? 'Nothing here yet. If you are not signed in to YouTube, sign in from Classic YouTube.'
-					: 'Nothing here yet.';
-		return h('div', { class: 'lt-status' }, icon('info', 'lt-status-icon'), h('div', { class: 'lt-status-text' }, text), h('div', { class: 'lt-status-buttons' }, retry, classic));
+				: page && page.def && page.def.search
+					? 'No results.'
+					: signedOut
+						? 'Nothing here yet. Sign in to YouTube to see your videos here.'
+						: 'Nothing here yet.';
+		return h('div', { class: 'lt-status' }, icon('info', 'lt-status-icon'), h('div', { class: 'lt-status-text' }, text), h('div', { class: 'lt-status-buttons' }, retry, extra));
 	}
 
 	// ── Loading ──────────────────────────────────────────────────────────────────
@@ -385,7 +397,7 @@ export function createHome(ctl) {
 				const ok = await yt.whenReady(30000);
 				if (!ok) throw new Error('YouTube did not start');
 			}
-			const resp = await yt.browse(pageDef.browseId, pageDef.params);
+			const resp = pageDef.search ? await yt.search(pageDef.search) : await yt.browse(pageDef.browseId, pageDef.params);
 			const data = extractPage(resp);
 			next = { status: 'ready', rows: data.rows, tabs: data.tabs, continuation: data.continuation, loadedAt: Date.now(), def: pageDef, title };
 		} catch (e) {
@@ -699,7 +711,7 @@ export function createHome(ctl) {
 						return true;
 					}
 					if (key === 'green') {
-						ctl.openClassic();
+						ctl.greenKey();
 						return true;
 					}
 					return false;
@@ -748,6 +760,19 @@ export function createHome(ctl) {
 			const def = { browseId: browseEndpoint.browseId, params: browseEndpoint.params || null };
 			if (currentId !== id) history.push({ id: currentId, focus: lastContentFocus });
 			pages[id] = { status: 'loading', rows: [], tabs: [], continuation: null, loadedAt: 0, def, title };
+			currentId = id;
+			lastContentFocus = null;
+			pendingContentFocus = true;
+			renderNav();
+			renderPage();
+			load(id, true);
+		},
+		/** Search results as a Loltube page. */
+		openSearch(query) {
+			const id = 's:' + query;
+			const def = { search: query };
+			if (currentId !== id && currentId.indexOf('s:') !== 0) history.push({ id: currentId, focus: lastContentFocus });
+			pages[id] = { status: 'loading', rows: [], tabs: [], continuation: null, loadedAt: 0, def, title: '“' + query + '”' };
 			currentId = id;
 			lastContentFocus = null;
 			pendingContentFocus = true;

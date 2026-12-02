@@ -121,6 +121,19 @@ async function load(videoId) {
 	attach();
 }
 
+/** Segments known for this video (for Loltube's own timeline). */
+export function currentSegments(videoId) {
+	return current && current.videoId === videoId ? current.segments : [];
+}
+
+/** Jumps over a segment (the player's "Skip" button for segments that are only marked). */
+export function skipSegment(seg) {
+	const v = current && current.video;
+	if (!v || !seg) return;
+	current.inside = seg.UUID;
+	v.currentTime = Math.min(seg.segment[1], v.duration || seg.segment[1]);
+}
+
 export function initSponsorBlock() {
 	setInterval(() => {
 		if (!config.get('sponsorBlock')) {
