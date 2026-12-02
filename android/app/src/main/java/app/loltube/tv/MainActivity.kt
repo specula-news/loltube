@@ -80,7 +80,11 @@ class MainActivity : ComponentActivity() {
 			prefs = Prefs(this, isTv)
 			applyOrientation()
 			// adb shell am start -n app.loltube.tv/.MainActivity --ez loltube.debug true → inspect the page in Chrome.
-			if (intent?.getBooleanExtra(EXTRA_DEBUG, false) == true) WebView.setWebContentsDebuggingEnabled(true)
+			if (intent?.getBooleanExtra(EXTRA_DEBUG, false) == true) {
+				WebView.setWebContentsDebuggingEnabled(true)
+				// --es loltube.ua tizen (or a whole user agent): try how YouTube treats another TV.
+				intent?.getStringExtra("loltube.ua")?.let { prefs.override = it }
+			}
 			webView = createWebView()
 		} catch (e: Throwable) {
 			val noWebView = e.javaClass.name.contains("WebView") || (e.message ?: "").contains("WebView")

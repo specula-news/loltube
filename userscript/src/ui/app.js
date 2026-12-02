@@ -440,6 +440,8 @@ export function startApp() {
 
 	watchRoutes();
 	if (config.get('startIn') === 'classic') showYouTube(false);
+	// Opened with a YouTube link: the video plays, Loltube Home comes after it.
+	else if (yt.route().kind === 'watch') showYouTube(true);
 	else {
 		showHome();
 		startupScreen();

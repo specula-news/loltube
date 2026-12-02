@@ -41,11 +41,21 @@ class Prefs(context: Context, private val isTv: Boolean) {
 		return true
 	}
 
-	fun userAgentString(): String = when (userAgent) {
-		"tizen" -> "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/6.0 TV Safari/538.1"
-		"webos" -> "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Safari/537.36 WebAppManager"
-		// A living-room "Cobalt" device: YouTube's TV interface, with 4K offered.
-		else -> "Mozilla/5.0 Cobalt/25 (Sony, PS4, Wired)"
+	/** For this session only (the device test tries several): a key below or a whole user agent. */
+	var override: String? = null
+
+	fun userAgentString(): String {
+		val key = override ?: userAgent
+		if (key.startsWith("Mozilla/")) return key
+		return when (key) {
+			// Samsung's TV browser (Chromium inside), where TizenTube runs.
+			"tizen" -> "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.5) AppleWebKit/537.36 (KHTML, like Gecko) 85.0.4183.93/6.5 TV Safari/537.36"
+			"tizen-old" -> "Mozilla/5.0 (SMART-TV; LINUX; Tizen 6.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/6.0 TV Safari/538.1"
+			"webos" -> "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Safari/537.36 WebAppManager"
+			"ps4" -> "Mozilla/5.0 (PS4; Leanback Shell) Gecko/20100101 Firefox/65.0 LeanbackShell/01.00.01.75 Sony PS4/ (PS4, , no, CH)"
+			// A living-room "Cobalt" device: YouTube's TV interface, with 4K offered.
+			else -> "Mozilla/5.0 Cobalt/25 (Sony, PS4, Wired)"
+		}
 	}
 
 	companion object {

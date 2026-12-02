@@ -34,5 +34,9 @@ if [ -n "$pid" ]; then
     && python3 .github/scripts/probe.py >"$out/probe.json" 2>"$out/probe-error.txt" || true
   adb forward --remove tcp:9222 >/dev/null 2>&1 || true
 fi
+# Loltube Home on this screen (the green button), whatever YouTube shows first.
+adb shell input keyevent 183
+sleep 5
+adb exec-out screencap -p >"$out/home-green.png" 2>/dev/null || true
 cat "$out/result.txt"
 head -40 "$out/crash.txt" || true

@@ -87,7 +87,43 @@ PROBE = r"""
 """
 
 
+PLAYBACK = r"""
+(async () => {
+  const snap = () => {
+    const v = document.querySelector('video');
+    if (!v) return null;
+    return { paused: v.paused, time: v.currentTime, readyState: v.readyState, network: v.networkState,
+      error: v.error ? { code: v.error.code, message: v.error.message } : null,
+      size: v.videoWidth + 'x' + v.videoHeight, src: (v.currentSrc || '').slice(0, 30) };
+  };
+  const r = { url: location.href, ua: navigator.userAgent, first: snap() };
+  await new Promise((res) => setTimeout(res, 10000));
+  r.second = snap();
+  r.playing = !!(r.first && r.second && r.second.time > r.first.time + 1);
+  try {
+    const p = document.querySelector('.html5-video-player');
+    if (p && p.getPlayerState) r.playerState = p.getPlayerState();
+    if (p && p.getVideoData) { const d = p.getVideoData(); r.videoData = { id: d.video_id, title: d.title, errorCode: d.errorCode }; }
+  } catch (e) { r.playerErr = String(e); }
+  try {
+    r.mse = {
+      vp9: MediaSource.isTypeSupported('video/webm; codecs="vp9"'),
+      vp9_4k: MediaSource.isTypeSupported('video/webm; codecs="vp9"; width=3840; height=2160; framerate=60'),
+      h264: MediaSource.isTypeSupported('video/mp4; codecs="avc1.4d401f"'),
+      av1: MediaSource.isTypeSupported('video/mp4; codecs="av01.0.08M.08"'),
+      opus: MediaSource.isTypeSupported('audio/webm; codecs="opus"'),
+      aac: MediaSource.isTypeSupported('audio/mp4; codecs="mp4a.40.2"'),
+    };
+  } catch (e) { r.mseErr = String(e); }
+  r.loltubeHomeVisible = !!document.querySelector('.lt-app.lt-visible');
+  try { r.bodyText = document.body.innerText.slice(0, 700); } catch (e) {}
+  return JSON.stringify(r);
+})()
+"""
+
+
 def main():
+    expression = PLAYBACK if "--playback" in sys.argv else PROBE
     pages = []
     for _ in range(10):
         try:
@@ -100,7 +136,7 @@ def main():
         print(json.dumps({"error": "no page", "pages": pages}))
         return
     ws = websocket.create_connection(page["webSocketDebuggerUrl"], timeout=30, suppress_origin=True)
-    ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": PROBE, "awaitPromise": True, "returnByValue": True}}))
+    ws.send(json.dumps({"id": 1, "method": "Runtime.evaluate", "params": {"expression": expression, "awaitPromise": True, "returnByValue": True}}))
     while True:
         msg = json.loads(ws.recv())
         if msg.get("id") == 1:
