@@ -13,6 +13,9 @@ on:
       - 'dist/**'
       - 'docs/**'
       - '**.md'
+      - '.github/scripts/**'
+      - '.github/workflows/device-test.yml'
+      - '.github/workflows/screenshots.yml'
   workflow_dispatch:
 
 permissions:

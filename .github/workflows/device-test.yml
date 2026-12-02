@@ -30,6 +30,10 @@ jobs:
             api: 34
             target: google_apis
             arch: x86_64
+          - name: phone-android14-aosp
+            api: 34
+            target: default
+            arch: x86_64
           - name: tv-android11
             api: 30
             target: android-tv

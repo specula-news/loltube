@@ -25,7 +25,9 @@ top="$(adb shell dumpsys activity activities 2>/dev/null | grep -m1 -E 'mResumed
 
 adb exec-out screencap -p >"$out/screen.png" 2>/dev/null || true
 adb logcat -d -b crash >"$out/crash.txt" 2>&1 || true
-adb logcat -d -v brief AndroidRuntime:E ActivityManager:W chromium:I cr_Console:V '*:S' >"$out/logcat.txt" 2>&1 || true
+# Why Android ended the app, if it did (low memory, crash, killed…), Android 11+.
+adb shell dumpsys activity exit-info app.loltube.tv >"$out/exit-info.txt" 2>&1 || true
+adb logcat -d -v brief AndroidRuntime:E ActivityManager:I lowmemorykiller:I lmkd:I chromium:I cr_Console:V '*:S' >"$out/logcat.txt" 2>&1 || true
 # A look inside the real YouTube page (needs the loltube.debug start flag, v1.0.3+).
 if [ -n "$pid" ]; then
   adb forward tcp:9222 "localabstract:webview_devtools_remote_$pid" >/dev/null 2>&1 \
