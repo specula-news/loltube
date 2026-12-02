@@ -28,6 +28,7 @@ let screen = null;
 let mode = 'home';
 let handoff = null; // { at, sawAway, back: 'home' | null }
 const dismissed = new WeakSet(); // YouTube questions you answered with "Not now"
+let retried = null; // the video Loltube asked YouTube for a second time
 
 /** Loltube draws everything itself (YouTube's own screens stay hidden). */
 const own = () => !config.get('youtubeScreens');
@@ -88,8 +89,14 @@ function showQuestion(context, extra) {
 				icon: 'youtube',
 				ignoreTexts: info ? [info.title, info.channel].filter(Boolean) : [],
 				onDone: () => {
-					if (player.isOpen()) player.retry();
-					else home.reload();
+					if (!player.isOpen()) return home.reload();
+					player.retry();
+					// Answered, but YouTube went back to its Home instead of the video: ask for it once more.
+					const pi = player.info();
+					if (pi && pi.videoId && yt.route().kind !== 'watch' && retried !== pi.videoId) {
+						retried = pi.videoId;
+						yt.resolve({ watchEndpoint: { videoId: pi.videoId } });
+					}
 				},
 				onBack: () => {
 					// "Not now": don't ask again while YouTube keeps this same screen up.
