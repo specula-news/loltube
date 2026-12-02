@@ -33,6 +33,7 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -60,18 +61,34 @@ class MainActivity : ComponentActivity() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		isTv = detectTv()
-		prefs = Prefs(this, isTv)
-		applyOrientation()
-		goFullScreen()
-
+		// The window (and its decor view) must exist before the system bars can be hidden.
 		root = FrameLayout(this)
 		root.setBackgroundColor(Color.parseColor("#131110"))
-		webView = createWebView()
-		root.addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+		setContentView(root)
+		goFullScreen()
+
+		// Loltube stopped last time: show why (so it can be reported) instead of failing again silently.
+		val crash = LoltubeApp.takeLastCrash(this)
+		if (crash != null) showProblem("Loltube stopped last time", crash, canStart = true)
+		else start()
+	}
+
+	private fun start() {
+		try {
+			isTv = detectTv()
+			prefs = Prefs(this, isTv)
+			applyOrientation()
+			webView = createWebView()
+		} catch (e: Throwable) {
+			val noWebView = e.javaClass.name.contains("WebView") || (e.message ?: "").contains("WebView")
+			val title = if (noWebView) "Loltube needs Android System WebView" else "Loltube could not start"
+			val hint = if (noWebView) "Install or update \"Android System WebView\" from the Play Store, then open Loltube again.\n\n" else ""
+			showProblem(title, hint + LoltubeApp.describe(e), canStart = false)
+			return
+		}
+		root.addView(webView, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
 		splash = createSplash()
 		root.addView(splash, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-		setContentView(root)
 
 		onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
 			override fun handleOnBackPressed() = onBack()
@@ -83,27 +100,32 @@ class MainActivity : ComponentActivity() {
 		webView.requestFocus()
 	}
 
+	private val started get() = ::webView.isInitialized
+
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)
+		if (!started) return
 		val target = videoUrl(intent) ?: return
 		webView.loadUrl(target)
 	}
 
 	override fun onResume() {
 		super.onResume()
-		webView.onResume()
+		if (started) webView.onResume()
 		goFullScreen()
 	}
 
 	override fun onPause() {
-		webView.onPause()
+		if (started) webView.onPause()
 		CookieManager.getInstance().flush()
 		super.onPause()
 	}
 
 	override fun onDestroy() {
-		root.removeView(webView)
-		webView.destroy()
+		if (started) {
+			root.removeView(webView)
+			webView.destroy()
+		}
 		super.onDestroy()
 	}
 
@@ -249,7 +271,7 @@ class MainActivity : ComponentActivity() {
 
 	fun runJs(js: String) {
 		main.post {
-			if (!isFinishing) webView.evaluateJavascript(js, null)
+			if (!isFinishing && started) webView.evaluateJavascript(js, null)
 		}
 	}
 
@@ -277,7 +299,7 @@ class MainActivity : ComponentActivity() {
 			KeyEvent.KEYCODE_PROG_BLUE -> 406
 			else -> 0
 		}
-		if (code != 0) {
+		if (code != 0 && started) {
 			if (event.action == KeyEvent.ACTION_UP) {
 				webView.evaluateJavascript(
 					"(function(){var o={keyCode:$code,which:$code,bubbles:true,cancelable:true};" +
@@ -347,6 +369,67 @@ class MainActivity : ComponentActivity() {
 		s.animate().alpha(0f).setDuration(250).withEndAction { root.removeView(s) }.start()
 	}
 
+	/** Full-screen message with the technical details (for a screenshot or a GitHub issue). */
+	private fun showProblem(title: String, details: String, canStart: Boolean) {
+		val box = LinearLayout(this)
+		box.orientation = LinearLayout.VERTICAL
+		box.setPadding(dp(32), dp(28), dp(32), dp(20))
+		box.setBackgroundColor(Color.parseColor("#131110"))
+		val head = TextView(this)
+		head.text = title
+		head.setTextColor(Color.parseColor("#F5EDDD"))
+		head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+		head.typeface = Typeface.DEFAULT_BOLD
+		box.addView(head)
+		val sub = TextView(this)
+		sub.text = "Please send a photo of this screen to github.com/specula-news/loltube/issues"
+		sub.setTextColor(Color.parseColor("#B3A895"))
+		sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+		box.addView(sub)
+		val scroll = ScrollView(this)
+		scroll.isFocusable = true
+		val text = TextView(this)
+		text.text = details
+		text.setTextColor(Color.parseColor("#E8DCC8"))
+		text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+		text.typeface = Typeface.MONOSPACE
+		text.setTextIsSelectable(true)
+		scroll.addView(text)
+		val sp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+		sp.topMargin = dp(14)
+		box.addView(scroll, sp)
+		val row = LinearLayout(this)
+		row.orientation = LinearLayout.HORIZONTAL
+		val rp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+		rp.topMargin = dp(16)
+		box.addView(row, rp)
+		fun button(label: String, onClick: () -> Unit): TextView {
+			val b = TextView(this)
+			b.text = label
+			b.setTextColor(Color.parseColor("#131110"))
+			b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+			b.typeface = Typeface.DEFAULT_BOLD
+			b.setPadding(dp(26), dp(12), dp(26), dp(12))
+			b.setBackgroundColor(Color.parseColor("#F0A63A"))
+			b.isFocusable = true
+			b.isClickable = true
+			b.setOnFocusChangeListener { v, has -> v.alpha = if (has) 1f else 0.7f }
+			b.alpha = 0.7f
+			b.setOnClickListener { onClick() }
+			val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+			lp.marginEnd = dp(14)
+			row.addView(b, lp)
+			return b
+		}
+		val first = if (canStart) button("Start Loltube") {
+			root.removeView(box)
+			start()
+		} else null
+		val close = button("Close") { finish() }
+		root.addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+		(first ?: close).requestFocus()
+	}
+
 	private fun showError(message: String) {
 		if (errorView != null) return
 		hideSplash()
@@ -406,13 +489,27 @@ class MainActivity : ComponentActivity() {
 
 	@Suppress("DEPRECATION")
 	private fun goFullScreen() {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-			window.insetsController?.let {
-				it.hide(WindowInsets.Type.systemBars())
-				it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+		try {
+			// Through the decor view: Window.getInsetsController() fails on Android 11+ before
+			// the window has its decor (that made Loltube close right after opening).
+			val decor = window.decorView
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+				decor.windowInsetsController?.let {
+					it.hide(WindowInsets.Type.systemBars())
+					it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+				}
+			} else {
+				fullScreenLegacy(decor)
 			}
-		} else {
-			window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+		} catch (e: Exception) {
+			// Full screen is nice to have; never worth stopping the app for.
+		}
+	}
+
+	@Suppress("DEPRECATION")
+	private fun fullScreenLegacy(decor: View) {
+		run {
+			decor.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
 				or View.SYSTEM_UI_FLAG_FULLSCREEN
 				or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
 				or View.SYSTEM_UI_FLAG_LAYOUT_STABLE

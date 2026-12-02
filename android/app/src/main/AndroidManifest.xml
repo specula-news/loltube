@@ -21,6 +21,7 @@
 	</queries>
 
 	<application
+		android:name=".LoltubeApp"
 		android:allowBackup="true"
 		android:banner="@drawable/banner"
 		android:enableOnBackInvokedCallback="true"
