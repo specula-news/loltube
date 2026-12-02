@@ -38,6 +38,42 @@
  "ltStartedOk": true,
  "ltErrors": [],
  "ltOwn": true,
+ "ltPressLog": [],
+ "ltCommands": [
+  {
+   "text": "Add account",
+   "tag": "ytlr-tile-renderer",
+   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"Ed\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
+   "props": [
+    "__incrementalDOMData",
+    "__instance",
+    "Lfa",
+    "idomKey"
+   ]
+  },
+  {
+   "text": "Add a kid account",
+   "tag": "ytlr-tile-renderer",
+   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"Ed\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
+   "props": [
+    "__incrementalDOMData",
+    "__instance",
+    "Lfa",
+    "idomKey"
+   ]
+  },
+  {
+   "text": "Watch as guest",
+   "tag": "yt-button-container",
+   "command": null,
+   "props": [
+    "__incrementalDOMData",
+    "__instance",
+    "Lfa",
+    "idomKey"
+   ]
+  }
+ ],
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
@@ -47,16 +83,120 @@
   "lines": [],
   "code": null,
   "qr": null,
+  "root": "YTLR-ACCOUNT-SELECTOR",
   "buttons": [
    "Add account",
    "Add a kid account",
    "Watch as guest"
   ],
-  "key": "###Add account|Add a kid account|Watch as guest",
-  "root": "YTLR-ACCOUNT-SELECTOR"
+  "key": "###Add account|Add a kid account|Watch as guest"
  },
- "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n14:34\n0:00\n10\n10\nUp next\n1:37:13\nThe Angry Birds Movie\n30:23\nJUNGLE BOOK 3 IN 1 Mega Episode 12 | Jungle Book Cartoon 2 | English Stories | Funny Wild Animals\n22:12\n\u0627\u0644\u0631\u062c\u0644 \u0627\u0644\u0639\u0646\u0643\u0628\u0648\u062a \u0627\u0646\u0642\u0627\u0630 \u0628\u0627\u062a\u0645\u0627\u0646 Spider-Man Rescue batman vs iron man vs venom funny Game GTA 5 superhero\n1:13:15\nShe Gave Birth to Three Dragons\u2026 | The Dragon Mother - Complete Collection (Remastered Edition) 4K\n23:57\nThe Good Dinosaur - Best Scenes\n10:35\nBig Buck Bunny 1080p 60fps, 4K UHD 60fps\n1:06:01\n\ud83d\udc15 Snake Bite & Dog vs. the Mountain Storm and More Cartoons for Kids | Lassie Episode Compilation\n1:30:36\nOscar \u00c7\u00f6llerde \ud83e\udd8e | Tak\u0131m Ruhu! \ud83e\udd29| Minika\n32:07\nThe King - Animation vs. Minecraft Shorts Ep ",
+ "bodyText": "Add account\nAdd a kid account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n17:25\n0:00\n10\n10\nUp next\n44:52\nPeter Rabbit - Sweet Friendship Moments | Cartoons for Kids\n2:26:07\nWe Found Scary PEPPA PIG in Minecraft..\n1:30:36\nOscar \u00c7\u00f6llerde \ud83e\udd8e | Tak\u0131m Ruhu! \ud83e\udd29| Minika\n51:51\nDad's Smart Trick Teaches Leo Important Safety Rules About Dangerous Toys! | English Story (A2)\n1:07:38\n1 Hour of Every Time the Krusty Krab was Booked and Busy \ud83c\udf54 | SpongeBob\n19:39\n\"Great Maia\" | Dinosauria Series | Animated Short Film (2026)\n3:35:16\nBaby Learning with Ms Rachel - Baby Songs, Speech, Sign Language for Babies - BABY VIDEOS\n1:18:35\nLuis & The Aliens | Full Movie in English (HD)\n5:00:25\nCHICKY episodios en V",
  "dom": [
+  [
+   3,
+   "ytlr-player-container",
+   "",
+   "F7NZWe Gy3ftf",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "0,0,980,1960",
+   ""
+  ],
+  [
+   4,
+   "ytlr-account-selector",
+   "",
+   "QOx7M y3Dcbb zylon-focus",
+   ",",
+   "-1",
+   "",
+   "",
+   "",
+   "0,704,980,551",
+   ""
+  ],
+  [
+   5,
+   "zylon-provider-1",
+   "",
+   "zylon-provider-1",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "0,704,980,551",
+   ""
+  ],
+  [
+   6,
+   "ytlr-logo-entity",
+   "",
+   "lJjg6 TA64D",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "428,768,124,44",
+   ""
+  ],
+  [
+   7,
+   "ytlr-thumbnail-details",
+   "",
+   "cFXl0 XVmJGe cFrowd",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "428,768,124,44",
+   ""
+  ],
+  [
+   6,
+   "yt-virtual-list",
+   "",
+   "PIsHOd zylon-focus rEsqC Qt6mV",
+   "",
+   "-1",
+   ",",
+   "",
+   "",
+   "304,861,372,551",
+   ""
+  ],
+  [
+   9,
+   "ytlr-carousel-account",
+   "",
+   "drtGKc rwARHc zylon-focus uoh6N JCuLmf Jcc39 zylon-ve",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "304,861,185,257",
+   ""
+  ],
+  [
+   11,
+   "ytlr-tile-renderer",
+   "ytlr-tile-renderer:x",
+   "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid HTybHf zylon-",
+   "button",
+   "-1",
+   "",
+   "",
+   "",
+   "321,885,152,251",
+   "FOCUS"
+  ],
   [
    12,
    "ytlr-tile-header-renderer",
@@ -81,6 +221,162 @@
    "",
    "",
    "364,870,66,66",
+   ""
+  ],
+  [
+   12,
+   "ytlr-tile-metadata-renderer",
+   "ytlr-tile-renderer:z",
+   "EjOpZe IYlICe q7qcQb oMmRd SngJrf",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "321,1049,152,24",
+   ""
+  ],
+  [
+   14,
+   "yt-formatted-string",
+   "",
+   "XGffTd dxLAmd",
+   "",
+   "-1",
+   "",
+   "Add account",
+   "",
+   "345,1050,104,21",
+   ""
+  ],
+  [
+   9,
+   "ytlr-carousel-account",
+   "",
+   "drtGKc rwARHc uoh6N zylon-ve",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "483,861,185,257",
+   ""
+  ],
+  [
+   11,
+   "ytlr-tile-renderer",
+   "ytlr-tile-renderer:14",
+   "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid ogtZLe",
+   "button",
+   "-1",
+   "",
+   "",
+   "",
+   "500,885,152,251",
+   ""
+  ],
+  [
+   12,
+   "ytlr-tile-header-renderer",
+   "ytlr-tile-renderer:15",
+   "Eaookd soEYqe Yovhdb yDUxac DC68Tc",
+   "gridcell",
+   "-1",
+   "",
+   "",
+   "",
+   "500,885,152,152",
+   ""
+  ],
+  [
+   16,
+   "ytlr-thumbnail-details",
+   "",
+   "cFXl0 TKhRkf cFrowd XhGZye",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "500,885,152,152",
+   ""
+  ],
+  [
+   12,
+   "ytlr-tile-metadata-renderer",
+   "ytlr-tile-renderer:16",
+   "EjOpZe q7qcQb oMmRd SngJrf",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "500,1049,152,24",
+   ""
+  ],
+  [
+   14,
+   "yt-formatted-string",
+   "",
+   "XGffTd dxLAmd",
+   "",
+   "-1",
+   "",
+   "Add a kid account",
+   "",
+   "502,1050,148,21",
+   ""
+  ],
+  [
+   6,
+   "yt-focus-container",
+   "",
+   "MFDzfe JLCjt",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "0,1170,980,37",
+   ""
+  ],
+  [
+   7,
+   "ytlr-button-renderer",
+   "",
+   "vlElK uhfAPe zylon-ve",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "429,1170,121,37",
+   ""
+  ],
+  [
+   8,
+   "yt-button-container",
+   "",
+   "CgA6bd UMztjd uK31Af JhbRId DVVOjd i87KWb GmzS r9zwG zylon-v",
+   "button",
+   "-1",
+   "",
+   "",
+   "",
+   "429,1170,121,37",
+   ""
+  ],
+  [
+   10,
+   "yt-formatted-string",
+   "",
+   "XGffTd OqGroe",
+   "",
+   "-1",
+   "",
+   "Watch as guest",
+   "",
+   "448,1181,84,14",
    ""
   ]
  ]
