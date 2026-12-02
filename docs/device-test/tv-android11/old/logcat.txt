@@ -1,0 +1,127 @@
+--------- beginning of system
+--------- beginning of main
+W/ActivityManager(  472): setHasOverlayUi called on unknown pid: 3156
+--------- beginning of crash
+E/AndroidRuntime( 3971): FATAL EXCEPTION: main
+E/AndroidRuntime( 3971): Process: app.loltube.tv, PID: 3971
+E/AndroidRuntime( 3971): java.lang.RuntimeException: Unable to start activity ComponentInfo{app.loltube.tv/app.loltube.tv.MainActivity}: java.lang.NullPointerException: Attempt to invoke virtual method 'android.view.WindowInsetsController com.android.internal.policy.DecorView.getWindowInsetsController()' on a null object reference
+E/AndroidRuntime( 3971): 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:3449)
+E/AndroidRuntime( 3971): 	at android.app.ActivityThread.handleLaunchActivity(ActivityThread.java:3601)
+E/AndroidRuntime( 3971): 	at android.app.servertransaction.LaunchActivityItem.execute(LaunchActivityItem.java:85)
+E/AndroidRuntime( 3971): 	at android.app.servertransaction.TransactionExecutor.executeCallbacks(TransactionExecutor.java:135)
+E/AndroidRuntime( 3971): 	at android.app.servertransaction.TransactionExecutor.execute(TransactionExecutor.java:95)
+E/AndroidRuntime( 3971): 	at android.app.ActivityThread$H.handleMessage(ActivityThread.java:2066)
+E/AndroidRuntime( 3971): 	at android.os.Handler.dispatchMessage(Handler.java:106)
+E/AndroidRuntime( 3971): 	at android.os.Looper.loop(Looper.java:223)
+E/AndroidRuntime( 3971): 	at android.app.ActivityThread.main(ActivityThread.java:7656)
+E/AndroidRuntime( 3971): 	at java.lang.reflect.Method.invoke(Native Method)
+E/AndroidRuntime( 3971): 	at com.android.internal.os.RuntimeInit$MethodAndArgsCaller.run(RuntimeInit.java:592)
+E/AndroidRuntime( 3971): 	at com.android.internal.os.ZygoteInit.main(ZygoteInit.java:947)
+E/AndroidRuntime( 3971): Caused by: java.lang.NullPointerException: Attempt to invoke virtual method 'android.view.WindowInsetsController com.android.internal.policy.DecorView.getWindowInsetsController()' on a null object reference
+E/AndroidRuntime( 3971): 	at com.android.internal.policy.PhoneWindow.getInsetsController(PhoneWindow.java:3880)
+E/AndroidRuntime( 3971): 	at app.loltube.tv.Installer$$ExternalSyntheticApiModelOutline0.m(D8$$SyntheticClass:0)
+E/AndroidRuntime( 3971): 	at app.loltube.tv.MainActivity.goFullScreen(MainActivity.kt:410)
+E/AndroidRuntime( 3971): 	at app.loltube.tv.MainActivity.onCreate(MainActivity.kt:66)
+E/AndroidRuntime( 3971): 	at android.app.Activity.performCreate(Activity.java:8000)
+E/AndroidRuntime( 3971): 	at android.app.Activity.performCreate(Activity.java:7984)
+E/AndroidRuntime( 3971): 	at android.app.Instrumentation.callActivityOnCreate(Instrumentation.java:1309)
+E/AndroidRuntime( 3971): 	at android.app.ActivityThread.performLaunchActivity(ActivityThread.java:3422)
+E/AndroidRuntime( 3971): 	... 11 more
+I/chromium( 2438): [2438:2512:INFO:structure_info_from_trusted_devices.cc(311)] Getting trusted devices from HDS, num_in_flight_requests = 1
+W/chromium( 2438): [2438:2438:WARNING:client_auth_signer.cc(168)] No private key, hence empty signature.
+I/chromium( 2438): [2438:2438:INFO:application_identification_settings.cc(1437)] CreateJwt completed; running all done signing callbacks.
+I/chromium( 2438): [2438:2438:INFO:application_identification_settings.cc(1442)] Missing signature, return empty JWT
+E/chromium( 2438): [2438:2438:ERROR:ccs_transport_https.cc(1198)] CreateAndSignJwtAsync() returned invalid JWT. Not attaching to headers.
+E/chromium( 2438): [2438:2438:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
+I/chromium( 2438): [2438:2438:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out
+E/chromium( 2438): [2438:2438:ERROR:ccs_transport_https.cc(1846)] Received response code 401 for message_id = 49c142ef-29da-4647-8d24-9b418b6b5e33 - 
+I/chromium( 2438): [2438:2438:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
+E/chromium( 2438): [2438:2512:ERROR:structure_info_from_trusted_devices.cc(379)] Failed to get trusted devices from HDS.
+W/ActivityManager(  472): setHasOverlayUi called on unknown pid: 911
+I/chromium( 2438): [2438:2438:INFO:metrics_stat_logger.cc(55)] Metrics stat for the past 60 secs : total=31
+I/chromium( 2438): [metrics_stat_logger] AppReady=1
+I/chromium( 2438): [metrics_stat_logger] AppStarted=1
+I/chromium( 2438): [metrics_stat_logger] Cast.Auth.Error.CertMissing=1
+I/chromium( 2438): [metrics_stat_logger] Cast.CRL.DownloadSuccess=1
+I/chromium( 2438): [metrics_stat_logger] Cast.DCS.DownloadSuccess=1
+I/chromium( 2438): [metrics_stat_logger] Cast.Discovery.Mdns.ResponderStarted=2
+I/chromium( 2438): [metrics_stat_logger] Cast.Discovery.Mdns.ResponderStopped=1
+I/chromium( 2438): [metrics_stat_logger] Cast.Discovery.Mdns.SocketCreated=2
+I/chromium( 2438): [metrics_stat_logger] Cast.Discovery.Mdns.SocketDestroyed=1
+I/chromium( 2438): [metrics_stat_logger] Cast.Network.LocalIpFragment=1
+I/chromium( 2438): [metrics_stat_logger] Cast.Network.Up=1
+I/chromium( 2438): [metrics_stat_logger] Cast.Platform.OutputResolution=1
+I/chromium( 2438): [metrics_stat_logger] Cast.System.Timezone.ChangeSuccessful=1
+I/chromium( 2438): [metrics_stat_logger] Cast.Usonia.CommonTime.BecomeSource=1
+I/chromium( 2438): [metrics_stat_logger] CastV2.Connection.Connect.In=2
+I/chromium( 2438): [metrics_stat_logger] CastV2.Ipc.Sender.Connected=2
+I/chromium( 2438): [metrics_stat_logger] CastV2.Ipc.System.In.Internal=5
+I/chromium( 2438): [metrics_stat_logger] CastV2.Ipc.System.Out.Internal=1
+I/chromium( 2438): [metrics_stat_logger] CastV2.Receiver.DeviceStatus.Out=2
+I/chromium( 2438): [metrics_stat_logger] CastV2.Receiver.DeviceStatus.Out.Broadcast=1
+I/chromium( 2438): [metrics_stat_logger] CastV2.Transport.Accept=2
+I/chromium( 2438): [metrics_stat_logger] Cloud.Transport.Https.GetTrustedDevices.Out=2
+I/chromium( 2438): [metrics_stat_logger] Cloud.Transport.Https.GetTrustedDevices.Out.Error=2
+I/chromium( 2438): [metrics_stat_logger] Cloud.Transport.Https.Register.Out=1
+I/chromium( 2438): [metrics_stat_logger] Cloud.Transport.Https.Register.Out.Error=1
+I/chromium( 2438): [metrics_stat_logger] Dial.SsdpDeviceDesc.Linux=1
+I/chromium( 2438): [metrics_stat_logger] Dial.SsdpDeviceDesc.Linux.200=1
+I/chromium( 2438): [metrics_stat_logger] Gcm.Register.Out=2
+I/chromium( 2438): [metrics_stat_logger] Gcm.Register.Success=2
+I/chromium( 2438): [metrics_stat_logger] Setup.eureka_info.Local=4
+I/chromium( 2438): [metrics_stat_logger] Setup.eureka_info.Local.200=4
+W/chromium( 2438): [2438:2438:WARNING:ccs_manager_impl.cc(1522)] Device does not have a weave device id
+I/chromium( 2438): [2438:2438:INFO:ccs_transport_https.cc(1242)] No cloud settings for register request
+W/chromium( 2438): [2438:2438:WARNING:client_auth_signer.cc(168)] No private key, hence empty signature.
+I/chromium( 2438): [2438:2438:INFO:ccs_manager_impl.cc(1452)] Registering device with CCS: message_id = 57878fbb-696d-444c-ab86-e376574a32ff
+I/chromium( 2438): [2438:2438:INFO:application_identification_settings.cc(1437)] CreateJwt completed; running all done signing callbacks.
+I/chromium( 2438): [2438:2438:INFO:application_identification_settings.cc(1442)] Missing signature, return empty JWT
+E/chromium( 2438): [2438:2438:ERROR:ccs_transport_https.cc(1198)] CreateAndSignJwtAsync() returned invalid JWT. Not attaching to headers.
+E/chromium( 2438): [2438:2438:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
+I/chromium( 2438): [2438:2438:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out
+E/chromium( 2438): [2438:2438:ERROR:ccs_transport_https.cc(1846)] Received response code 403 for message_id = 57878fbb-696d-444c-ab86-e376574a32ff - 
+I/chromium( 2438): [2438:2438:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out.Error
+I/chromium( 2438): [2438:2438:INFO:ccs_manager_impl.cc(2465)] Scheduling next register for device in time: 112.993 s
+W/chromium( 1172): [FTL:1172:4037:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.RecognitionEvent" from publisher "InitializeInternal"
+W/chromium( 1172): [FTL:1172:4037:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.DeviceStateEvent" from publisher "InitializeInternal"
+W/chromium( 1172): [FTL:1172:4042:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.MetricEvent" from publisher "RecordCastEventImpl"
+W/chromium( 1172): [FTL:1172:4042:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.ConversationEvent" from publisher "ActivityManagerImpl"
+W/chromium( 1172): [FTL:1172:4042:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.ConversationEvent" from publisher "S3Session"
+E/chromium( 1172): [FTL:1172:4042:ERROR:action_processor.cc(537)] Module "feedback" tried to
+E/chromium( 1172): shadow action_path "feedback.UPLOAD_CRASH_REPORT", but it is already registered
+E/chromium( 1172): by "android_feedback"
+W/chromium( 1172): [FTL:1172:4042:WARNING:action_processor.cc(197)] Failed to find
+W/chromium( 1172): |conversation_id| for |interaction_id|: 0
+W/chromium( 1172): [FTL:1172:4048:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.MetricEvent" from publisher "RecordCastEventImpl"
+W/chromium( 1172): [FTL:1172:4042:WARNING:action_processor.cc(197)] Failed to find
+W/chromium( 1172): |conversation_id| for |interaction_id|: 66
+W/chromium( 1172): [FTL:1172:4042:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.DeviceStateEvent" from publisher "ProcessSettingsAction"
+W/chromium( 1172): [FTL:1172:4042:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.DeviceStateEvent" from publisher "ProcessSettingsAction"
+W/chromium( 1172): [FTL:1172:4048:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.MetricEvent" from publisher "RecordCastEventImpl"
+W/chromium( 1172): [FTL:1172:4042:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.ConversationEvent" from publisher "S3Session"
+W/chromium( 1172): [FTL:1172:4037:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.DeviceStateEvent" from publisher "InitializeInternal"
+W/chromium( 1172): [FTL:1172:4037:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.MetricEvent" from publisher "UmaMetricsForwarder"
+W/chromium( 1172): [FTL:1172:4042:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.ConversationEvent" from publisher "S3Session"
+W/chromium( 1172): [FTL:1172:4037:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.DeviceStateEvent" from publisher "InitializeInternal"
+W/chromium( 1172): [FTL:1172:4037:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.DeviceStateEvent" from publisher "InitializeInternal"
+E/chromium( 1172): [FTL:1172:4042:ERROR:action_processor.cc(537)] Module "feedback" tried to
+E/chromium( 1172): shadow action_path "feedback.UPLOAD_CRASH_REPORT", but it is already registered
+E/chromium( 1172): by "android_feedback"
+W/chromium( 1172): [FTL:1172:4042:WARNING:publisher.cc(34)] No subscribers for event
+W/chromium( 1172): "assistant.api.events.ConversationEvent" from publisher "S3Session"
+I/chromium( 2438): [2438:2438:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE

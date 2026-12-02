@@ -1,0 +1,6 @@
+Starting: Intent { cmp=app.loltube.tv/.MainActivity }
+Status: ok
+LaunchState: UNKNOWN (-1)
+Activity: com.google.android.tvlauncher/.MainActivity
+WaitTime: 150
+Complete
