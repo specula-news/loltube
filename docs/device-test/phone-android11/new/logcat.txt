@@ -1,113 +1,104 @@
 --------- beginning of main
 --------- beginning of system
-I/ActivityManager(  491): Start proc 3394:com.android.camera2/u0a134 for broadcast {com.android.camera2/com.android.camera.SetActivitiesCameraReceiver}
-I/ActivityManager(  491): Killing 1754:com.android.keychain/1000 (adj 975): empty #17
-I/ActivityManager(  491): Start proc 3420:com.android.contacts/u0a122 for broadcast {com.android.contacts/com.android.contacts.interactions.OnBootOrUpgradeReceiver}
-I/ActivityManager(  491): Killing 1326:com.google.android.deskclock/u0a128 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 3441:com.android.dynsystem/1000 for broadcast {com.android.dynsystem/com.android.dynsystem.BootCompletedReceiver}
-I/ActivityManager(  491): Killing 2445:com.android.localtransport/1000 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 3464:com.android.nfc/1027 for broadcast {com.android.nfc/com.android.nfc.NfcBootCompletedReceiver}
-I/ActivityManager(  491): Killing 1850:com.google.android.apps.youtube.music/u0a139 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 3486:com.android.shell/2000 for broadcast {com.android.shell/com.android.shell.HeapDumpReceiver}
-I/ActivityManager(  491): Killing 2074:com.android.printspooler/u0a110 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 3516:com.android.traceur/u0a106 for broadcast {com.android.traceur/com.android.traceur.Receiver}
-I/ActivityManager(  491): Start proc 3579:com.google.android.gms.ui/u0a118 for service {com.google.android.gms/com.google.android.gms.chimera.UiIntentOperationService}
-I/ActivityManager(  491): Killing 3464:com.android.nfc/1027 (adj 925): change com.android.nfc
-I/ActivityManager(  491): Start proc 3673:com.google.android.apps.maps/u0a138 for broadcast {com.google.android.apps.maps/com.google.android.apps.gmm.navigation.service.detection.StartDetectionReceiver}
-I/ActivityManager(  491):   Force stopping service ServiceRecord{526e0b u0 com.google.android.apps.messaging/com.google.android.ims.binding.SystemBindingService}
-W/ActivityManager(  491): Slow operation: 145ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  491): Slow operation: 146ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  491): Slow operation: 146ms so far, now at startProcess: building log message
-I/ActivityManager(  491): Start proc 3748:app.loltube.tv/u0a167 for pre-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
-W/ActivityManager(  491): Slow operation: 146ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  491): Slow operation: 146ms so far, now at startProcess: done updating pids map
+I/ActivityManager(  495): Killing 1677:com.android.carrierconfig/u0a156 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 3486:com.android.camera2/u0a135 for broadcast {com.android.camera2/com.android.camera.SetActivitiesCameraReceiver}
+I/ActivityManager(  495): Killing 1900:com.android.keychain/1000 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 3515:com.android.contacts/u0a119 for broadcast {com.android.contacts/com.android.contacts.interactions.OnBootOrUpgradeReceiver}
+I/ActivityManager(  495): Killing 2140:com.android.cellbroadcastreceiver/u0a80 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 3541:com.android.dynsystem/1000 for broadcast {com.android.dynsystem/com.android.dynsystem.BootCompletedReceiver}
+I/ActivityManager(  495): Killing 1643:com.google.android.youtube/u0a147 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 3567:com.android.nfc/1027 for broadcast {com.android.nfc/com.android.nfc.NfcBootCompletedReceiver}
+I/ActivityManager(  495): Killing 2475:com.android.localtransport/1000 (adj 985): empty #17
+I/ActivityManager(  495): Killing 1993:com.android.printspooler/u0a110 (adj 975): empty #17
+I/ActivityManager(  495): Start proc 3602:com.android.shell/2000 for broadcast {com.android.shell/com.android.shell.HeapDumpReceiver}
+I/ActivityManager(  495): Killing 1605:com.google.android.apps.youtube.music/u0a141 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 3632:com.android.traceur/u0a104 for broadcast {com.android.traceur/com.android.traceur.Receiver}
+I/ActivityManager(  495): Start proc 3655:com.google.android.gms.ui/u0a122 for service {com.google.android.gms/com.google.android.gms.chimera.UiIntentOperationService}
 --------- beginning of kernel
-E/chromium( 3748): [ERROR:filesystem_posix.cc(62)] mkdir /data/user/0/app.loltube.tv/cache/WebView/Crashpad: No such file or directory (2)
-W/ActivityManager(  491): Slow operation: 90ms so far, now at startProcess: returned from zygote!
-W/ActivityManager(  491): Slow operation: 94ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  491): Slow operation: 94ms so far, now at startProcess: building log message
-I/ActivityManager(  491): Start proc 3791:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
-W/ActivityManager(  491): Slow operation: 94ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  491): Slow operation: 94ms so far, now at startProcess: done updating pids map
-I/chromium( 3748): [INFO:CONSOLE(0)] "The source list for Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 3748): [INFO:CONSOLE(0)] "The source list for Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 3748): [INFO:CONSOLE(0)] "Unrecognized Content-Security-Policy directive 'h5vcc-location-src'.
-I/chromium( 3748): ", source: https://www.youtube.com/tv (0)
-I/ActivityManager(  491): Killing 1868:com.google.android.youtube/u0a147 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 3903:com.google.android.apps.wallpaper/u0a150 for broadcast {com.google.android.apps.wallpaper/com.android.wallpaper.module.RotationWallpaperUpdateReceiver}
-I/ActivityManager(  491): Killing 2768:com.android.externalstorage/u0a86 (adj 985): empty #17
-I/ActivityManager(  491): Killing 2971:com.google.android.documentsui/u0a92 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 3948:com.google.android.apps.youtube.music/u0a139 for broadcast {com.google.android.apps.youtube.music/com.google.android.libraries.youtube.mdx.background.MdxBackgroundScanBootReceiver}
-I/chromium( 3791): [INFO:audio_latency.cc(143)] audioHardwareBufferSize = 2048
-I/ActivityManager(  491): Start proc 4048:com.google.android.configupdater/u0a119 for broadcast {com.google.android.configupdater/com.google.android.configupdater.MainReceiver}
-I/ActivityManager(  491): Killing 1783:com.google.android.cellbroadcastreceiver/u0a161 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 4096:com.google.android.deskclock/u0a128 for broadcast {com.google.android.deskclock/com.android.deskclock.AlarmInitReceiver}
-I/ActivityManager(  491): Killing 3394:com.android.camera2/u0a134 (adj 985): empty #17
-I/ActivityManager(  491): Killing 2356:com.google.android.gm/u0a133 (adj 0): change com.google.android.gm
-I/ActivityManager(  491): Start proc 4133:com.google.android.gm/u0a133 for broadcast {com.google.android.gm/com.google.android.libraries.notifications.entrypoints.restart.RestartReceiver}
-I/ActivityManager(  491): Killing 1959:com.android.cellbroadcastreceiver/u0a80 (adj 985): empty #17
-W/ActivityManager(  491): Unable to start service Intent { cmp=com.google.android.gm/com.android.email.service.AttachmentService } U=0: not found
-I/ActivityManager(  491): Killing 3420:com.android.contacts/u0a122 (adj 985): empty #17
-I/ActivityManager(  491): Killing 2255:com.google.android.syncadapters.contacts/u0a143 (adj 985): empty #17
-I/ActivityManager(  491): Killing 3441:com.android.dynsystem/1000 (adj 985): empty #17
-W/ActivityManager(  491): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
-W/ActivityManager(  491): Unbind failed: could not find connection for android.os.BinderProxy@23dadac
-I/ActivityManager(  491): Start proc 4270:com.android.chrome/u0a132 for service {com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabsConnectionService}
-I/ActivityManager(  491): Start proc 4310:com.google.android.onetimeinitializer/u0a153 for broadcast {com.google.android.onetimeinitializer/com.google.android.onetimeinitializer.OneTimeInitializerReceiver}
-I/ActivityManager(  491): Killing 2635:com.android.managedprovisioning/u0a91 (adj 985): empty #17
-I/ActivityManager(  491): Killing 1153:com.android.settings/1000 (adj 985): empty #17
-W/ActivityManager(  491): setHasOverlayUi called on unknown pid: 1153
-I/ActivityManager(  491): Start proc 4361:com.google.android.packageinstaller/u0a89 for broadcast {com.google.android.packageinstaller/com.android.packageinstaller.TemporaryFileManager}
-I/ActivityManager(  491): Killing 3486:com.android.shell/2000 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 4398:com.google.android.projection.gearhead:shared/u0a115 for broadcast {com.google.android.projection.gearhead/com.google.android.apps.auto.components.app.fzero.FzeroReceiver}
-I/ActivityManager(  491): Killing 3516:com.android.traceur/u0a106 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 4432:com.google.android.projection.gearhead:car/u0a115 for broadcast {com.google.android.projection.gearhead/com.google.android.apps.auto.carservice.frx.FrxReceiver}
-I/ActivityManager(  491): Killing 3579:com.google.android.gms.ui/u0a118 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 4461:com.google.android.setupwizard/u0a114 for broadcast {com.google.android.setupwizard/com.google.android.setupwizard.deferred.ComponentStateMitigationReceiver}
-I/ActivityManager(  491): Killing 3064:com.google.android.apps.docs/u0a140 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 4485:com.google.android.syncadapters.contacts/u0a143 for broadcast {com.google.android.syncadapters.contacts/com.google.android.syncadapters.contacts.ContactsSyncAdapterBroadcastReceiver}
-I/ActivityManager(  491): Killing 2714:com.google.android.webview:webview_service/u0a144 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 4507:com.google.android.videos/u0a142 for broadcast {com.google.android.videos/com.google.android.apps.play.movies.common.service.pinning.TransferService$Receiver}
-W/ActivityManager(  491): Unable to start service Intent { act=com.android.vending.contentfilters.IContentFiltersService.BIND pkg=com.android.vending } U=0: not found
-I/ActivityManager(  491): Killing 3673:com.google.android.apps.maps/u0a138 (adj 985): empty #17
-W/ActivityManager(  491): Foreground service started from background can not have location/camera/microphone access: service com.google.android.videos/com.google.android.apps.play.movies.common.service.pinning.TransferService
-I/ActivityManager(  491): Start proc 4608:com.google.android.youtube/u0a147 for broadcast {com.google.android.youtube/com.google.android.libraries.youtube.mdx.background.MdxBackgroundScanBootReceiver}
-I/ActivityManager(  491): Killing 1622:com.google.android.apps.messaging:rcs/u0a146 (adj 975): empty #17
-I/chromium( 3748): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAgAjADFAQxBQ/d=1/excm=main/rs=ANjRhVkkhemgBG8Lw73av-UKJrbeEU5vLw/m=base (1204)
-I/chromium( 3748): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAgAjADFAQxBQ/d=1/excm=main/rs=ANjRhVkkhemgBG8Lw73av-UKJrbeEU5vLw/m=base (1204)
-I/ActivityManager(  491): Finished processing BOOT_COMPLETED for u0
-I/ActivityManager(  491): Killing 3903:com.google.android.apps.wallpaper/u0a150 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 4719:com.google.android.apps.messaging:rcs/u0a146 for broadcast {com.google.android.apps.messaging/com.google.android.ims.receiver.ProvisioningEventReceiver}
-I/ActivityManager(  491): Killing 3948:com.google.android.apps.youtube.music/u0a139 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 4788:com.google.android.gms.ui/u0a118 for service {com.google.android.gms/com.google.android.gms.chimera.UiIntentOperationService}
-I/ActivityManager(  491): Killing 4048:com.google.android.configupdater/u0a119 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 4910:com.google.android.apps.maps/u0a138 for broadcast {com.google.android.apps.maps/com.google.android.apps.gmm.ugc.ataplace.AtAPlaceService}
-I/ActivityManager(  491): Start proc 4972:com.google.android.cellbroadcastreceiver/u0a161 for broadcast {com.google.android.cellbroadcastreceiver/com.android.cellbroadcastreceiver.CellBroadcastReceiver}
-I/ActivityManager(  491): Killing 4096:com.google.android.deskclock/u0a128 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 5005:com.google.android.apps.youtube.music/u0a139 for broadcast {com.google.android.apps.youtube.music/com.google.firebase.iid.FirebaseInstanceIdReceiver}
-I/ActivityManager(  491): Killing 2825:com.google.android.apps.photos/u0a136 (adj 975): empty #17
-I/ActivityManager(  491): Killing 4270:com.android.chrome/u0a132 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 5092:com.google.android.apps.photos/u0a136 for broadcast {com.google.android.apps.photos/com.google.android.apps.photos.experiments.phenotype.full.PhenotypeUpdateBroadcastReceiver}
-I/ActivityManager(  491): Killing 4310:com.google.android.onetimeinitializer/u0a153 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 5126:com.google.android.apps.pixelmigrate/u0a112 for broadcast {com.google.android.apps.pixelmigrate/com.google.android.apps.pixelmigrate.component.PhenotypeUpdateReceiver}
-I/ActivityManager(  491): Start proc 5162:com.google.android.apps.restore/u0a120 for broadcast {com.google.android.apps.restore/com.google.android.apps.pixelmigrate.component.PhenotypeUpdateReceiver}
-I/ActivityManager(  491): Killing 4432:com.google.android.projection.gearhead:car/u0a115 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 5197:com.google.android.configupdater/u0a119 for broadcast {com.google.android.configupdater/com.google.android.configupdater.PhenotypeBroadcastReceiver}
-I/ActivityManager(  491): Killing 4398:com.google.android.projection.gearhead:shared/u0a115 (adj 985): empty #17
-I/ActivityManager(  491): Killing 4461:com.google.android.setupwizard/u0a114 (adj 985): empty #17
-W/ActivityManager(  491): Unable to start service Intent { act=com.google.android.c2dm.intent.REGISTRATION pkg=com.google.android.apps.maps } U=0: not found
-I/ActivityManager(  491): Start proc 5425:com.google.android.projection.gearhead:shared/u0a115 for broadcast {com.google.android.projection.gearhead/com.google.android.gearhead.common.phenotype.PhenotypeCommitter$CommitRequestReceiver}
-I/ActivityManager(  491): Killing 3199:com.google.android.calendar/u0a145 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 5457:com.google.android.apps.docs/u0a140 for broadcast {com.google.android.apps.docs/com.google.android.libraries.internal.growth.growthkit.internal.experiments.impl.PhenotypeBroadcastReceiver}
-I/ActivityManager(  491): Start proc 5510:com.google.android.projection.gearhead:car/u0a115 for service {com.google.android.projection.gearhead/com.google.android.apps.auto.carservice.service.impl.GearheadCarStartupService}
-I/ActivityManager(  491): Killing 4719:com.google.android.apps.messaging:rcs/u0a146 (adj 965): empty #17
-I/ActivityManager(  491): Killing 4361:com.google.android.packageinstaller/u0a89 (adj 975): empty #17
-I/ActivityManager(  491): Killing 2900:com.android.providers.calendar/u0a84 (adj 985): empty #17
-I/ActivityManager(  491): Start proc 5575:com.google.android.calendar/u0a145 for broadcast {com.google.android.calendar/com.google.android.apps.calendar.config.phenotypesupport.broadcast.PhenotypeBroadcastReceiver}
-I/ActivityManager(  491): Start proc 5603:com.android.providers.calendar/u0a84 for content provider {com.android.providers.calendar/com.android.providers.calendar.CalendarProvider2}
-I/ActivityManager(  491): Killing 5005:com.google.android.apps.youtube.music/u0a139 (adj 985): empty #17
-I/ActivityManager(  491): Killing 4972:com.google.android.cellbroadcastreceiver/u0a161 (adj 985): empty #18
-W/ActivityManager(  491): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
-W/ActivityManager(  491): Unbind failed: could not find connection for android.os.BinderProxy@c2ef3c
-I/ActivityManager(  491): Start proc 5772:com.google.android.setupwizard/u0a114 for service {com.google.android.setupwizard/com.google.android.setupwizard.logging.ClearcutLogsUploaderService}
-I/ActivityManager(  491): Killing 4788:com.google.android.gms.ui/u0a118 (adj 975): empty #17
+I/ActivityManager(  495): Killing 3567:com.android.nfc/1027 (adj 925): change com.android.nfc
+I/ActivityManager(  495):   Force stopping service ServiceRecord{dfd4d7b u0 com.google.android.apps.messaging/com.google.android.ims.binding.SystemBindingService}
+I/ActivityManager(  495): Start proc 3773:com.google.android.apps.maps/u0a134 for broadcast {com.google.android.apps.maps/com.google.android.apps.gmm.navigation.service.detection.StartDetectionReceiver}
+I/ActivityManager(  495): Killing 1326:com.google.android.deskclock/u0a128 (adj 975): empty #17
+I/ActivityManager(  495): Start proc 3828:app.loltube.tv/u0a167 for pre-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
+I/ActivityManager(  495): Start proc 3882:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
+E/chromium( 3828): [ERROR:filesystem_posix.cc(62)] mkdir /data/user/0/app.loltube.tv/cache/WebView/Crashpad: No such file or directory (2)
+W/ActivityManager(  495): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+W/ActivityManager(  495): Unbind failed: could not find connection for android.os.BinderProxy@b414593
+I/chromium( 3828): [INFO:CONSOLE(0)] "The source list for Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 3828): [INFO:CONSOLE(0)] "The source list for Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
+I/chromium( 3828): [INFO:CONSOLE(0)] "Unrecognized Content-Security-Policy directive 'h5vcc-location-src'.
+I/chromium( 3828): ", source: https://www.youtube.com/tv (0)
+I/ActivityManager(  495): Killing 3073:com.android.externalstorage/u0a85 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 4012:com.google.android.apps.wallpaper/u0a149 for broadcast {com.google.android.apps.wallpaper/com.android.wallpaper.module.RotationWallpaperUpdateReceiver}
+I/ActivityManager(  495): Killing 3227:com.google.android.documentsui/u0a92 (adj 985): empty #17
+I/chromium( 3882): [INFO:audio_latency.cc(143)] audioHardwareBufferSize = 2048
+I/ActivityManager(  495): Start proc 4068:com.google.android.apps.youtube.music/u0a141 for broadcast {com.google.android.apps.youtube.music/com.google.android.libraries.youtube.mdx.background.MdxBackgroundScanBootReceiver}
+I/ActivityManager(  495): Killing 2056:com.google.android.cellbroadcastreceiver/u0a161 (adj 975): empty #17
+I/ActivityManager(  495): Start proc 4167:com.google.android.configupdater/u0a118 for broadcast {com.google.android.configupdater/com.google.android.configupdater.MainReceiver}
+I/ActivityManager(  495): Killing 3486:com.android.camera2/u0a135 (adj 975): empty #17
+I/ActivityManager(  495): Killing 3515:com.android.contacts/u0a119 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 4224:com.google.android.deskclock/u0a128 for broadcast {com.google.android.deskclock/com.android.deskclock.AlarmInitReceiver}
+I/ActivityManager(  495): Killing 3541:com.android.dynsystem/1000 (adj 985): empty #17
+I/ActivityManager(  495): Killing 2366:com.google.android.gm/u0a132 (adj 0): change com.google.android.gm
+W/ActivityManager(  495): Scheduling restart of crashed service com.google.android.gm/com.android.email.job.MigrateDaJob$MigrateDaJobService in 1000ms for connection
+W/ActivityManager(  495): Scheduling restart of crashed service com.google.android.gm/com.android.email.job.UpgradeJob$UpgradeJobService in 11000ms for connection
+W/ActivityManager(  495): Scheduling restart of crashed service com.google.android.gm/.job.GmailInitialSetupJob$GmailInitialSetupJobService in 21000ms for connection
+I/ActivityManager(  495): Start proc 4259:com.google.android.gm/u0a132 for broadcast {com.google.android.gm/com.google.android.libraries.notifications.entrypoints.restart.RestartReceiver}
+W/ActivityManager(  495): Unable to start service Intent { cmp=com.google.android.gm/com.android.email.service.AttachmentService } U=0: not found
+W/ActivityManager(  495): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+W/ActivityManager(  495): Unbind failed: could not find connection for android.os.BinderProxy@9f383cf
+I/ActivityManager(  495): Start proc 4326:com.android.chrome/u0a131 for service {com.android.chrome/org.chromium.chrome.browser.customtabs.CustomTabsConnectionService}
+I/ActivityManager(  495): Killing 2914:com.android.managedprovisioning/u0a91 (adj 975): empty #17
+I/ActivityManager(  495): Start proc 4403:com.google.android.onetimeinitializer/u0a152 for broadcast {com.google.android.onetimeinitializer/com.google.android.onetimeinitializer.OneTimeInitializerReceiver}
+I/ActivityManager(  495): Killing 1150:com.android.settings/1000 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 4431:com.google.android.packageinstaller/u0a90 for broadcast {com.google.android.packageinstaller/com.android.packageinstaller.TemporaryFileManager}
+I/ActivityManager(  495): Killing 3602:com.android.shell/2000 (adj 985): empty #17
+I/ActivityManager(  495): Killing 3632:com.android.traceur/u0a104 (adj 985): empty #17
+W/ActivityManager(  495): setHasOverlayUi called on unknown pid: 1150
+I/ActivityManager(  495): Start proc 4470:com.google.android.projection.gearhead:shared/u0a115 for broadcast {com.google.android.projection.gearhead/com.google.android.apps.auto.components.app.fzero.FzeroReceiver}
+I/ActivityManager(  495): Start proc 4529:com.google.android.projection.gearhead:car/u0a115 for broadcast {com.google.android.projection.gearhead/com.google.android.apps.auto.carservice.frx.FrxReceiver}
+I/ActivityManager(  495): Start proc 4569:com.google.android.setupwizard/u0a114 for broadcast {com.google.android.setupwizard/com.google.android.setupwizard.deferred.ComponentStateMitigationReceiver}
+I/ActivityManager(  495): Killing 3280:com.google.android.apps.docs/u0a139 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 4599:com.google.android.videos/u0a143 for broadcast {com.google.android.videos/com.google.android.apps.play.movies.common.service.pinning.TransferService$Receiver}
+W/ActivityManager(  495): Unable to start service Intent { act=com.android.vending.contentfilters.IContentFiltersService.BIND pkg=com.android.vending } U=0: not found
+W/ActivityManager(  495): Foreground service started from background can not have location/camera/microphone access: service com.google.android.videos/com.google.android.apps.play.movies.common.service.pinning.TransferService
+I/ActivityManager(  495): Start proc 4681:com.google.android.youtube/u0a147 for broadcast {com.google.android.youtube/com.google.android.libraries.youtube.mdx.background.MdxBackgroundScanBootReceiver}
+I/ActivityManager(  495): Killing 2771:com.google.android.webview:webview_service/u0a144 (adj 985): empty #17
+I/ActivityManager(  495): Finished processing BOOT_COMPLETED for u0
+I/ActivityManager(  495): Killing 3773:com.google.android.apps.maps/u0a134 (adj 985): empty #17
+I/chromium( 3828): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoBjADFAQxBQ/d=1/excm=main/rs=ANjRhVlczLVcS1yAYYMuJpsKjAFTODT7Hw/m=base (1204)
+I/chromium( 3828): [INFO:CONSOLE(1204)] "Refused to set unsafe header "Connection"", source: https://www.youtube.com/s/_/kabuki/_/js/k=kabuki.base_cr.en_US.CB58OX3WWuc.es5.O/am=AAAAAABAQwBQQQAoBjADFAQxBQ/d=1/excm=main/rs=ANjRhVlczLVcS1yAYYMuJpsKjAFTODT7Hw/m=base (1204)
+I/ActivityManager(  495): Start proc 4836:com.google.android.apps.maps/u0a134 for broadcast {com.google.android.apps.maps/com.google.android.apps.gmm.ugc.ataplace.AtAPlaceService}
+I/ActivityManager(  495): Killing 4012:com.google.android.apps.wallpaper/u0a149 (adj 985): empty #17
+W/ActivityManager(  495): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+W/ActivityManager(  495): Unbind failed: could not find connection for android.os.BinderProxy@9131b46
+I/ActivityManager(  495): Killing 3128:com.google.android.apps.photos/u0a137 (adj 985): empty #17
+I/ActivityManager(  495): Killing 4068:com.google.android.apps.youtube.music/u0a141 (adj 945): empty #17
+I/ActivityManager(  495): Start proc 4941:com.google.android.apps.photos/u0a137 for broadcast {com.google.android.apps.photos/com.google.android.apps.photos.experiments.phenotype.full.PhenotypeUpdateBroadcastReceiver}
+I/ActivityManager(  495): Start proc 4970:com.google.android.apps.pixelmigrate/u0a112 for broadcast {com.google.android.apps.pixelmigrate/com.google.android.apps.pixelmigrate.component.PhenotypeUpdateReceiver}
+I/ActivityManager(  495): Killing 4167:com.google.android.configupdater/u0a118 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 5003:com.google.android.apps.docs/u0a139 for broadcast {com.google.android.apps.docs/com.google.android.libraries.internal.growth.growthkit.internal.experiments.impl.PhenotypeBroadcastReceiver}
+I/ActivityManager(  495): Killing 4224:com.google.android.deskclock/u0a128 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 5080:com.google.android.apps.restore/u0a121 for broadcast {com.google.android.apps.restore/com.google.android.apps.pixelmigrate.component.PhenotypeUpdateReceiver}
+I/ActivityManager(  495): Killing 4326:com.android.chrome/u0a131 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 5117:com.google.android.configupdater/u0a118 for broadcast {com.google.android.configupdater/com.google.android.configupdater.PhenotypeBroadcastReceiver}
+I/ActivityManager(  495): Killing 4403:com.google.android.onetimeinitializer/u0a152 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 5142:com.google.android.cellbroadcastreceiver/u0a161 for broadcast {com.google.android.cellbroadcastreceiver/com.android.cellbroadcastreceiver.CellBroadcastReceiver}
+I/ActivityManager(  495): Killing 4529:com.google.android.projection.gearhead:car/u0a115 (adj 985): empty #17
+I/ActivityManager(  495): Start proc 5163:com.google.android.apps.youtube.music/u0a141 for broadcast {com.google.android.apps.youtube.music/com.google.firebase.iid.FirebaseInstanceIdReceiver}
+I/ActivityManager(  495): Start proc 5183:com.google.android.projection.gearhead:car/u0a115 for service {com.google.android.projection.gearhead/com.google.android.apps.auto.carservice.service.impl.GearheadCarStartupService}
+I/ActivityManager(  495): Killing 4569:com.google.android.setupwizard/u0a114 (adj 975): empty #17
+I/ActivityManager(  495): Killing 2240:com.google.android.syncadapters.contacts/u0a142 (adj 985): empty #17
+W/ActivityManager(  495): Unable to start service Intent { act=com.google.android.gms.auth.key.retrieval.service.START pkg=com.google.android.gms } U=0: not found
+W/ActivityManager(  495): Unbind failed: could not find connection for android.os.BinderProxy@1a7cbbe
+W/ActivityManager(  495): Unable to start service Intent { act=com.google.android.c2dm.intent.REGISTRATION pkg=com.google.android.apps.maps } U=0: not found
+I/ActivityManager(  495): Killing 3388:com.google.android.calendar/u0a145 (adj 975): empty #17
+I/ActivityManager(  495): Start proc 5406:com.google.android.calendar/u0a145 for broadcast {com.google.android.calendar/com.google.android.apps.calendar.config.phenotypesupport.broadcast.PhenotypeBroadcastReceiver}
+I/ActivityManager(  495): Killing 4431:com.google.android.packageinstaller/u0a90 (adj 985): empty #17
+I/ActivityManager(  495): Killing 3655:com.google.android.gms.ui/u0a122 (adj 985): empty #17
+I/ActivityManager(  495): Killing 1513:com.google.android.apps.messaging:rcs/u0a146 (adj 975): empty #17
+I/ActivityManager(  495): Killing 1282:com.google.android.apps.wellbeing/u0a113 (adj 985): empty #17
+I/ActivityManager(  495): Killing 5142:com.google.android.cellbroadcastreceiver/u0a161 (adj 985): empty #17
+I/ActivityManager(  495): Killing 5080:com.google.android.apps.restore/u0a121 (adj 985): empty #18
+I/ActivityManager(  495): Killing 4970:com.google.android.apps.pixelmigrate/u0a112 (adj 995): empty #19
+I/ActivityManager(  495): Killing 4470:com.google.android.projection.gearhead:shared/u0a115 (adj 925): empty #17

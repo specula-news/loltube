@@ -41,46 +41,45 @@
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nGuest\nAdd a kid account\nBack to Home",
  "ltRead": {
   "title": "Who\u2019s watching?",
   "lines": [],
   "code": null,
   "qr": null,
   "buttons": [
-   "Add account",
-   "Add a kid account",
-   "Watch as guest"
+   "Guest",
+   "Add a kid account"
   ],
-  "key": "###Add account|Add a kid account|Watch as guest",
+  "key": "###Guest|Add a kid account",
   "root": "YTLR-ACCOUNT-SELECTOR"
  },
- "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n13:03\n0:00\n10\n10\nYOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nBack to Home\nThis video didn't start\nYouTube did not start playing it. Check the connection, or sign in to YouTube if it keeps happening.\nTry again\nSign in\nHome",
+ "bodyText": "Big Buck Bunny (2008) [60fps 4K]\n13:25\n0:00\n10\n10\nYOUTUBE\nWho\u2019s watching?\nGuest\nAdd a kid account\nBack to Home\nThis video didn't start\nYouTube did not start playing it. Check the connection, or sign in to YouTube if it keeps happening.\nTry again\nSign in\nHome",
  "dom": [
   [
    12,
    "ytlr-tile-header-renderer",
-   "ytlr-tile-renderer:y",
+   "ytlr-tile-renderer:15",
    "ptYQ6c Eaookd Yovhdb yDUxac DC68Tc",
    "gridcell",
    "-1",
    "",
    "",
    "",
-   "313,870,167,167",
+   "403,870,167,167",
    ""
   ],
   [
    17,
    "yt-icon",
    "",
-   "VJuuuc hASs0c ieYpu xXbHle",
+   "I3JLLd hASs0c ieYpu xXbHle",
    "",
    "-1",
    "",
    "",
    "",
-   "364,870,66,66",
+   "453,870,66,66",
    ""
   ]
  ]

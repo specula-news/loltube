@@ -1,3 +1,8 @@
 {
- "pressed": "Watch as guest"
+ "pressed": null,
+ "buttons": [
+  "Guest",
+  "Add a kid account",
+  "Back to Home"
+ ]
 }
