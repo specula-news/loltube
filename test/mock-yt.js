@@ -386,28 +386,56 @@
 		]);
 		overlayStage().appendChild(dlg);
 	}
-	// Signed out at start: "Who's watching?" with Add account / Watch as guest.
+	// "Who's watching?" (as on a real TV in guest mode): your account, Add account, a kid account,
+	// Watch as guest. Like YouTube's tiles, these only answer to the remote (focus + OK), not clicks.
 	function accountSelector() {
 		let route = document.querySelector('yt-route');
 		if (!route) {
 			route = node('yt-route', { style: 'position:fixed;left:0;top:0;right:0;bottom:0;display:block;z-index:15;background:#000;color:#fff' });
 			document.body.appendChild(route);
 		}
-		const tileEl = (label) => {
+		const items = [];
+		const tileEl = (label, action) => {
 			const t = node('ytlr-tile-renderer', { role: 'button', tabindex: '-1', style: 'display:inline-block;width:150px;height:200px;margin:20px;background:#222' }, [
 				node('ytlr-thumbnail-details', { style: 'display:block;width:150px;height:150px;background:#555' }),
 				text(label),
 			]);
-			t.addEventListener('click', () => log.push({ pressed: label }));
+			t.addEventListener('click', () => log.push({ pressed: label, via: 'click' }));
+			t.__label = label;
+			t.__action = action;
+			items.push(t);
 			return t;
 		};
 		const guest = node('yt-button-container', { role: 'button', tabindex: '-1', style: 'display:inline-block;padding:10px;background:#333' }, [text('Watch as guest')]);
-		guest.addEventListener('click', () => {
-			log.push({ pressed: 'Watch as guest' });
-			page.remove();
-		});
-		const page = node('ytlr-account-selector', { style: 'display:block;padding:60px' }, [tileEl('Add account'), tileEl('Add a kid account'), node('div', {}, [guest])]);
+		guest.__label = 'Watch as guest';
+		guest.__action = () => page.remove();
+		const page = node('ytlr-account-selector', { style: 'display:block;padding:60px' }, [
+			text('You are in guest mode'),
+			tileEl('CHONK', () => {
+				page.remove();
+				window.ytcfg = { get: (k) => (k === 'LOGGED_IN' ? true : undefined) };
+			}),
+			tileEl('Add account', () => {}),
+			tileEl('Add a kid account', () => {}),
+			node('div', {}, [guest]),
+		]);
+		items.push(guest);
 		route.appendChild(page);
+		items[0].focus();
+		document.addEventListener('keydown', (ev) => {
+			if (!page.isConnected) return;
+			const i = items.indexOf(document.activeElement);
+			if (i < 0) return;
+			const tiles = items.length - 1;
+			if (ev.keyCode === 39 && i < tiles - 1) items[i + 1].focus();
+			else if (ev.keyCode === 37 && i > 0 && i < tiles) items[i - 1].focus();
+			else if (ev.keyCode === 40 && i < tiles) guest.focus();
+			else if (ev.keyCode === 38 && i === tiles) items[0].focus();
+			else if (ev.keyCode === 13) {
+				log.push({ pressed: items[i].__label, via: 'key' });
+				items[i].__action();
+			}
+		});
 	}
 	if (window.__mockLoggedOut) setTimeout(accountSelector, 600);
 	function signInPage() {

@@ -144,6 +144,8 @@ PLAYBACK = r"""
   r.ltStartedOk = !!(window.__loltube && window.__loltube.started);
   r.ltErrors = (window.__loltube && window.__loltube.errors) || [];
   r.ltOwn = document.documentElement.classList.contains('lt-own');
+  r.ltPressLog = (window.__ltPressLog || []).slice(-30);
+  try { r.ltCommands = window.__ltCommands ? window.__ltCommands('player') : null; } catch (e) { r.ltCommands = String(e); }
   r.ltPlayer = !!document.querySelector('.lt-player.lt-visible');
   r.ltStarted = !!document.querySelector('.lt-player.lt-pl-started');
   r.ltScreen = !!document.querySelector('.lt-screen.lt-visible');
@@ -181,7 +183,7 @@ PLAYBACK = r"""
 # presses YouTube's hidden one), like a person with the remote would.
 ANSWER = r"""
 (() => {
-  const want = ['Watch as guest'];
+  const want = [__LABEL__];
   const btns = Array.from(document.querySelectorAll('.lt-screen.lt-visible .lt-screen-buttons .lt-btn'));
   const b = btns.find((x) => want.indexOf(x.textContent.trim()) >= 0);
   if (!b || !b.__ltActivate) return JSON.stringify({ pressed: null, buttons: btns.map((x) => x.textContent.trim()) });
@@ -192,7 +194,12 @@ ANSWER = r"""
 
 
 def main():
-    expression = ANSWER if "--answer" in sys.argv else PLAYBACK if "--playback" in sys.argv else PROBE
+    if "--answer" in sys.argv:
+        i = sys.argv.index("--answer")
+        label = sys.argv[i + 1] if len(sys.argv) > i + 1 else "Watch as guest"
+        expression = ANSWER.replace("__LABEL__", json.dumps(label))
+    else:
+        expression = PLAYBACK if "--playback" in sys.argv else PROBE
     pages = []
     for _ in range(10):
         try:

@@ -21,6 +21,7 @@ import { createPlayer } from './player.js';
 import { createScreen, findInterrupt, keyToYouTube } from './screen.js';
 import { openSearch } from './search.js';
 import { installDragScroll } from './scroll.js';
+import { installHide } from './hide.js';
 import { openRowChooser, setHomeRow } from './rows.js';
 
 let home = null;
@@ -39,6 +40,7 @@ const own = () => !config.get('youtubeScreens');
 function applyOwn() {
 	document.documentElement.classList.toggle('lt-own', own());
 }
+
 
 function showHome(opts) {
 	const fromPlayer = mode === 'player' || (player && player.isOpen());
@@ -657,6 +659,7 @@ export function startApp() {
 	});
 	screen = createScreen({ home: () => showHome() });
 	applyOwn();
+	installHide(own);
 	config.onChange((key) => {
 		if (key !== 'youtubeScreens' && key !== '*') return;
 		applyOwn();

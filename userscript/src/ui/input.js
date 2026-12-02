@@ -58,6 +58,25 @@ const KEYNAMES = {
 
 const scopes = [];
 const passiveListeners = [];
+// Keys Loltube sends to YouTube on purpose (to answer its questions) pass straight through.
+let passCount = 0;
+let passUntil = 0;
+
+/** Lets the next n keys (key down + up) through to YouTube, for a short while. */
+export function passKeysToYouTube(n) {
+	passCount += n;
+	passUntil = Date.now() + 1500;
+}
+
+function passing(ev, up) {
+	if (!passCount) return false;
+	if (Date.now() > passUntil) {
+		passCount = 0;
+		return false;
+	}
+	if (up) passCount--;
+	return true;
+}
 let okDownAt = 0;
 let okTimer = null;
 let okLong = false;
@@ -115,7 +134,7 @@ function swallow(ev) {
 }
 
 function onKeyDown(ev) {
-	if (ev.__lt) return; // Loltube talking to YouTube
+	if (ev.__lt || passing(ev, false)) return; // Loltube talking to YouTube
 	let key = keyOf(ev);
 	if (!topScope()) {
 		if (key) {
@@ -164,7 +183,7 @@ function onKeyDown(ev) {
 }
 
 function onKeyUp(ev) {
-	if (ev.__lt) return;
+	if (ev.__lt || passing(ev, true)) return;
 	const key = keyOf(ev);
 	if (!topScope()) {
 		okDownAt = 0;

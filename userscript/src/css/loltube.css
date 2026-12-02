@@ -1580,24 +1580,14 @@
 html.lt-own body {
 	background: #000 !important;
 }
-html.lt-own body > *:not(#loltube-stage) {
-	visibility: hidden !important;
-}
-html.lt-own video,
-html.lt-own .ytp-caption-window-container,
-html.lt-own .ytp-caption-window-container *,
-html.lt-own .caption-window,
-html.lt-own .caption-window *,
-html.lt-own [class*='caption-window'],
-html.lt-own [class*='caption-window'] *,
-html.lt-own [class*='captions-text'],
-html.lt-own [class*='captions-text'] *,
-html.lt-own ytlr-captions-renderer,
-html.lt-own ytlr-captions-renderer * {
-	visibility: visible !important;
+/* Transparent, not hidden: YouTube keeps its keyboard focus (see ui/hide.js). Only the way
+   down to the video (data-lt-vpath, kept up to date by ui/hide.js) and the subtitles stay. */
+html.lt-own body > *:not(#loltube-stage):not([data-lt-vpath]),
+html.lt-own [data-lt-vpath] > *:not([data-lt-vpath]):not(video):not([data-lt-show]) {
+	opacity: 0 !important;
 }
 html.lt-own.lt-no-video video {
-	visibility: hidden !important;
+	opacity: 0 !important;
 }
 .lt-flip {
 	transform: scaleX(-1);
@@ -2287,83 +2277,37 @@ html.lt-own.lt-no-video video {
 	flex: none;
 	color: var(--text3);
 }
-.lt-sq-text {
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	direction: rtl;
-	text-align: left;
-	unicode-bidi: plaintext;
+.lt-sq-input {
+	flex: 1;
+	min-width: 0;
+	height: 100%;
+	background: transparent;
+	border: 0;
+	outline: 0;
+	padding: 0;
+	color: var(--text);
+	font: inherit;
+	font-size: 36px;
+	font-weight: 700;
+	-webkit-appearance: none;
+	appearance: none;
+	-webkit-user-select: text;
+	user-select: text;
 }
-.lt-sq.lt-empty .lt-sq-text::before {
-	content: 'Search YouTube';
+.lt-sq-input::placeholder {
 	color: var(--text3);
 	font-weight: 500;
 }
-.lt-sq-caret {
-	width: 3px;
-	height: 42px;
-	margin-left: 3px;
-	flex: none;
-	background: var(--accent);
-	animation: lt-blink 1s steps(1) infinite;
+.lt-sq-input::-webkit-search-cancel-button {
+	display: none;
 }
-@keyframes lt-blink {
-	50% {
-		opacity: 0;
-	}
+.lt-sq-hint {
+	margin: 12px 0 0 4px;
+	font-size: 22px;
+	color: var(--text3);
 }
-.lt-sq-input {
-	position: absolute;
-	left: 0;
-	top: 0;
-	width: 100%;
-	height: 100%;
-	opacity: 0;
-	border: 0;
-	padding: 0;
-	font-size: 16px;
-}
-.lt-kb {
-	display: flex;
-	flex-wrap: wrap;
-	margin: 26px -8px 0 0;
-}
-.lt-key {
-	width: 74px;
-	height: 66px;
-	margin: 0 8px 8px 0;
-	border-radius: 12px;
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	font-size: 32px;
-	font-weight: 700;
-	text-transform: uppercase;
-	color: var(--text2);
-	background: var(--surface);
-	border: 2px solid transparent;
-	cursor: pointer;
-	transition: background-color 0.1s, color 0.1s, transform 0.1s;
-}
-.lt-key-2 {
-	width: 156px;
-	font-size: 24px;
-	text-transform: none;
-}
-.lt-key-wide {
-	display: flex;
-	align-items: center;
-}
-.lt-key-icon {
-	width: 30px;
-	height: 30px;
-	margin-right: 8px;
-}
-.lt-key.lt-focus {
-	background: var(--accent);
-	color: var(--on-focus);
-	transform: scale(1.08);
+.lt-sq.lt-typing + .lt-sq-hint {
+	visibility: hidden;
 }
 .lt-ssug-title {
 	margin: 22px 0 8px;
@@ -2377,7 +2321,18 @@ html.lt-own.lt-no-video video {
 .lt-ssug {
 	flex: 1;
 	min-height: 0;
+	margin: 0 -10px 0 -20px;
+	padding: 4px 10px 20px 20px;
+}
+.lt-ssug-text {
 	overflow: hidden;
+	text-overflow: ellipsis;
+	font-weight: 700;
+	color: var(--text);
+}
+.lt-ssug-typed {
+	font-weight: 400;
+	color: var(--text3);
 }
 .lt-ssug-item {
 	display: flex;
@@ -2392,10 +2347,6 @@ html.lt-own.lt-no-video video {
 	white-space: nowrap;
 	overflow: hidden;
 	cursor: pointer;
-}
-.lt-ssug-item span {
-	overflow: hidden;
-	text-overflow: ellipsis;
 }
 .lt-ssug-icon {
 	width: 28px;
@@ -2503,15 +2454,6 @@ html.lt-own.lt-no-video video {
 	width: 520px;
 	padding: 36px 24px 20px 36px;
 }
-.lt-compact .lt-key {
-	width: 62px;
-	height: 56px;
-	font-size: 28px;
-}
-.lt-compact .lt-key-2 {
-	width: 132px;
-	font-size: 21px;
-}
 .lt-compact .lt-sres {
 	padding: 36px 30px 60px 32px;
 }
@@ -2527,7 +2469,7 @@ html.lt-own.lt-no-video video {
 	border-bottom: 1px solid var(--hairline);
 }
 .lt-portrait .lt-ssug {
-	display: none;
+	max-height: 380px;
 }
 
 /* ── Refresh card at the end of a row ───────────────────────────────────────── */

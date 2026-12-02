@@ -58,7 +58,7 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
 You never see YouTube's own TV screens: YouTube only decodes the video underneath, and Loltube draws the rest.
 
 - **Loltube player:** title and channel, a timeline with SponsorBlock segments, ±10 s (or your own jump), play/pause, next video, subtitles, speed, quality, repeat, video details, and an "Up next" row. When a video ends: *Up next* with a countdown (or turn autoplay off).
-- **Search** like Netflix (green button or the menu): a compact keyboard made for the remote, suggestions or your recent searches under it, and results that appear while you type. On a phone, tap the search box for the phone's own keyboard (and voice typing). After a video, Back takes you to the same search.
+- **Search** (green button or the menu) with the TV's or phone's own keyboard: suggestions appear while you type (like Netflix), your recent searches when the box is empty, and results on the right that update as you go. After a video, Back takes you to the same search.
 - **When YouTube asks something** (sign in with a code or QR code, "confirm you're not a bot", who's watching, an error), Loltube shows the question in its own style; its buttons press YouTube's.
 - **Sign in** from Settings › Account & search.
 - Settings › Developer can show YouTube's own screens again (for testing).
@@ -105,7 +105,6 @@ TizenBrew keeps Loltube up to date by itself.
 | **Back** | back to Home, then the menu, then *Exit?* | hides the controls, then back to Home |
 | **Red** or **Menu** | Settings | player settings |
 | **Green** | Search | back to Home |
-| In Search | ⌫ / Backspace deletes, Yellow deletes, Blue types a space, a keyboard's letters type | |
 | **Yellow / Blue** | | subtitles / quality |
 | ⏪ ⏩ ⏭ | | jump back / forward, next video |
 

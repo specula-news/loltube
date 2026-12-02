@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.view.KeyEvent
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import org.json.JSONArray
@@ -66,6 +67,19 @@ class Bridge(private val activity: MainActivity) {
 				val name = a.getString("name").replace(Regex("[^a-z0-9_]"), "")
 				val bytes = activity.assets.open("fonts/$name.ttf").use { it.readBytes() }
 				JSONObject().put("base64", Base64.encodeToString(bytes, Base64.NO_WRAP))
+			}
+			"key" -> {
+				// A remote key for the page: YouTube's hidden screens answer to it like to the remote.
+				val code = when (a.optString("key")) {
+					"ok" -> KeyEvent.KEYCODE_DPAD_CENTER
+					"up" -> KeyEvent.KEYCODE_DPAD_UP
+					"down" -> KeyEvent.KEYCODE_DPAD_DOWN
+					"left" -> KeyEvent.KEYCODE_DPAD_LEFT
+					"right" -> KeyEvent.KEYCODE_DPAD_RIGHT
+					else -> 0
+				}
+				if (code != 0) activity.runOnUiThread { activity.sendKeyToPage(code) }
+				null
 			}
 			"keepScreenOn" -> {
 				activity.runOnUiThread { activity.keepScreenOn(a.optBoolean("on")) }

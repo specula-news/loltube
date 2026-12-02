@@ -1,9 +1,12 @@
 // When YouTube needs you (sign in with a code / QR, "confirm you're not a bot", who's watching,
 // an error, a question), Loltube reads what YouTube put on its hidden screen and shows it in
 // Loltube's own style. Loltube's buttons press YouTube's buttons underneath.
+import * as yt from '../yt.js';
+import { nativeKey } from '../platform.js';
 import { h, icon, clear } from './dom.js';
 import { layer } from './stage.js';
-import { onActivate, setFocus } from './input.js';
+import { onActivate, setFocus, passKeysToYouTube } from './input.js';
+import { withYouTubeShown } from './hide.js';
 import { openScope } from './scope.js';
 
 const ACTION_ROLES = /^(button|link|option|menuitem|tab|checkbox|radio|switch)$/;
@@ -35,6 +38,10 @@ function shown(el) {
  *  2. Pages before YouTube starts: welcome, who's watching, sign in.
  */
 export function findInterrupt(context) {
+	return withYouTubeShown(() => findInterruptNow(context));
+}
+
+function findInterruptNow(context) {
 	if (!document.body) return null;
 	const dialogs = document.querySelectorAll('yt-unified-overlay-stage [role="dialog"], ytlr-overlay-section-renderer, [role="alertdialog"]');
 	for (let i = dialogs.length - 1; i >= 0; i--) {
@@ -86,7 +93,11 @@ function bgImage(cs) {
  * buttons. Our own CSS hides YouTube with visibility, so only display / opacity / size count here.
  */
 export function readYouTubeScreen(context) {
-	const target = findInterrupt(context);
+	return withYouTubeShown(() => readNow(context));
+}
+
+function readNow(context) {
+	const target = findInterruptNow(context);
 	if (!target) return null;
 	const vw = window.innerWidth || 1920;
 	const vh = window.innerHeight || 1080;
@@ -201,6 +212,7 @@ export function describe(snap, opts) {
 		lines,
 		code: code ? code.text : null,
 		qr: qr ? qr.src : null,
+		root: snap.root,
 		buttons: actions.slice(0, 12).map((a) => ({ text: a.text, el: a.el, pic: (a.images.find((i) => i.square) || {}).src || null, focused: snap.focused === a, selected: a.selected })),
 		key: [title && title.text, code && code.text, lines.join('|'), actions.map((a) => a.text).join('|')].join('#'),
 	};
@@ -250,11 +262,23 @@ export function pressYouTube(button) {
 	return true;
 }
 
-/** Sends a key to YouTube (Loltube's own key handling lets it through). */
+// What Loltube did to answer YouTube (the device test reads this; also handy from the console).
+const pressLog = (window.__ltPressLog = window.__ltPressLog || []);
+function log(msg) {
+	pressLog.push(Math.round(performance.now()) + ' ' + msg);
+	if (pressLog.length > 80) pressLog.shift();
+}
+
+/**
+ * Sends a remote key to YouTube. On Android the app types a real key into the page (YouTube
+ * treats it exactly like the remote); elsewhere Loltube makes a key event in the page.
+ */
 export function keyToYouTube(name) {
+	passKeysToYouTube(1);
+	if (nativeKey(name)) return 'native';
 	const codes = { ok: [13, 'Enter'], back: [27, 'Escape'], up: [38, 'ArrowUp'], down: [40, 'ArrowDown'], left: [37, 'ArrowLeft'], right: [39, 'ArrowRight'] };
 	const c = codes[name];
-	if (!c) return;
+	if (!c) return null;
 	const a = document.activeElement;
 	const target = a && a !== document.body && !(stageEl() && stageEl().contains(a)) ? a : document;
 	for (const type of ['keydown', 'keyup']) {
@@ -262,6 +286,7 @@ export function keyToYouTube(name) {
 		ev.__lt = true;
 		target.dispatchEvent(ev);
 	}
+	return 'event';
 }
 
 function youTubeFocus() {
@@ -271,33 +296,123 @@ function youTubeFocus() {
 	return z.length ? z[z.length - 1] : null;
 }
 
+const CMD_KEY = /^(onSelectCommand|command|navigationEndpoint|serviceEndpoint|onTap|onClickCommand|onSelect|endpoint)$/;
+const looksLikeCommand = (v) => v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).some((k) => /(Endpoint|Command)$/.test(k));
+
+/** The YouTube command behind a button, when YouTube keeps it on the element (best effort). */
+export function commandOf(el) {
+	let budget = 4000;
+	const seen = new Set();
+	function look(obj, depth) {
+		if (!obj || typeof obj !== 'object' || depth > 5 || budget-- <= 0 || seen.has(obj)) return null;
+		if ((typeof Node === 'function' && obj instanceof Node) || obj === window) return null;
+		seen.add(obj);
+		let keys;
+		try {
+			keys = Object.keys(obj);
+		} catch (e) {
+			return null;
+		}
+		for (const k of keys) {
+			let v;
+			try {
+				v = obj[k];
+			} catch (e) {
+				continue;
+			}
+			if (CMD_KEY.test(k) && looksLikeCommand(v)) return v;
+		}
+		for (const k of keys.slice(0, 60)) {
+			let v;
+			try {
+				v = obj[k];
+			} catch (e) {
+				continue;
+			}
+			if (v && typeof v === 'object') {
+				const r = look(v, depth + 1);
+				if (r) return r;
+			}
+		}
+		return null;
+	}
+	for (let e = el, i = 0; e && i < 3; e = e.parentElement, i++) {
+		for (const k of Object.keys(e)) {
+			const r = look(e[k], 0);
+			if (r) return r;
+		}
+	}
+	return null;
+}
+
 /**
- * Presses a YouTube button: first like a pointer, and if YouTube didn't react, the way its remote
- * does: arrows until YouTube's own focus is on that button, then OK.
+ * Presses a YouTube button the way the remote does: arrows until YouTube's own focus is on it,
+ * then OK. If that doesn't work: YouTube's command behind the button, then a pointer press.
+ * changed() tells when YouTube moved on.
  */
-export function activateYouTube(el, changed) {
-	pressYouTube(el);
+export function activateYouTube(el, changed, label) {
+	log('press "' + (label || el.tagName) + '"');
 	let steps = 0;
-	const step = () => {
-		if (changed() || !el.isConnected) return;
+	let lastFocus = null;
+	let stuck = 0;
+	const done = (how) => {
+		if (changed() || !el.isConnected) {
+			log('answered (' + how + ')');
+			return true;
+		}
+		return false;
+	};
+	const viaKeys = () => {
+		if (done('keys')) return;
 		const f = youTubeFocus();
 		if (f && (f === el || el.contains(f) || f.contains(el))) {
-			keyToYouTube('ok');
+			log('OK on it (' + keyToYouTube('ok') + ')');
+			setTimeout(() => done('ok') || viaCommand(), 1300);
 			return;
 		}
-		if (++steps > 10 || !f) {
-			keyToYouTube('ok');
+		if (!f || steps++ > 12 || stuck > 2) {
+			log(f ? 'the arrows don’t reach it' : 'no YouTube focus');
+			viaCommand();
 			return;
 		}
+		stuck = f === lastFocus ? stuck + 1 : 0;
+		lastFocus = f;
 		const a = f.getBoundingClientRect();
 		const b = el.getBoundingClientRect();
 		const dx = b.left + b.width / 2 - (a.left + a.width / 2);
 		const dy = b.top + b.height / 2 - (a.top + a.height / 2);
-		keyToYouTube(Math.abs(dy) > Math.abs(dx) * 0.6 && Math.abs(dy) > 4 ? (dy > 0 ? 'down' : 'up') : dx > 0 ? 'right' : 'left');
-		setTimeout(step, 220);
+		const dir = Math.abs(dy) > Math.abs(dx) * 0.6 && Math.abs(dy) > 4 ? (dy > 0 ? 'down' : 'up') : dx > 0 ? 'right' : 'left';
+		log(dir + ' (' + keyToYouTube(dir) + ')');
+		setTimeout(viaKeys, 280);
 	};
-	setTimeout(step, 700);
+	const viaCommand = () => {
+		if (done('keys')) return;
+		const cmd = commandOf(el);
+		if (cmd && yt.resolve(cmd)) {
+			log('command ' + Object.keys(cmd).join(','));
+			setTimeout(() => done('command') || viaPointer(), 1500);
+			return;
+		}
+		viaPointer();
+	};
+	const viaPointer = () => {
+		if (done('command')) return;
+		log('pointer');
+		pressYouTube(el);
+		setTimeout(() => done('pointer') || log('nothing worked'), 1500);
+	};
+	viaKeys();
 }
+
+// For the device test and the console: what each of YouTube's buttons would do.
+window.__ltCommands = (context) => {
+	const snap = readYouTubeScreen(context);
+	if (!snap) return null;
+	return snap.actions.map((a) => {
+		const c = commandOf(a.el);
+		return { text: a.text, tag: a.el.tagName.toLowerCase(), command: c ? JSON.stringify(c).slice(0, 160) : null, props: Object.keys(a.el).slice(0, 12) };
+	});
+};
 
 /**
  * The screen itself. ctl: { home() – back to Loltube Home }.
@@ -318,8 +433,12 @@ export function createScreen(ctl) {
 	let pressedAt = 0;
 	let seen = false;
 	let shownAt = 0;
+	let shownRoot = null;
+	let shownTitle = null;
 
 	function render(d) {
+		shownRoot = d.root || null;
+		shownTitle = d.title || '';
 		const focusedText = (() => {
 			const f = box.querySelector('.lt-focus');
 			return f ? f.getAttribute('data-text') : null;
@@ -347,8 +466,11 @@ export function createScreen(ctl) {
 			);
 			onActivate(el, () => {
 				pressedAt = Date.now();
-				const before = lastKey;
-				activateYouTube(b.el, () => lastKey !== before || !open);
+				// YouTube moved on: another screen, another question, or that button is gone. (Not just
+				// its focus moving: a focused account tile shows the e-mail too.)
+				const root = shownRoot;
+				const title = shownTitle;
+				activateYouTube(b.el, () => !open || shownRoot !== root || shownTitle !== title || !b.el.isConnected, b.text);
 			});
 			btns.appendChild(el);
 			if (!first) first = el;

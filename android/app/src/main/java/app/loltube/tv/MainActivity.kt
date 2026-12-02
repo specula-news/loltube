@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.TypedValue
 import android.view.Gravity
@@ -267,6 +268,7 @@ class MainActivity : ComponentActivity() {
 			.put("car", isCar())
 			.put("screenInches", (inches * 10).roundToInt() / 10.0)
 			.put("viewport", prefs.viewport)
+			.put("keys", true)
 			.put(
 				"prefs",
 				JSONObject()
@@ -357,6 +359,14 @@ class MainActivity : ComponentActivity() {
 	}
 
 	// ── Things the page asks for ─────────────────────────────────────────────────
+	/** Types a real remote key into the page (Loltube answering YouTube's hidden screens). */
+	fun sendKeyToPage(code: Int) {
+		if (!started) return
+		val now = SystemClock.uptimeMillis()
+		webView.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
+		webView.dispatchKeyEvent(KeyEvent(now, now + 40, KeyEvent.ACTION_UP, code, 0))
+	}
+
 	fun onScriptReady() {
 		main.postDelayed({ hideSplash() }, 400)
 	}

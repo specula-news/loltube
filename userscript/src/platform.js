@@ -121,6 +121,16 @@ export function exitApp() {
 	}
 }
 
+/**
+ * A real remote key (ok, up, down, left, right) for YouTube's hidden screens. Android only: the
+ * app types it into the page like the remote does. Returns false when it can't.
+ */
+export function nativeKey(name) {
+	if (!isAndroid || !nativeSettings.keys) return false;
+	send('key', { key: name });
+	return true;
+}
+
 /** Keeps the TV from going to its screensaver while a video plays. */
 export function keepScreenOn(on) {
 	send('keepScreenOn', { on: !!on });

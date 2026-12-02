@@ -1,7 +1,6 @@
-// Search, Netflix-style: a compact on-screen keyboard made for the remote on the left (letters and
-// numbers in a 6 × 6 grid, Space, Delete, Clear), suggestions or your recent searches under it,
-// and the results on the right, updating while you type. On phones, tapping the search box
-// brings up the phone's own keyboard (with voice typing). After a video, Back comes here again.
+// Search: the TV's (or phone's) own keyboard, with suggestions like Netflix while you type, and
+// results on the right that update as you go. When the search box is empty you see your recent
+// searches. After a video, Back comes here again.
 import * as config from '../config.js';
 import * as yt from '../yt.js';
 import { httpJson } from '../platform.js';
@@ -12,8 +11,8 @@ import { layer, getMetrics } from './stage.js';
 import { onActivate, setFocus, currentFocus } from './input.js';
 import { openScope } from './scope.js';
 
-const KEYS = 'abcdefghijklmnopqrstuvwxyz1234567890'.split('');
 const SEARCH_DELAY = 650;
+const SUGGEST_DELAY = 140;
 
 // Kept between visits: after a video you come back to the same search.
 const state = { query: '', results: [], resultsFor: null, focusKey: null };
@@ -26,7 +25,7 @@ function remember(q) {
 }
 
 /**
- * ctx: { play(card) – a video was picked (the search page closes; ctx.reopen brings it back),
+ * ctx: { play(card) – a video was picked (the search page closes; ctx brings it back afterwards),
  *        openCard(card) – a channel or playlist, onClose() }
  */
 export function openSearch(ctx) {
@@ -36,48 +35,36 @@ export function openSearch(ctx) {
 	root.appendChild(left);
 	root.appendChild(right);
 
-	// ── Search box (OK / tap: the phone's own keyboard) ──
-	const input = h('input', { class: 'lt-sq-input', type: 'text', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', enterkeyhint: 'search' });
-	const qText = h('span', { class: 'lt-sq-text' });
-	const box = h('div', { class: 'lt-f lt-sq', data: { key: 'box' } }, icon('search', 'lt-sq-icon'), qText, h('span', { class: 'lt-sq-caret' }), input);
-	onActivate(box, () => {
-		input.value = state.query;
-		input.focus();
-		try {
-			input.setSelectionRange(input.value.length, input.value.length);
-		} catch (e) {
-			/* ignore */
-		}
+	// ── The search box: OK opens the TV's / phone's keyboard ──
+	const input = h('input', {
+		class: 'lt-sq-input',
+		type: 'search',
+		spellcheck: 'false',
+		autocomplete: 'off',
+		autocapitalize: 'off',
+		enterkeyhint: 'search',
+		placeholder: 'Search YouTube',
 	});
+	const box = h('div', { class: 'lt-f lt-sq', data: { key: 'box' } }, icon('search', 'lt-sq-icon'), input);
+	const typeHint = h('div', { class: 'lt-sq-hint' }, 'OK opens the keyboard');
+	onActivate(box, () => startTyping());
 	input.addEventListener('input', () => setQuery(input.value));
 	input.addEventListener('keydown', (ev) => {
 		if (ev.keyCode === 13) {
+			// The keyboard's "Search" / "Done": run it now and go to the results.
 			ev.preventDefault();
 			input.blur();
-			runSearch(true);
+			runSearch(true, true);
 		}
 	});
-	input.addEventListener('blur', () => box.classList.remove('lt-typing'));
 	input.addEventListener('focus', () => box.classList.add('lt-typing'));
+	input.addEventListener('blur', () => box.classList.remove('lt-typing'));
 	left.appendChild(box);
+	left.appendChild(typeHint);
 
-	// ── The keyboard ──
-	const kb = h('div', { class: 'lt-kb' });
-	const key = (k, label, cls, fn) => {
-		const el = h('div', { class: 'lt-f lt-key' + (cls ? ' ' + cls : ''), data: { key: k } }, label);
-		onActivate(el, () => fn());
-		kb.appendChild(el);
-		return el;
-	};
-	key('space', h('span', { class: 'lt-key-wide' }, icon('space', 'lt-key-icon'), 'Space'), 'lt-key-2', () => type(' '));
-	key('del', h('span', { class: 'lt-key-wide' }, icon('backspace', 'lt-key-icon'), 'Delete'), 'lt-key-2', () => del());
-	key('clear', h('span', { class: 'lt-key-wide' }, 'Clear'), 'lt-key-2', () => setQuery(''));
-	for (const c of KEYS) key(c, c, '', () => type(c));
-	left.appendChild(kb);
-
-	// ── Suggestions / recent searches ──
+	// ── Suggestions (like Netflix) / recent searches ──
 	const sugTitle = h('div', { class: 'lt-ssug-title' });
-	const sugList = h('div', { class: 'lt-ssug' });
+	const sugList = h('div', { class: 'lt-ssug lt-scrolly' });
 	left.appendChild(sugTitle);
 	left.appendChild(sugList);
 
@@ -90,38 +77,42 @@ export function openSearch(ctx) {
 	let seq = 0;
 	let sugSeq = 0;
 
-	function type(c) {
-		setQuery(state.query + c);
+	function startTyping() {
+		setFocus(root, box);
+		input.value = state.query;
+		input.focus();
+		try {
+			input.setSelectionRange(input.value.length, input.value.length);
+		} catch (e) {
+			/* ignore */
+		}
 	}
-	function del() {
-		setQuery(state.query.slice(0, -1));
-	}
+
 	function setQuery(q) {
 		q = q.replace(/\s+/g, ' ').replace(/^\s+/, '').slice(0, 120);
 		if (q === state.query) return;
 		state.query = q;
-		drawQuery();
+		if (input.value !== q && document.activeElement !== input) input.value = q;
 		clearTimeout(searchTimer);
 		clearTimeout(sugTimer);
 		searchTimer = setTimeout(() => runSearch(false), SEARCH_DELAY);
-		sugTimer = setTimeout(loadSuggestions, 220);
-	}
-	function drawQuery() {
-		qText.textContent = state.query;
-		box.classList.toggle('lt-empty', !state.query);
-		if (document.activeElement !== input) input.value = state.query;
+		sugTimer = setTimeout(loadSuggestions, SUGGEST_DELAY);
 	}
 
 	// ── Suggestions ──
 	function drawSuggestions(title, list, kind) {
+		const q = state.query.trim().toLowerCase();
 		sugTitle.textContent = list.length ? title : '';
 		clear(sugList);
-		list.slice(0, getMetrics().compact ? 3 : 5).forEach((s) => {
-			const el = h('div', { class: 'lt-f lt-ssug-item', data: { key: 's:' + s } }, icon(kind === 'recent' ? 'history' : 'search', 'lt-ssug-icon'), h('span', null, s));
+		list.slice(0, getMetrics().compact ? 6 : 9).forEach((s) => {
+			// The part you already typed stays plain, the rest stands out (like Netflix).
+			const low = s.toLowerCase();
+			const label = kind === 'suggest' && q && low.indexOf(q) === 0 ? [h('span', { class: 'lt-ssug-typed' }, s.slice(0, q.length)), s.slice(q.length)] : [s];
+			const el = h('div', { class: 'lt-f lt-ssug-item', data: { key: 's:' + s } }, icon(kind === 'recent' ? 'history' : 'search', 'lt-ssug-icon'), h('span', { class: 'lt-ssug-text' }, label));
 			onActivate(el, () => {
 				state.query = s;
-				drawQuery();
-				runSearch(true);
+				input.value = s;
+				runSearch(true, true);
 			});
 			sugList.appendChild(el);
 		});
@@ -171,25 +162,29 @@ export function openSearch(ctx) {
 	function drawResults() {
 		clear(right);
 		const q = state.resultsFor || '';
-		right.appendChild(h('div', { class: 'lt-sres-head' }, state.results.length ? 'Results for “' + q + '”' : ''));
 		if (!state.results.length) {
 			drawMessage('info', 'Nothing found for “' + q + '”.');
 			return;
 		}
+		right.appendChild(h('div', { class: 'lt-sres-head' }, 'Results for “' + q + '”'));
 		const grid = h('div', { class: 'lt-sres-grid' });
 		state.results.forEach((c, i) => grid.appendChild(resultCard(c, i)));
 		right.appendChild(grid);
 	}
-	function runSearch(now) {
+	function runSearch(now, focusResults) {
 		clearTimeout(searchTimer);
 		const q = state.query.trim();
 		if (!q) {
 			state.results = [];
 			state.resultsFor = null;
-			drawMessage('search', 'Type with the keyboard on the left. Results show up here as you type.');
+			drawMessage('search', 'Type what you are looking for. Suggestions show up on the left, results here.');
 			return;
 		}
-		if (q === state.resultsFor && !now) return;
+		if (q === state.resultsFor && state.results.length) {
+			if (now) remember(q);
+			if (focusResults) focusFirstResult();
+			return;
+		}
 		const mine = ++seq;
 		if (!state.results.length || state.resultsFor !== q) drawMessage('', 'Searching…', true);
 		yt.search(q)
@@ -208,13 +203,17 @@ export function openSearch(ctx) {
 				state.resultsFor = q;
 				const hadFocus = right.contains(currentFocus(root));
 				drawResults();
-				if (hadFocus) setFocus(root, right.querySelector('.lt-scard') || keyEl('a'));
+				if (focusResults || hadFocus) focusFirstResult();
 				if (now) remember(q);
 			})
 			.catch((e) => {
 				if (mine !== seq || closed) return;
 				drawMessage('info', "Couldn't search right now" + (e && e.message ? ' (' + e.message + ')' : '') + '.');
 			});
+	}
+	function focusFirstResult() {
+		const first = right.querySelector('.lt-scard');
+		if (first) setFocus(root, first);
 	}
 
 	function pick(c) {
@@ -237,19 +236,16 @@ export function openSearch(ctx) {
 	const sc = openScope(root, {
 		name: 'search',
 		onKey(k, ev) {
-			// Leaving the search box: the phone's keyboard goes away.
+			// Leaving the search box (a keyboard's arrows): its keyboard goes away.
 			if (document.activeElement === input && (k === 'up' || k === 'down')) input.blur();
-			if (k === 'back' && ev && ev.keyCode === 8) {
-				// The Backspace key of a real keyboard deletes; the remote's Back closes.
-				del();
+			if (k === 'back' && ev && ev.keyCode === 8 && document.activeElement !== input) {
+				// A real keyboard's Backspace deletes; the remote's Back closes.
+				setQuery(state.query.slice(0, -1));
+				input.value = state.query;
 				return true;
 			}
-			if (k === 'yellow') {
-				del();
-				return true;
-			}
-			if (k === 'blue') {
-				type(' ');
+			if (k === 'back' && document.activeElement === input) {
+				input.blur();
 				return true;
 			}
 			if (k === 'green') {
@@ -260,7 +256,12 @@ export function openSearch(ctx) {
 		},
 		onBack: () => close(),
 	});
-	sc.scope.onChar = (c) => type(c.toLowerCase());
+	// Letters typed on a real keyboard while the box isn't active: start typing there.
+	sc.scope.onChar = (c) => {
+		startTyping();
+		setQuery(state.query + c);
+		input.value = state.query;
+	};
 
 	function close(keep) {
 		if (closed) return;
@@ -275,12 +276,13 @@ export function openSearch(ctx) {
 	}
 
 	// ── Start (or come back) ──
-	drawQuery();
+	input.value = state.query;
 	loadSuggestions();
 	if (state.resultsFor && state.resultsFor === state.query.trim() && state.results.length) drawResults();
 	else runSearch(false);
 	const again = state.focusKey && keyEl(state.focusKey);
-	sc.focus(again || keyEl('a'));
 	state.focusKey = null;
+	if (again) sc.focus(again);
+	else startTyping(); // a fresh search: the keyboard comes up right away
 	return { close: () => close() };
 }
