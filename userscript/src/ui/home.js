@@ -11,7 +11,7 @@ import { onActivate, setFocus, currentFocus } from './input.js';
 import { openScope } from './scope.js';
 import { visibleItems } from './menu.js';
 import { clockEl, logoEl, widgetConf, updateFloating } from './widgets.js';
-import { homeRowShown, rememberHomeRows } from './rows.js';
+import { homeRowShown, rememberHomeRows, wantedExtraRows } from './rows.js';
 
 const PAGE_TTL = 5 * 60 * 1000;
 
@@ -149,7 +149,9 @@ export function createHome(ctl) {
 	let heroEl = null;
 	function renderHero(rows) {
 		heroCards = [];
-		for (const r of rows) {
+		// YouTube's picks first; Loltube's own rows (New uploads…) sit right below anyway.
+		const src = rows.filter((r) => !r.extra).concat(rows.filter((r) => r.extra));
+		for (const r of src) {
 			for (const c of r.cards) {
 				if ((c.kind === 'video' || c.kind === 'live') && c.videoId && heroCards.length < config.get('heroCount')) heroCards.push(c);
 			}
@@ -416,6 +418,44 @@ export function createHome(ctl) {
 
 	let loadSeq = 0;
 	let pendingRowFocus = null; // { title } after a row's Refresh
+
+	const extrasKey = () => wantedExtraRows().map((x) => x.id).join(',');
+	/** Loltube's own Home rows (New uploads, Watch later…), each from its own YouTube page. */
+	async function loadExtraRows() {
+		const rowsOf = async (browseId, match) => {
+			const rows = extractPage(await yt.browse(browseId)).rows;
+			return match ? rows.filter((r) => match.test(r.title || '')) : rows;
+		};
+		const one = async (x) => {
+			let rows = [];
+			try {
+				rows = await rowsOf(x.browseId);
+			} catch (e) {
+				rows = [];
+			}
+			const count = (list) => list.reduce((n, r) => n + (r.shorts ? 0 : r.cards.length), 0);
+			if (!count(rows) && x.fallback) {
+				try {
+					rows = await rowsOf(x.fallback.browseId, x.fallback.match);
+				} catch (e) {
+					rows = [];
+				}
+			}
+			const cards = [];
+			const seen = {};
+			for (const r of rows) {
+				if (r.shorts) continue;
+				for (const c of r.cards) {
+					if (seen[c.key] || c.kind === 'channel') continue;
+					seen[c.key] = 1;
+					cards.push(c);
+				}
+			}
+			return cards.length ? { title: x.title, cards: cards.slice(0, 40), continuation: null, grid: false, extra: x.id } : null;
+		};
+		const got = await Promise.all(wantedExtraRows().map((x) => one(x).catch(() => null)));
+		return got.filter(Boolean);
+	}
 	/** quiet: keep the page on screen while it reloads (a row's Refresh). */
 	async function load(id, force, quiet) {
 		const m = menuItem(id) || (id === 'home' ? { id: 'home', page: { browseId: 'default' } } : null);
@@ -436,9 +476,13 @@ export function createHome(ctl) {
 				const ok = await yt.whenReady(30000);
 				if (!ok) throw new Error('YouTube did not start');
 			}
+			const home = id === 'home' && !pageDef.search;
+			const extras = home ? loadExtraRows() : null;
+			const key = home ? extrasKey() : '';
 			const resp = pageDef.search ? await yt.search(pageDef.search) : await yt.browse(pageDef.browseId, pageDef.params);
 			const data = extractPage(resp);
-			next = { status: 'ready', rows: data.rows, tabs: data.tabs, continuation: data.continuation, loadedAt: Date.now(), def: pageDef, title };
+			const rows = extras ? (await extras).concat(data.rows) : data.rows;
+			next = { status: 'ready', rows, tabs: data.tabs, continuation: data.continuation, loadedAt: Date.now(), def: pageDef, title, extras: key };
 		} catch (e) {
 			next = { status: 'error', rows: [], tabs: [], continuation: null, loadedAt: 0, error: e && e.message, def: pageDef, title };
 		}
@@ -868,6 +912,12 @@ export function createHome(ctl) {
 		},
 		refresh(opts) {
 			renderNav();
+			// Loltube's own rows switched on or off: Home needs those pages.
+			const hp = pages.home;
+			if (currentId === 'home' && hp && hp.status === 'ready' && (hp.extras || '') !== extrasKey()) {
+				if (opts && opts.content) pendingContentFocus = true;
+				load('home', true, true);
+			}
 			renderPage();
 			if (visible && sc) {
 				if (opts && opts.content) return focusContentStart();

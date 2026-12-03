@@ -57,3 +57,67 @@ export function installDragScroll() {
 	document.addEventListener('pointerup', onEnd, true);
 	document.addEventListener('pointercancel', onEnd, true);
 }
+
+// ── Scroll bars ──────────────────────────────────────────────────────────────────
+// A thin bar beside every list that is longer than its box (Settings, dialogs, search),
+// so you can see there is more further down and where you are. WebViews hide or fade
+// their own bars, so Loltube draws these itself.
+const boxes = [];
+
+export function updateScrollbar(box) {
+	if (!box) return;
+	let bar = box.__ltBar;
+	const host = box.isConnected ? box.offsetParent : null;
+	const range = box.scrollHeight - box.clientHeight;
+	if (!host || range < 4 || box.clientHeight < 120) {
+		if (bar) bar.style.display = 'none';
+		return;
+	}
+	if (!bar || bar.parentNode !== host) {
+		if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+		bar = document.createElement('div');
+		bar.className = 'lt-sbar';
+		bar.appendChild(document.createElement('div')).className = 'lt-sbar-thumb';
+		host.appendChild(bar);
+		box.__ltBar = bar;
+		if (boxes.indexOf(box) < 0) boxes.push(box);
+	}
+	const pad = 16;
+	const track = Math.max(40, box.clientHeight - 2 * pad);
+	const thumb = Math.max(44, Math.round((track * box.clientHeight) / box.scrollHeight));
+	const at = Math.round(((track - thumb) * Math.min(range, Math.max(0, box.scrollTop))) / range);
+	bar.style.display = 'block';
+	bar.style.left = box.offsetLeft + box.offsetWidth - 14 + 'px';
+	bar.style.top = box.offsetTop + pad + 'px';
+	bar.style.height = track + 'px';
+	const t = bar.firstChild;
+	t.style.height = thumb + 'px';
+	t.style.transform = 'translateY(' + at + 'px)';
+}
+
+function sweep() {
+	const stage = stageEl();
+	if (stage) {
+		const all = stage.querySelectorAll('.lt-scrolly');
+		for (let i = 0; i < all.length; i++) updateScrollbar(all[i]);
+	}
+	for (let i = boxes.length - 1; i >= 0; i--) {
+		const b = boxes[i];
+		if (b.isConnected) continue;
+		if (b.__ltBar && b.__ltBar.parentNode) b.__ltBar.parentNode.removeChild(b.__ltBar);
+		b.__ltBar = null;
+		boxes.splice(i, 1);
+	}
+}
+
+export function installScrollbars() {
+	document.addEventListener(
+		'scroll',
+		(ev) => {
+			const t = ev.target;
+			if (t && t.classList && t.classList.contains('lt-scrolly')) updateScrollbar(t);
+		},
+		true
+	);
+	setInterval(sweep, 600);
+}

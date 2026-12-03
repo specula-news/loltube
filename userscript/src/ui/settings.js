@@ -88,9 +88,9 @@ function sections() {
 				{
 					key: 'screenEdges',
 					label: 'Screen edges',
-					hint: 'Many TVs cut off the edges of the picture. More space keeps menus and buttons on the screen.',
+					hint: 'If your TV cuts off the edges of the picture, more space keeps menus and buttons on the screen.',
 					type: 'choice',
-					choices: [['auto', 'Automatic'], [0, 'None'], [2, 'Small (2%)'], [4, 'Medium (4%)'], [6, 'Large (6%)'], [8, 'Larger (8%)'], [10, 'Largest (10%)']],
+					choices: [[0, 'None'], [2, 'Small (2%)'], [4, 'Medium (4%)'], [6, 'Large (6%)'], [8, 'Larger (8%)'], [10, 'Largest (10%)']],
 				},
 				{ key: 'layoutMode', label: 'Layout', type: 'choice', choices: [['auto', 'Automatic'], ['tv', 'TV (wide)'], ['compact', 'Compact (small screens)']] },
 				{ key: 'touchControls', label: 'Touch buttons over videos', type: 'choice', choices: [['auto', 'When the screen is touch'], ['on', 'Always'], ['off', 'Never']] },

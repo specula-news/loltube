@@ -5,6 +5,8 @@
 //
 // Keys: up/down/left/right, ok, longok (OK held ~½ s), back, red/green/yellow/blue, playpause.
 
+import { updateScrollbar } from './scroll.js';
+
 const KEYMAP = {
 	37: 'left',
 	38: 'up',
@@ -305,9 +307,12 @@ function keepVisible(el) {
 	const b = box.getBoundingClientRect();
 	const r = el.getBoundingClientRect();
 	const scale = b.height ? box.clientHeight / b.height : 1;
-	const margin = 24;
+	// Keep what comes next in view too (about one more item), so you see what's below
+	// (or above) before you get there.
+	const margin = Math.max(24, Math.min(b.height * 0.3, r.height * 1.25 + 16));
 	if (r.top < b.top + margin) box.scrollTop -= (b.top + margin - r.top) * scale;
 	else if (r.bottom > b.bottom - margin) box.scrollTop += (r.bottom - (b.bottom - margin)) * scale;
+	updateScrollbar(box);
 }
 
 export function currentFocus(root) {

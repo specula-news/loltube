@@ -329,7 +329,28 @@ try {
 		const dragged = await page.evaluate(() => document.querySelector('.lt-set-side').scrollTop);
 		check('Settings sections scroll by dragging', dragged > 60, String(dragged));
 		await key(page, 'Escape'); // Back: from the options to the sections
-		for (let i = 0; i < 16; i++) await key(page, 'ArrowDown');
+		await page.evaluate(() => (document.querySelector('.lt-set-side').scrollTop = 0));
+		const bar = await page.evaluate(() => {
+			const b = document.querySelector('.lt-settings .lt-sbar');
+			return b ? { shown: getComputedStyle(b).display !== 'none', h: Math.round(b.getBoundingClientRect().height) } : null;
+		});
+		check('long Settings lists show a scroll bar', !!(bar && bar.shown && bar.h > 200), JSON.stringify(bar));
+		// Going down, the next section is already in view before you get there.
+		let ahead = [];
+		for (let i = 0; i < 12; i++) {
+			await key(page, 'ArrowDown');
+			ahead.push(
+				await page.evaluate(() => {
+					const f = document.querySelector('.lt-set-side .lt-focus');
+					const n = f.nextElementSibling;
+					if (!n) return true;
+					const box = document.querySelector('.lt-set-side').getBoundingClientRect();
+					return n.getBoundingClientRect().bottom <= box.bottom - 20;
+				})
+			);
+		}
+		check('▼ in a list keeps the next item in view', ahead.every(Boolean), JSON.stringify(ahead));
+		for (let i = 0; i < 4; i++) await key(page, 'ArrowDown');
 		await wait(page, 300);
 		const last = await page.evaluate(() => {
 			const f = document.querySelector('.lt-settings .lt-focus');
@@ -752,7 +773,12 @@ try {
 	console.log('Screen edges');
 	{
 		const native = { appVersion: 'test', tv: true, touch: false, car: false, screenInches: 0, viewport: 'device', prefs: {} };
-		const { page, context, errors } = await newPage(browser, { native, scale: SHOT_SCALE });
+		const plain = await newPage(browser, { native });
+		await wait(plain.page, 2000);
+		const edge0 = await plain.page.evaluate(() => getComputedStyle(document.getElementById('loltube-stage')).getPropertyValue('--safe-y').trim());
+		check('on a TV, Loltube uses the whole screen unless you ask for edges', edge0 === '0px' || edge0 === '0', edge0);
+		await plain.context.close();
+		const { page, context, errors } = await newPage(browser, { native, scale: SHOT_SCALE, config: { screenEdges: 6 } });
 		await wait(page, 2200);
 		await key(page, 'F1');
 		await wait(page, 400);
@@ -762,10 +788,55 @@ try {
 			const f = document.querySelector('.lt-settings .lt-focus');
 			const r = f.getBoundingClientRect();
 			const nav = document.querySelector('.lt-set-head').getBoundingClientRect();
-			return { text: f.textContent, bottom: Math.round(r.bottom), limit: Math.round(innerHeight * 0.96), head: Math.round(nav.top) };
+			return { text: f.textContent, bottom: Math.round(r.bottom), limit: Math.round(innerHeight * 0.94), head: Math.round(nav.top) };
 		});
-		check('on a TV the last Settings section stays clear of the bottom edge', /Updates/.test(e.text) && e.bottom <= e.limit && e.head >= Math.round(1080 * 0.03), JSON.stringify(e));
+		check('with Screen edges set, the last Settings section stays clear of the bottom edge', /Updates/.test(e.text) && e.bottom <= e.limit && e.head >= Math.round(1080 * 0.05), JSON.stringify(e));
 		await shot(page, '28-settings-tv-edges');
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 13. Loltube's own rows on Home: New uploads (and Watch later, Recently watched) ──
+	console.log('New uploads on Home');
+	{
+		const { page, context, errors } = await newPage(browser, { scale: SHOT_SCALE });
+		await wait(page, 2400);
+		const rowTitles = () => page.evaluate(() => Array.from(document.querySelectorAll('.lt-app .lt-row-title span:first-child')).map((e) => e.textContent));
+		const t1 = await rowTitles();
+		const firstRow = await page.evaluate(() => Array.from(document.querySelectorAll('.lt-app .lt-row[data-row] .lt-card:not(.lt-card-refresh)')).filter((c) => c.closest('.lt-row') === document.querySelector('.lt-app .lt-row[data-row]')).length);
+		check('Home starts with “New uploads” from your subscriptions', t1[0] === 'New uploads' && firstRow >= 10, JSON.stringify({ t1, firstRow }));
+		await page.evaluate(() => window.__loltube.app.ctl.chooseRows());
+		await wait(page, 300);
+		const labels = await page.evaluate(() => Array.from(document.querySelectorAll('.lt-dialog .lt-item-label')).map((e) => e.textContent));
+		check('the row chooser offers Loltube’s rows', ['New uploads', 'Watch later', 'Recently watched'].every((l) => labels.indexOf(l) >= 0), JSON.stringify(labels));
+		const press = (label) =>
+			page.evaluate((l) => {
+				const it = Array.from(document.querySelectorAll('.lt-dialog .lt-item')).find((e) => e.querySelector('.lt-item-label').textContent === l);
+				it.__ltActivate(it);
+			}, label);
+		await press('Watch later');
+		await press('New uploads');
+		await key(page, 'Escape');
+		await wait(page, 1500);
+		const t2 = await rowTitles();
+		check('rows switched on and off in the chooser follow on Home', t2[0] === 'Watch later' && t2.indexOf('New uploads') < 0, JSON.stringify(t2));
+		await shot(page, '29-home-watch-later');
+		// Shorts play in Loltube's normal player (like TizenTube), not YouTube's Shorts screen.
+		const short = await page.evaluate(() => {
+			const row = Array.from(document.querySelectorAll('.lt-app .lt-row')).find((r) => r.__row && r.__row.title === 'Shorts');
+			const card = row && row.querySelector('.lt-card:not(.lt-card-refresh)');
+			if (!card) return null;
+			card.__ltActivate(card);
+			return card.__card.videoId;
+		});
+		await wait(page, 900);
+		const sp = await page.evaluate((id) => ({
+			player: !!document.querySelector('.lt-player.lt-visible'),
+			watch: window.__mockLog.some((l) => l.resolve && l.resolve.watchEndpoint && l.resolve.watchEndpoint.videoId === id),
+			reel: window.__mockLog.some((l) => l.resolve && l.resolve.reelWatchEndpoint),
+			hash: location.hash,
+		}), short);
+		check('a Short plays in Loltube’s player', !!short && sp.player && sp.watch && !sp.reel, JSON.stringify(Object.assign({ short }, sp)));
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}

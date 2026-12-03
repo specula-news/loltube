@@ -44,9 +44,8 @@ function interfaceScale() {
 
 /** Space (%) kept free at the screen's edges: TVs often cut the edges of the picture off. */
 function edgePercent() {
-	const pref = config.get('screenEdges');
-	if (pref !== 'auto' && pref !== undefined && pref !== null) return Math.max(0, Math.min(15, Number(pref) || 0));
-	return nativeSettings.tv ? 4 : 0;
+	// 0 unless you ask for more (Settings › Screen & touch › Screen edges). An older "auto" means 0 too.
+	return Math.max(0, Math.min(15, Number(config.get('screenEdges')) || 0));
 }
 
 function measure() {

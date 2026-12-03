@@ -9,7 +9,7 @@ export const DEFAULTS = {
 
 	// ── Screen & touch (TVs, car screens, phones) ──
 	uiScale: 'auto', // 'auto' or a % (bigger = everything larger; car screens like ~130)
-	screenEdges: 'auto', // space kept free at the screen's edges, in %: 'auto' (TVs 4) or 0–10 (TVs cut the edges off)
+	screenEdges: 0, // space kept free at the screen's edges, in % (0–10), for TVs that cut the edges off
 	layoutMode: 'auto', // auto | tv | compact (narrow screens: icon-only menu, smaller banner)
 	touchControls: 'auto', // auto | on | off (big on-screen buttons over the video)
 
@@ -151,7 +151,9 @@ function merge(defaults, saved) {
 function load() {
 	try {
 		const raw = window.localStorage.getItem(KEY);
-		return merge(DEFAULTS, raw ? JSON.parse(raw) : null);
+		const d = merge(DEFAULTS, raw ? JSON.parse(raw) : null);
+		if (d.screenEdges === 'auto') d.screenEdges = 0; // "Automatic" (4% on TVs) is gone: none unless you choose
+		return d;
 	} catch (e) {
 		return clone(DEFAULTS);
 	}

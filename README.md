@@ -46,6 +46,7 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
 - **Rows:** pick which rows Home shows (Settings › Home & cards › Rows on Home, or hold OK on a card), for example only *Recently uploaded* and *Recommended*, and keep rows YouTube adds later away. Hold OK on a card to move its row up or down.
 - **Refresh** at the end of every row: seen them all? It gets new videos and takes you back to the start of the row.
 - **Previews:** stay on a card for a few seconds and it starts playing, without sound, behind Home (like Netflix). Press OK and it carries on from there with sound. Turn it off, change the wait or keep the sound in Settings › Home & cards.
+- **New uploads** on Home: the newest videos from the channels you subscribe to, as the first row. Loltube can add *Watch later* and *Recently watched* rows too; switch each on or off in Rows on Home.
 - Rows such as *Recommended* and *Recently uploaded* come from your YouTube account, so they show up once you're signed in (Settings › Account & search).
 
 ### The YouTube part (like TizenTube)
@@ -60,6 +61,7 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
 You never see YouTube's own TV screens: YouTube only decodes the video underneath, and Loltube draws the rest.
 
 - **Loltube player:** title and channel, a timeline with SponsorBlock segments, ±10 s (or your own jump), play/pause, next video, subtitles, speed, quality, repeat, video details, and an "Up next" row. When a video ends: *Up next* with a countdown (or turn autoplay off).
+- **Shorts** play in the same Loltube player as other videos (the way TizenTube does it), not in YouTube's Shorts screen.
 - **Search** (green button or the menu) with the TV's or phone's own keyboard: suggestions appear while you type (like Netflix), your recent searches when the box is empty, and results on the right that update as you go. After a video, Back takes you to the same search.
 - **When YouTube asks something** (sign in with a code or QR code, "confirm you're not a bot", who's watching, an error), Loltube shows the question in its own style; its buttons press YouTube's. If a button doesn't get through, **Answer on YouTube's screen** shows YouTube's own screen for that one question: answer it with the remote there and Loltube comes back by itself (or press green).
 - **Sign in** from Settings › Account & search.
@@ -73,7 +75,8 @@ The **Jellyfin** menu item downloads, updates or opens [Lolish's Project](https:
 
 - Fills any screen shape: 16:9 TVs, wide car screens, tablets and phones in portrait.
 - **Interface size** (Settings › Screen & touch) makes everything bigger for small screens; *Automatic* picks a bigger size on car units and phones.
-- **Screen edges** (Settings › Screen & touch): many TVs cut off the edges of the picture (overscan). On TVs Loltube keeps 4% clear by itself, so menus and Settings aren't hidden under the frame; pick *None* or 2–10% to suit your TV.
+- **Screen edges** (Settings › Screen & touch): Loltube uses the whole screen. If your TV cuts off the edges of the picture (overscan), keep 2–10% clear so menus and Settings aren't hidden under the frame.
+- Long lists (Settings, choices, search) show a scroll bar, and moving down keeps the next item in view, so you see what's coming.
 - **Compact layout** for narrow screens: icon-only menu, smaller banner.
 - **Touch:** tap cards and menu items, swipe rows sideways and the page up and down; in the player, tap to show or hide the controls and double-tap the left or right side to jump back or forward.
 - Screen orientation: automatic, landscape or portrait.
@@ -118,7 +121,7 @@ TizenBrew keeps Loltube up to date by itself.
 | Look | Theme, accent and background colors, font, italic titles, text size, rounded corners, artwork glow, blur, animations, clock |
 | Screen & touch | Interface size, screen edges (overscan), layout (automatic / TV / compact), touch buttons, picture mode (4K / Full HD / this screen), orientation, which TV to identify as |
 | Menu & icons | Menu on top or left, menu size, icon size, names next to icons, menu items, reset |
-| Home & cards | Banner (height, speed, how many videos), card size, selected card zoom, row title size, what cards show, rows on Home, Refresh card, previews (on/off, wait, sound), row order |
+| Home & cards | Banner (height, speed, how many videos), card size, selected card zoom, row title size, what cards show, rows on Home (YouTube's rows plus New uploads, Watch later, Recently watched), Refresh card, previews (on/off, wait, sound), row order |
 | Layout editor | Move & resize on screen, show or hide each widget, reset |
 | Ad blocking | Ads, Shorts, paid promotion, shopping, sign-in reminders, end cards, "Are you still watching?" |
 | SponsorBlock | On/off, notifications, timeline markers, each category: skip / only show / off |

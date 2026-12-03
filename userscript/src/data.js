@@ -133,6 +133,20 @@ function tileFromVideoRenderer(v) {
 }
 
 /** One card from one YouTube item, or null for things Loltube doesn't show (ads, spacers…). */
+/** The video id in a Shorts command (reelWatchEndpoint, wherever it sits). */
+function reelVideoId(node, depth) {
+	if (!node || typeof node !== 'object' || depth > 6) return null;
+	if (node.reelWatchEndpoint && node.reelWatchEndpoint.videoId) return node.reelWatchEndpoint.videoId;
+	for (const k in node) {
+		const v = node[k];
+		if (v && typeof v === 'object') {
+			const id = reelVideoId(v, depth + 1);
+			if (id) return id;
+		}
+	}
+	return null;
+}
+
 export function normalizeItem(item) {
 	if (!item || typeof item !== 'object') return null;
 	let card = null;
@@ -141,6 +155,16 @@ export function normalizeItem(item) {
 	else if (item.gridVideoRenderer) card = tileFromVideoRenderer(item.gridVideoRenderer);
 	else if (item.videoRenderer) card = tileFromVideoRenderer(item.videoRenderer);
 	else if (item.compactVideoRenderer) card = tileFromVideoRenderer(item.compactVideoRenderer);
+	if (card && card.kind === 'short') {
+		// Shorts play in the normal player, the way TizenTube does it: YouTube's own Shorts
+		// screen often doesn't open on TVs (and it isn't Loltube's).
+		const id = reelVideoId(card.command, 0) || card.videoId || card.id;
+		if (id) {
+			card.shortCommand = card.command;
+			card.command = { watchEndpoint: { videoId: id } };
+			card.videoId = id;
+		}
+	}
 	if (!card || !card.command || !card.title) return null;
 	if (!card.thumb && card.videoId) card.thumb = 'https://i.ytimg.com/vi/' + card.videoId + '/hqdefault.jpg';
 	card.raw = item;

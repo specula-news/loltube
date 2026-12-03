@@ -2588,3 +2588,23 @@ html.lt-own.lt-no-video video {
 	background: transparent;
 	border-color: transparent;
 }
+
+/* ── Scroll bars beside long lists (ui/scroll.js) ───────────────────────────────── */
+.lt-sbar {
+	position: absolute;
+	width: 6px;
+	border-radius: 3px;
+	background: var(--hairline);
+	pointer-events: none;
+	z-index: 3;
+}
+.lt-sbar-thumb {
+	width: 100%;
+	border-radius: 3px;
+	background: var(--accent);
+	opacity: 0.9;
+	transition: transform 0.15s;
+}
+.lt-theme-noanim .lt-sbar-thumb {
+	transition: none;
+}

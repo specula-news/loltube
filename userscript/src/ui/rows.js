@@ -6,13 +6,36 @@ import { openDialog } from './dialog.js';
 const MAX_KNOWN = 40;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
+/**
+ * Rows Loltube adds to Home itself, from other YouTube pages (YouTube's own Home has no
+ * "new uploads" row). on: shown until you hide it. fallback: where to look when the page
+ * itself has nothing (a row of another page whose title matches).
+ */
+export const EXTRA_ROWS = [
+	{ id: 'new', title: 'New uploads', browseId: 'FEsubscriptions', hint: 'The newest videos from the channels you subscribe to', on: true },
+	{ id: 'later', title: 'Watch later', browseId: 'VLWL', fallback: { browseId: 'FEmy_youtube', match: /later/i }, hint: 'Your Watch later list', on: false },
+	{ id: 'history', title: 'Recently watched', browseId: 'FEhistory', hint: 'What you watched last', on: false },
+];
+
+export function extraRow(title) {
+	for (const x of EXTRA_ROWS) if (x.title === title) return x;
+	return null;
+}
+
 /** Is this row shown on Loltube Home? */
 export function homeRowShown(title) {
 	const t = title || '';
 	const choice = config.get('rowChoice') || {};
 	if (own(choice, t)) return !!choice[t];
 	if (t && (config.get('hiddenRows') || []).indexOf(t) >= 0) return false;
+	const x = extraRow(t);
+	if (x) return x.on;
 	return config.get('newRows') !== false;
+}
+
+/** Loltube's own rows that Home should load right now. */
+export function wantedExtraRows() {
+	return EXTRA_ROWS.filter((x) => homeRowShown(x.title));
 }
 
 /** Remembers the rows Home had, so the chooser can list them even before Home loads. */
@@ -37,11 +60,14 @@ export function setHomeRow(title, shown) {
 /** The "Rows on Home" chooser. current: the titles Home shows right now (in order). */
 export function openRowChooser(current, onClose) {
 	const titles = [];
-	for (const t of (current || []).concat(config.get('knownHomeRows') || [])) if (titles.indexOf(t) < 0) titles.push(t);
+	const extras = EXTRA_ROWS.map((x) => x.title);
+	for (const t of extras.concat(current || [], config.get('knownHomeRows') || [])) if (titles.indexOf(t) < 0) titles.push(t);
+	const fromYouTube = titles.filter((t) => extras.indexOf(t) < 0);
 	let d = null;
 	const items = () => {
 		const list = titles.map((t) => ({
 			label: t || 'Row without a name',
+			hint: extraRow(t) ? extraRow(t).hint : undefined,
 			selected: homeRowShown(t),
 			keep: true,
 			onSelect: () => {
@@ -94,9 +120,9 @@ export function openRowChooser(current, onClose) {
 	d = openDialog({
 		title: 'Rows on Home',
 		icon: 'home',
-		subtitle: titles.length
+		subtitle: fromYouTube.length
 			? 'OK shows or hides a row.'
-			: 'Home has no rows yet. Rows like “Recommended” and “Recently uploaded” come from your YouTube account: sign in first (Settings › Account & search).',
+			: 'OK shows or hides a row. More rows, like “Recommended” and “Recently uploaded”, come from your YouTube account once you’re signed in (Settings › Account & search).',
 		items: items(),
 		wide: true,
 		onClose,

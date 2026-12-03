@@ -20,7 +20,7 @@ import { checkUpdatesOnStart } from './updates.js';
 import { createPlayer } from './player.js';
 import { createScreen, findInterrupt, keyToYouTube } from './screen.js';
 import { openSearch } from './search.js';
-import { installDragScroll } from './scroll.js';
+import { installDragScroll, installScrollbars } from './scroll.js';
 import { installHide } from './hide.js';
 import { openRowChooser, setHomeRow } from './rows.js';
 
@@ -768,6 +768,7 @@ export function startApp() {
 	loadFonts();
 	installInput();
 	installDragScroll();
+	installScrollbars();
 	home = createHome(ctl);
 	player = createPlayer({
 		play: (card) => ctl.openCard(card),
