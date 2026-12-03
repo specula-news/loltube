@@ -1,3 +1,9 @@
 {
- "pressed": "Watch as guest"
+ "pressed": null,
+ "buttons": [
+  "More options",
+  "Terms & Privacy",
+  "Answer on YouTube\u2019s screen",
+  "Back to Home"
+ ]
 }
