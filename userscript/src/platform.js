@@ -21,6 +21,33 @@ export const platformName = isAndroid ? 'Android TV' : isTizen ? 'Samsung TV' : 
 /** Settings the Android app put in the page before Loltube started (user agent, 4K mode…). */
 export const nativeSettings = window.__LOLTUBE_NATIVE__ || {};
 
+// The app's own storage (Android SharedPreferences, written to disk at once). The page's localStorage
+// can be lost: the TV kills the app before the WebView writes it to disk, or YouTube's own script
+// clears it (guest mode, its sign-out). Sign-in and settings are kept in both places, and read back
+// from the app when the page's copy is gone.
+const keeps = !!(native && typeof native.kept === 'function' && typeof native.keep === 'function');
+
+/** A value kept by the app (null when there is none, or outside the Android app). */
+export function keptGet(key) {
+	if (!keeps) return null;
+	try {
+		const v = native.kept(String(key));
+		return v === undefined ? null : v;
+	} catch (e) {
+		return null;
+	}
+}
+
+/** Keeps a value in the app (null removes it). Does nothing outside the Android app. */
+export function keptSet(key, value) {
+	if (!keeps) return;
+	try {
+		native.keep(String(key), value == null ? null : String(value));
+	} catch (e) {
+		/* the app is too old for this: the page's own storage still has it */
+	}
+}
+
 window.__loltubeBridge = {
 	resolve(id, ok, json) {
 		const p = pending[id];

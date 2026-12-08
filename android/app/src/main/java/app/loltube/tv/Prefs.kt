@@ -10,6 +10,17 @@ import android.content.SharedPreferences
 class Prefs(context: Context, private val isTv: Boolean) {
 	private val sp: SharedPreferences = context.getSharedPreferences("loltube", Context.MODE_PRIVATE)
 
+	/** Copies of the page's sign-in and settings (see platform.js keptGet / keptSet): written to disk at once. */
+	private val keptStore: SharedPreferences = context.getSharedPreferences("loltube_kept", Context.MODE_PRIVATE)
+
+	fun kept(key: String): String? = keptStore.getString(key, null)
+
+	fun keep(key: String, value: String?) {
+		val e = keptStore.edit()
+		if (value == null) e.remove(key) else e.putString(key, value)
+		e.commit() // not apply(): a TV may kill the app right after signing in
+	}
+
 	/** "4k" (YouTube offers 4K), "hd" (lays YouTube out as 1080p) or "device" (the screen as it is). */
 	var viewport: String
 		get() = sp.getString(KEY_VIEWPORT, null) ?: if (isTv) "4k" else "device"

@@ -84,6 +84,7 @@ async function newPage(browser, opts) {
 		route.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([q, [q + ' documentary', q + ' x launch', q + ' sounds']]) });
 	});
 	const page = await context.newPage();
+	if (opts.pre) await page.addInitScript(opts.pre); // before Loltube (e.g. a stand-in for the Android app)
 	const errors = [];
 	page.on('pageerror', (e) => errors.push(e.message));
 	page.on('console', (m) => {
@@ -95,9 +96,10 @@ async function newPage(browser, opts) {
 		if (cfg.boot) window.__mockBoot = cfg.boot;
 		if (cfg.wrap) window.__mockWrap = true;
 		if (cfg.loggedOut) window.__mockLoggedOut = true;
+		if (cfg.welcome) window.__mockWelcome = true;
 		if (cfg.blocked) window.__mockBlocked = true;
 		if (cfg.native) window.__LOLTUBE_NATIVE__ = cfg.native;
-	}, { config: opts.config || null, boot: opts.boot || null, wrap: !!opts.wrap, loggedOut: !!opts.loggedOut, blocked: !!opts.blocked, native: opts.native || null });
+	}, { config: opts.config || null, boot: opts.boot || null, wrap: !!opts.wrap, loggedOut: !!opts.loggedOut, welcome: !!opts.welcome, blocked: !!opts.blocked, native: opts.native || null });
 	// Out of sight: transparent or hidden, itself or through a parent.
 	await page.addInitScript(() => {
 		window.__gone = (el) => {
@@ -776,7 +778,7 @@ try {
 				homeOpaque: getComputedStyle(document.querySelector('.lt-app')).backgroundColor !== 'rgba(0, 0, 0, 0)',
 			};
 		});
-		check('a card that stays selected plays a muted preview in a box next to it', p.box && p.playing && p.muted && p.inBox && p.above && p.cardFree && p.homeOpaque && /watch/.test(p.hash), JSON.stringify(p));
+		check('a card that stays selected plays a preview with sound in a box next to it', p.box && p.playing && !p.muted && p.inBox && p.above && p.cardFree && p.homeOpaque && /watch/.test(p.hash), JSON.stringify(p));
 		await shot(page, '27-preview');
 		const resolves = await page.evaluate(() => window.__mockLog.filter((l) => l.resolve && l.resolve.watchEndpoint).length);
 		const t0 = await page.evaluate(() => document.querySelector('#mock-player video').currentTime);
@@ -930,6 +932,71 @@ try {
 		await wait(page, 600);
 		check('YouTube’s requests carry Loltube’s sign-in', auth === 'Bearer tok-abc', String(auth));
 		await shot(page, '31-signed-in-home');
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 14a. YouTube's welcome screen ("Sign in with Google", only "More options"): Loltube goes past it by itself ──
+	console.log('YouTube’s welcome screen');
+	{
+		const { page, context, errors } = await newPage(browser, { loggedOut: true, welcome: true });
+		await wait(page, 9000);
+		const w = await page.evaluate(() => ({
+			welcome: !!document.querySelector('ytlr-welcome'),
+			pressed: window.__mockLog.filter((l) => l.pressed).map((l) => l.pressed + '/' + l.via),
+			screen: !!document.querySelector('.lt-screen.lt-visible'),
+			rows: Array.from(document.querySelectorAll('.lt-app .lt-row-title span:first-child')).map((e) => e.textContent),
+			signInCard: !!document.querySelector('.lt-card-signin'),
+		}));
+		check('“More options”, then “Watch as guest”, by itself', !w.welcome && w.pressed.indexOf('More options/key') >= 0 && w.pressed.indexOf('Watch as guest/key') >= 0, JSON.stringify(w));
+		check('no YouTube sign-in screen left; Loltube’s own sign-in is offered on Home', !w.screen && w.signInCard, JSON.stringify(w));
+		await shot(page, '29-welcome-passed');
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 14b. The sign-in and settings stay when the page's storage is lost (TV killed the app, YouTube cleared it) ──
+	console.log('Sign-in kept by the app');
+	{
+		// A stand-in for the Android app's own storage (SharedPreferences): kept across page loads, apart from localStorage.
+		const pre = () => {
+			const S = JSON.parse(sessionStorage.getItem('__kept') || '{}');
+			window.LoltubeAndroid = {
+				kept: (k) => (k in S ? S[k] : null),
+				keep: (k, v) => {
+					if (v == null) delete S[k];
+					else S[k] = v;
+					sessionStorage.setItem('__kept', JSON.stringify(S));
+				},
+			};
+		};
+		const { page, context, errors } = await newPage(browser, { loggedOut: true, pre });
+		await context.route('https://www.youtube.com/o/oauth2/**', (route) =>
+			route.fulfill({ contentType: 'application/json', body: JSON.stringify(/token/.test(route.request().url()) ? { access_token: 'tok-renewed', expires_in: 3600 } : {}) })
+		);
+		// Signed in earlier, then the page's storage was wiped: only the app's copy is left.
+		await page.evaluate(() => {
+			sessionStorage.setItem('__kept', JSON.stringify({
+				'loltube-auth': JSON.stringify({ access: 'tok-old', refresh: 'ref-kept', expires: 1, account: { name: 'Ermin Test', handle: '@ermin', photo: null } }),
+				'loltube-config': JSON.stringify({ theme: 'purple' }),
+			}));
+			localStorage.clear();
+		});
+		await page.reload();
+		await wait(page, 4200);
+		const k1 = await page.evaluate(() => ({
+			page: JSON.parse(localStorage.getItem('loltube-auth') || 'null'),
+			theme: (JSON.parse(localStorage.getItem('loltube-config') || '{}') || {}).theme,
+			signInCard: !!document.querySelector('.lt-card-signin'),
+		}));
+		check('signed in again from the app’s copy after the page lost it', k1.page && k1.page.refresh === 'ref-kept' && !k1.signInCard, JSON.stringify(k1));
+		check('settings come back from the app’s copy too', k1.theme === 'purple', JSON.stringify(k1));
+		const k2 = await page.evaluate(() => {
+			const before = window.__loltube.auth.signedIn();
+			window.__loltube.auth.signOut();
+			return { before, after: window.__loltube.auth.signedIn(), kept: JSON.parse(sessionStorage.getItem('__kept') || '{}')['loltube-auth'] || null };
+		});
+		check('signing out also removes the app’s copy', k2.before && !k2.after && k2.kept === null, JSON.stringify(k2));
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}

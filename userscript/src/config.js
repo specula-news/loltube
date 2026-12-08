@@ -1,6 +1,8 @@
 // Loltube settings: stored in the TV's localStorage for youtube.com, so they survive app restarts.
 // Every setting has a default here; the settings page (ui/settings.js) edits them.
 
+import { keptGet, keptSet } from './platform.js';
+
 const KEY = 'loltube-config';
 
 export const DEFAULTS = {
@@ -55,7 +57,8 @@ export const DEFAULTS = {
 	previews: true, // a card that stays selected plays a preview behind Home
 	previewDelay: 3, // seconds
 	previewOpen: 15, // seconds of preview before it opens in the player (0 = stays a preview)
-	previewSound: false,
+	previewSound: true, // previews play with sound (Settings › Home & cards › Sound in previews)
+	previewSoundV: 0, // 1 once sound was switched on for everyone who had it off from the old default
 	rowOrder: [], // row titles moved up/down by the user
 
 	// ── Floating widgets (Layout editor) ──
@@ -160,8 +163,20 @@ function merge(defaults, saved) {
 
 function load() {
 	try {
-		const raw = window.localStorage.getItem(KEY);
+		let raw = null;
+		try {
+			raw = window.localStorage.getItem(KEY);
+		} catch (e) {
+			/* storage blocked */
+		}
+		if (!raw) raw = keptGet(KEY); // the page lost its copy: the app's
+		else if (!keptGet(KEY)) keptSet(KEY, raw);
 		const d = merge(DEFAULTS, raw ? JSON.parse(raw) : null);
+		if (d.previewSoundV !== 1) {
+			// The old default was "no sound": switch it on once; turning it off afterwards is kept.
+			d.previewSound = true;
+			d.previewSoundV = 1;
+		}
 		if (d.screenEdges === 'auto') d.screenEdges = 0; // "Automatic" (4% on TVs) is gone: none unless you choose
 		if (d.widgets && d.widgets.logo) d.widgets.logo = { x: null, y: null, scale: 100, hidden: false }; // the logo can't be moved any more
 		return d;
@@ -171,11 +186,13 @@ function load() {
 }
 
 function save() {
+	const raw = JSON.stringify(data);
 	try {
-		window.localStorage.setItem(KEY, JSON.stringify(data));
+		window.localStorage.setItem(KEY, raw);
 	} catch (e) {
-		/* storage full or blocked: keep the in-memory copy */
+		/* storage full or blocked: the app's copy below still keeps it */
 	}
+	keptSet(KEY, raw);
 }
 
 /** Reads a setting (objects are returned as copies, so callers can't change them by accident). */
@@ -209,6 +226,41 @@ export function onChange(fn) {
 		const i = listeners.indexOf(fn);
 		if (i >= 0) listeners.splice(i, 1);
 	};
+}
+
+/**
+ * The parts you can put back to default one by one (Settings › Updates & about › Reset to default).
+ * Every setting belongs to one part, so resetting the Look never touches your sizes, menu or buttons.
+ */
+export const RESET_GROUPS = [
+	{ id: 'look', label: 'Look', hint: 'Theme, colours, fonts, corners, animations, glow, the clock', icon: 'cat_palette',
+		keys: ['theme', 'customAccent', 'customBg', 'font', 'displayFont', 'corners', 'animations', 'glow', 'blur', 'clock', 'clock24h', 'clockOverYouTube'] },
+	{ id: 'sizes', label: 'Sizes', hint: 'Screen size and edges, text, menu, icons, banner, cards, row titles, zoom', icon: 'aspect',
+		keys: ['uiScale', 'screenEdges', 'layoutMode', 'touchControls', 'textScale', 'menuScale', 'iconScale', 'heroScale', 'cardScale', 'rowTitleScale', 'focusZoom'] },
+	{ id: 'menu', label: 'Menu', hint: 'Order, names, icons and hidden items; on top or on the left; labels', icon: 'sort',
+		keys: ['menuPosition', 'menuLabels', 'menu'] },
+	{ id: 'layout', label: 'Layout editor', hint: 'Where the clock, notifications and badges sit, and their size', icon: 'tune',
+		keys: ['widgets'] },
+	{ id: 'home', label: 'Home & cards', hint: 'Banner, rows and their order, card details, previews', icon: 'home',
+		keys: ['hero', 'heroSeconds', 'heroCount', 'cardTitles', 'cardChannel', 'cardDuration', 'cardProgress', 'hiddenRows', 'rowChoice', 'newRows', 'knownHomeRows', 'rowRefresh', 'previews', 'previewDelay', 'previewOpen', 'previewSound', 'rowOrder'] },
+	{ id: 'buttons', label: 'Player buttons', hint: 'Order, size and hidden buttons in the player', icon: 'play',
+		keys: ['playerLayout', 'playerHidden', 'playerButtonSize'] },
+	{ id: 'player', label: 'Player', hint: 'Speed, quality, jumps, autoplay, subtitles', icon: 'subtitles',
+		keys: ['defaultSpeed', 'rememberSpeed', 'lastSpeed', 'preferredQuality', 'forceQuality', 'preferredCodec', 'seekStep', 'autoplayNext', 'autoplaySeconds', 'controlsSeconds', 'playerClock', 'playerRelated', 'ccOn', 'ccLang', 'ccTranslate', 'ccSize'] },
+	{ id: 'block', label: 'Ads & sponsors', hint: 'Ad blocking, SponsorBlock, DeArrow, Shorts', icon: 'filter',
+		keys: ['adblock', 'hidePaidPromo', 'hideShopping', 'hideSigninNudges', 'hideShorts', 'hideEndCards', 'skipStillWatching', 'sponsorBlock', 'sbToast', 'sbMarkers', 'sbCategories', 'deArrow', 'deArrowThumbs'] },
+	{ id: 'account', label: 'Account & search', hint: 'Search history and how you sign in (you stay signed in)', icon: 'person',
+		keys: ['searchHistory', 'keepSearchHistory', 'signInWith', 'navAvatar'] },
+	{ id: 'dev', label: 'Developer', hint: 'Start screen and YouTube’s own screens', icon: 'settings',
+		keys: ['startIn', 'youtubeScreens', 'classicColors', 'classicGuideOrder', 'classicGuideHidden'] },
+];
+
+/** Puts the given parts (ids from RESET_GROUPS) back to default. */
+export function resetGroups(ids) {
+	const keys = [];
+	for (const g of RESET_GROUPS) if (ids.indexOf(g.id) >= 0) for (const k of g.keys) if (k in DEFAULTS) keys.push(k);
+	if (keys.length) reset(keys);
+	return keys;
 }
 
 /** Back to factory settings (or only the given keys). */

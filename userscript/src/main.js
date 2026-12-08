@@ -3,7 +3,7 @@
 // does the same on Samsung TVs. Hooks go in first (before YouTube's own scripts), the screens
 // follow as soon as the page has a <body>.
 import { installHooks } from './hooks.js';
-import { installAuthHeader } from './auth.js';
+import { installAuthHeader, signedIn, signOut } from './auth.js';
 import { initAdblock } from './features/adblock.js';
 import { initGuide } from './features/guide.js';
 import { initDeArrow } from './features/dearrow.js';
@@ -70,7 +70,7 @@ function safely(name, fn) {
 (function loltube() {
 	if (window.__loltube) return;
 	if (!/(^|\.)youtube\.com$/.test(location.hostname) && !window.__LOLTUBE_TEST__) return;
-	const api = (window.__loltube = { version: __LOLTUBE_VERSION__, started: false });
+	const api = (window.__loltube = { version: __LOLTUBE_VERSION__, started: false, auth: { signedIn, signOut } });
 
 	safely('viewport', spoofViewport);
 	safely('hooks', installHooks);

@@ -13,7 +13,7 @@ import { openDialog, confirm, message } from './dialog.js';
 import { menuItems, resetMenu } from './menu.js';
 import { WIDGETS, widgetConf } from './widgets.js';
 import { openLayoutEditor } from './layout.js';
-import { openJellyfin } from './jellyfin.js';
+import { APPS as MANAGER_APPS, openManagerApp } from './manager.js';
 import * as auth from '../auth.js';
 import { CC_LANGS } from './player.js';
 import { accountDialog } from './signin.js';
@@ -281,15 +281,39 @@ function sections() {
 				isAndroid && { native: 'autoUpdate', def: true, label: 'Check for updates automatically', type: 'toggle' },
 				!isAndroid && { label: 'Updates', hint: 'TizenBrew updates Loltube by itself from GitHub', type: 'info' },
 				{ label: 'Lolish’s Manager', type: 'heading' },
-				{ label: "Lolish's Project (Jellyfin)", hint: isAndroid ? 'Install, update or open the Jellyfin app' : 'The Jellyfin app for Android TV', type: 'action', icon: 'movie', run: () => openJellyfin() },
+				...MANAGER_APPS.map((app) => ({ label: app.name, hint: isAndroid ? 'Install, update or open \u00b7 ' + app.hint : app.hint, type: 'action', icon: app.icon, run: () => openManagerApp(app) })),
 				{ label: 'More', type: 'heading' },
 				{ label: 'Credits', type: 'action', icon: 'star', run: () => credits() },
-				{ label: 'Reset all settings', type: 'action', icon: 'reset', danger: true, run: () => confirm('Reset everything?', 'All Loltube settings go back to how they were at the start.', 'Reset', () => config.reset()) },
+				{ label: 'Reset to default…', hint: 'Pick what goes back to default: only the look, only the sizes, the menu… or everything', type: 'action', icon: 'reset', danger: true, run: () => resetDialog() },
 			],
 		},
 	];
-	for (const s of list) s.options = s.options.filter(Boolean);
+	for (const s of list) {
+		s.options = s.options.filter(Boolean);
+		// Every section ends with its own reset: only what you see in it (and what it edits elsewhere).
+		const keys = s.options.map((o) => o.key).filter((k) => k && k in config.DEFAULTS).concat(SECTION_EXTRA[s.id] || []);
+		if (s.id !== 'about' && keys.length) {
+			s.options.push({ label: 'Reset “' + s.title + '” to default', hint: 'Only this section; everything else stays as it is', type: 'action', icon: 'reset',
+				run: () => confirm('Reset “' + s.title + '”?', 'Only the settings in “' + s.title + '” go back to default. Your other settings, and your sign-in, stay.', 'Reset', () => config.reset(keys), { icon: 'reset' }) });
+		}
+	}
 	return list;
+}
+
+// What a section edits besides its own options (the menu editor, the layout editor, the row order).
+const SECTION_EXTRA = { menu: ['menu'], layout: ['widgets'], home: ['rowOrder', 'hiddenRows', 'newRows', 'knownHomeRows'], player: ['playerLayout', 'playerHidden', 'playerButtonSize'] };
+
+/** Settings › Updates & about › Reset to default…: one part, or everything. */
+function resetDialog() {
+	const items = config.RESET_GROUPS.map((g) => ({
+		label: g.label,
+		hint: g.hint,
+		icon: g.icon,
+		onSelect: () => confirm('Reset “' + g.label + '”?', g.hint + '\n\nOnly this goes back to default; everything else stays.', 'Reset', () => config.resetGroups([g.id]), { icon: 'reset' }),
+	}));
+	items.push({ label: 'Everything', hint: 'All Loltube settings go back to how they were at the start (you stay signed in)', icon: 'reset',
+		onSelect: () => confirm('Reset everything?', 'All Loltube settings go back to how they were at the start. You stay signed in.', 'Reset everything', () => config.reset(), { icon: 'reset' }) });
+	openDialog({ title: 'Reset to default', subtitle: 'Pick what goes back to default', icon: 'reset', items, wide: true });
 }
 
 function credits() {

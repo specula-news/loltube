@@ -613,9 +613,13 @@ window.__ltReadYouTube = (context) => {
 // sign-in they are answered "go on without an account" by themselves, so you never see them.
 const PRESTART_TAG = /(welcome|account|sign-?in|identity|onboard|profile|setup|upsell)/i;
 const PRESTART_TITLE = /(who.?s watching|welcome|sign in|signed in|guest|choose an account|account)/i;
-const GUEST_BUTTON = /(guest|not now|skip|no thanks|maybe later|later|without|continue|get started|dismiss|close|cancel)/i;
+const GUEST_BUTTON = /(guest|signed out|not now|skip|no thanks|maybe later|later|without|continue|get started|dismiss|close|cancel)/i;
 const NOT_GUEST = /(add account|add a kid|sign in|use another|kid)/i;
+// YouTube's newer welcome screen ("Sign in with Google" and a code) has no guest button: only
+// "More options", and "Watch as guest" is in the list behind it.
+const MORE_BUTTON = /^\s*(more options|more ways to watch|other options|more|options)\s*$/i;
 let quietTry = 0;
+let moreTries = [];
 
 /** true when it found one of YouTube's start screens and pressed its "without an account" button. */
 export function answerAsGuest() {
@@ -626,10 +630,27 @@ export function answerAsGuest() {
 	const page = d.root.parentElement && d.root.parentElement.tagName === 'YT-ROUTE';
 	if (!page || !(PRESTART_TAG.test(d.root.tagName) || PRESTART_TITLE.test(d.title || ''))) return false;
 	const b = d.buttons.find((x) => GUEST_BUTTON.test(x.text) && !NOT_GUEST.test(x.text));
-	if (!b) return false;
+	const root = d.root;
+	if (!b) {
+		const more = d.buttons.find((x) => MORE_BUTTON.test(x.text));
+		const now = Date.now();
+		moreTries = moreTries.filter((t) => now - t < 60000);
+		if (!more || (moreTries.length >= 3 && now - quietTry >= 4000)) return false; // tried: show it after all
+		if (now - quietTry < 4000) return true; // already on it
+		quietTry = now;
+		moreTries.push(now);
+		log('start screen: "' + more.text + '" by itself, for "Watch as guest"');
+		// Done once the list behind it is there (a guest button) or the screen is gone.
+		const opened = () => {
+			if (!root.isConnected || !findInterrupt('start')) return true;
+			const now2 = describe(readYouTubeScreen('start'));
+			return !!(now2 && now2.buttons.some((x) => GUEST_BUTTON.test(x.text) && !NOT_GUEST.test(x.text)));
+		};
+		activateYouTube(more.el, opened, more.text, null);
+		return true;
+	}
 	if (Date.now() - quietTry < 4000) return true; // already on it
 	quietTry = Date.now();
-	const root = d.root;
 	log('start screen: "' + b.text + '" by itself');
 	activateYouTube(b.el, () => !root.isConnected || !findInterrupt('start'), b.text, null);
 	return true;

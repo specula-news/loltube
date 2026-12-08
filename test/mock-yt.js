@@ -466,7 +466,53 @@
 			}
 		});
 	}
-	if (window.__mockLoggedOut) setTimeout(accountSelector, 600);
+	// YouTube's welcome screen as real TVs show it now (seen in the device test): "Sign in with Google",
+	// a code, and only "More options" and "Terms & Privacy" as buttons. Watch as guest is behind More options.
+	function welcomeScreen() {
+		let route = document.querySelector('yt-route');
+		if (!route) {
+			route = node('yt-route', { style: 'position:fixed;left:0;top:0;right:0;bottom:0;display:block;z-index:15;background:#000;color:#fff' });
+			document.body.appendChild(route);
+		}
+		let items = [];
+		const btn = (label, action) => {
+			const b = node('yt-button-container', { role: 'button', tabindex: '-1', style: 'display:block;padding:10px;margin:8px 0;background:#333;width:260px' }, [text(label)]);
+			b.__label = label;
+			b.__action = action;
+			b.addEventListener('click', () => log.push({ pressed: label, via: 'click' }));
+			return b;
+		};
+		const more = btn('More options', () => {
+			// YouTube's list behind More options
+			const list = node('ytlr-welcome-options', { style: 'display:block;margin-top:20px' });
+			const opts = [btn('Sign in with your remote', () => {}), btn('Add a kids profile', () => {}), btn('Watch as guest', () => page.remove())];
+			for (const o of opts) list.appendChild(o);
+			page.appendChild(list);
+			items = opts;
+			opts[0].focus();
+		});
+		const terms = btn('Terms & Privacy', () => {});
+		const page = node('ytlr-welcome', { style: 'display:flex;gap:60px;padding:60px' }, [
+			node('div', {}, [text('Sign in with Google', 44), text('Watch your favorite videos'), text('Keep your history private'), text('Add a kids profile'), more]),
+			node('div', {}, [text('Scan QR code or go to'), text('yt.be/activate', 26), text('Enter the code'), text('VSM-JPK-LPLJ', 26), terms]),
+		]);
+		items = [more, terms];
+		route.appendChild(page);
+		more.focus();
+		document.addEventListener('keydown', (ev) => {
+			if (!page.isConnected) return;
+			const i = items.indexOf(document.activeElement);
+			if (i < 0) return;
+			if ((ev.keyCode === 40 || ev.keyCode === 39) && i < items.length - 1) items[i + 1].focus();
+			else if ((ev.keyCode === 38 || ev.keyCode === 37) && i > 0) items[i - 1].focus();
+			else if (ev.keyCode === 13) {
+				log.push({ pressed: items[i].__label, via: 'key' });
+				items[i].__action();
+			}
+		});
+	}
+	if (window.__mockWelcome) setTimeout(welcomeScreen, 600);
+	else if (window.__mockLoggedOut) setTimeout(accountSelector, 600);
 	window.__mockShowAccounts = accountSelector;
 	function signInPage() {
 		let route = document.querySelector('yt-route');

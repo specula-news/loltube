@@ -38,6 +38,18 @@ class Bridge(private val activity: MainActivity) {
 		}
 	}
 
+	/** The page's sign-in and settings, kept by the app as well (only Loltube's own keys). */
+	@JavascriptInterface
+	fun kept(key: String?): String? =
+		if (key != null && key.startsWith("loltube-")) activity.prefs.kept(key) else null
+
+	@JavascriptInterface
+	fun keep(key: String?, value: String?) {
+		if (key != null && key.startsWith("loltube-") && key.length <= 64 && (value == null || value.length <= 2_000_000)) {
+			activity.prefs.keep(key, value)
+		}
+	}
+
 	private fun resolve(id: Int, ok: Boolean, result: Any?) {
 		val json = when (result) {
 			null -> "null"
@@ -113,6 +125,17 @@ class Bridge(private val activity: MainActivity) {
 				openApp(a.getString("pkg"))
 				null
 			}
+			// Lolish's Manager for any of the apps (Loltab and the next ones): GitHub releases + installed version.
+			"appStatus" -> appStatus(a)
+			"appInstall" -> {
+				val id = a.optString("id").replace(Regex("[^a-z0-9_-]"), "").ifEmpty { "app" }
+				downloadAndInstall(id, a.getString("url"), a.optLong("size", -1L), ownPackage = false)
+				null
+			}
+			"appOpen" -> {
+				openApp(a.getString("pkg"))
+				null
+			}
 			"openInstallPermission" -> {
 				activity.runOnUiThread { openInstallPermission() }
 				null
@@ -170,6 +193,44 @@ class Bridge(private val activity: MainActivity) {
 				for (flavor in listOf("jellyfin", "standalone")) {
 					val a = r.assets.firstOrNull { it.name.endsWith("-$flavor-release.apk") } ?: continue
 					assets.put(JSONObject().put("flavor", flavor).put("name", a.name).put("url", a.url).put("size", a.size))
+				}
+				out.put("latest", JSONObject().put("version", r.version).put("notes", r.notes).put("assets", assets))
+			}
+		} catch (e: Exception) {
+			out.put("error", e.message ?: "network error")
+		}
+		return out
+	}
+
+	/** {repo, packages[], apk (regex for the asset name)} → installed versions and the newest release. */
+	private fun appStatus(a: JSONObject): JSONObject {
+		val installed = JSONArray()
+		val pkgs = a.optJSONArray("packages") ?: JSONArray()
+		for (i in 0 until pkgs.length()) {
+			val pkg = pkgs.optString(i)
+			try {
+				val info = activity.packageManager.getPackageInfo(pkg, 0)
+				installed.put(JSONObject().put("pkg", pkg).put("versionName", info.versionName ?: "?"))
+			} catch (e: PackageManager.NameNotFoundException) {
+				// not installed
+			}
+		}
+		val out = JSONObject().put("installed", installed)
+		val repo = a.optString("repo")
+		if (!Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").matches(repo)) return out.put("error", "bad repository name")
+		val pattern = try {
+			Regex(a.optString("apk").ifEmpty { "\\.apk$" }, RegexOption.IGNORE_CASE)
+		} catch (e: Exception) {
+			Regex("\\.apk$")
+		}
+		try {
+			val r = Net.latestRelease(repo)
+			if (r != null) {
+				val assets = JSONArray()
+				for (x in r.assets) {
+					if (x.name.endsWith(".apk") && pattern.containsMatchIn(x.name)) {
+						assets.put(JSONObject().put("name", x.name).put("url", x.url).put("size", x.size))
+					}
 				}
 				out.put("latest", JSONObject().put("version", r.version).put("notes", r.notes).put("assets", assets))
 			}

@@ -102,7 +102,7 @@ function play(cmd, info, opts) {
 	if (!yt.resolve(cmd)) yt.go('/watch?v=' + encodeURIComponent(id) + (cmd.watchEndpoint.startTimeSeconds ? '&t=' + cmd.watchEndpoint.startTimeSeconds : ''));
 }
 
-// ── Previews: a card that stays selected plays (muted) in a box on Home, then opens ──
+// ── Previews: a card that stays selected plays (with sound, unless switched off) in a box on Home, then opens ──
 let preview = null; // { videoId, at, playing, lastT, card, playAt }
 let previewTimer = null;
 let previewOff = false; // YouTube asked something during a preview: no more previews this time
@@ -198,7 +198,12 @@ function watchPreview() {
 	if (mode !== 'home' || !home.isVisible() || !homeScopeOf()) return stopPreview();
 	const v = yt.video();
 	const r = yt.route();
-	if (v && !config.get('previewSound')) v.muted = true;
+	// Sound as set (on by default). A muted earlier preview must not keep the next one silent.
+	if (v) {
+		const mute = !config.get('previewSound');
+		if (v.muted !== mute) v.muted = mute;
+		if (!mute && v.volume === 0) v.volume = 1;
+	}
 	// YouTube asks something (sign in, not a bot…): no previews for now, and no question either.
 	if (findInterrupt('player')) {
 		previewOff = true;

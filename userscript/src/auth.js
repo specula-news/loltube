@@ -6,6 +6,8 @@
 // phone or computer. The token stays on this device and goes with the requests to YouTube's
 // servers (Loltube's and the player's), so the app is signed in whatever YouTube's screens think.
 
+import { keptGet, keptSet } from './platform.js';
+
 const KEY = 'loltube-auth';
 const SCOPE = 'http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content';
 // YouTube's TV app identifies itself with these (they are in its own script, read from there
@@ -19,22 +21,48 @@ let refreshing = null;
 let refreshTimer = null;
 const listeners = [];
 
-function load() {
+function parse(raw) {
 	try {
-		const s = JSON.parse(window.localStorage.getItem(KEY) || 'null');
+		const s = JSON.parse(raw || 'null');
 		return s && s.refresh ? s : null;
 	} catch (e) {
 		return null;
 	}
 }
 
-function save() {
+function load() {
+	let raw = null;
 	try {
-		if (state) window.localStorage.setItem(KEY, JSON.stringify(state));
+		raw = window.localStorage.getItem(KEY);
+	} catch (e) {
+		/* storage blocked */
+	}
+	const page = parse(raw);
+	if (page) {
+		if (!keptGet(KEY)) keptSet(KEY, raw); // signed in before the app kept a copy
+		return page;
+	}
+	// The page lost it (app killed before it was written, or YouTube cleared its storage): the app's copy.
+	const app = parse(keptGet(KEY));
+	if (app) {
+		try {
+			window.localStorage.setItem(KEY, JSON.stringify(app));
+		} catch (e) {
+			/* fine: the app keeps it */
+		}
+	}
+	return app;
+}
+
+function save() {
+	const raw = state ? JSON.stringify(state) : null;
+	try {
+		if (raw) window.localStorage.setItem(KEY, raw);
 		else window.localStorage.removeItem(KEY);
 	} catch (e) {
-		/* storage blocked: signed in until the app closes */
+		/* storage blocked: the app's copy below still keeps it */
 	}
+	keptSet(KEY, raw);
 	for (const fn of listeners.slice()) {
 		try {
 			fn(state);

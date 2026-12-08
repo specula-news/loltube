@@ -143,9 +143,9 @@
 	height: 78px;
 	flex: none;
 	border-radius: 18px;
-	/* YouTube red */
-	background: linear-gradient(160deg, #ff2b2b, #e00000);
-	border: 1px solid rgba(255, 255, 255, 0.22);
+	/* the app's own colours (follows the theme); only the little play button is YouTube red */
+	background: linear-gradient(160deg, var(--surface2), var(--bg, #131110));
+	border: 1px solid var(--hairline, rgba(255, 255, 255, 0.16));
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -157,7 +157,7 @@
 	font-weight: 900;
 	font-size: 56px;
 	line-height: 1;
-	color: #fff;
+	color: var(--accent);
 	margin-left: -4px;
 	margin-top: -2px;
 }
@@ -176,13 +176,14 @@
 	bottom: 5px;
 	width: 26px;
 	height: 26px;
-	border-radius: 8px;
-	background: #fff;
-	color: #ff0000;
+	border-radius: 50%;
+	background: #ff0000;
+	color: #fff;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	font-size: 20px;
+	font-size: 18px;
+	box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
 }
 .lt-float {
 	position: absolute;
