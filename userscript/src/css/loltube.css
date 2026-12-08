@@ -143,8 +143,9 @@
 	height: 78px;
 	flex: none;
 	border-radius: 18px;
-	background: linear-gradient(160deg, #3a2a16, #24190d);
-	border: 1px solid rgba(240, 166, 58, 0.35);
+	/* YouTube red */
+	background: linear-gradient(160deg, #ff2b2b, #e00000);
+	border: 1px solid rgba(255, 255, 255, 0.22);
 	display: flex;
 	align-items: center;
 	justify-content: center;
@@ -156,7 +157,7 @@
 	font-weight: 900;
 	font-size: 56px;
 	line-height: 1;
-	color: #f0a63a;
+	color: #fff;
 	margin-left: -4px;
 	margin-top: -2px;
 }
@@ -176,8 +177,8 @@
 	width: 26px;
 	height: 26px;
 	border-radius: 8px;
-	background: #f0a63a;
-	color: #24190d;
+	background: #fff;
+	color: #ff0000;
 	display: flex;
 	align-items: center;
 	justify-content: center;
