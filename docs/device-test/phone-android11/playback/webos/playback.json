@@ -43,11 +43,22 @@
   {
    "text": "Add account",
    "tag": "ytlr-tile-renderer",
-   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"Ed\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
+   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"ae\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Sfa",
+    "pja",
+    "idomKey"
+   ]
+  },
+  {
+   "text": "Add a kid account",
+   "tag": "ytlr-tile-renderer",
+   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"ae\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
+   "props": [
+    "__incrementalDOMData",
+    "__instance",
+    "pja",
     "idomKey"
    ]
   },
@@ -58,7 +69,7 @@
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Sfa",
+    "pja",
     "idomKey"
    ]
   }
@@ -66,7 +77,7 @@
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nWatch as guest\nAnswer on YouTube\u2019s screen\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nAnswer on YouTube\u2019s screen\nBack to Home",
  "ltRead": {
   "title": "Who\u2019s watching?",
   "lines": [],
@@ -75,11 +86,12 @@
   "root": "YTLR-ACCOUNT-SELECTOR",
   "buttons": [
    "Add account",
+   "Add a kid account",
    "Watch as guest"
   ],
-  "key": "###Add account|Watch as guest"
+  "key": "###Add account|Add a kid account|Watch as guest"
  },
- "bodyText": "Add account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n09:24\n0:00\n10\n10\nUp next\n58:08\nTHE AMAZING DIGITAL CIRCUS - Ep 9: Remember\n45:59\n\ud83d\udd34 LIVE: Maya the Bee \ud83d\udc1d Maya Rides a GIANT Caterpillar! \ud83d\udc1b Compilation | Kids Cartoons\n1:24:37\nAll Dogs Go To Heaven\n3:52:26\nAquarium 8K (ULTRA HD) \ud83d\udc20 Beautiful Clownfish & Colorful Coral Reefs - Relaxing Music for Sleep #1\n1:06:01\n\ud83d\udc36 Dog Gone! Zoe & Lassie\u2019s Forest Adventure | Cartoon for Kids @VIEWEDkids\n1:00:01\nCozy Stone Fireplace #4 | Relaxing Fire Sounds for Sleep & Study (4K 1 hour)\n1:16:39\nAnimation vs. Minecraft Shorts Season 4 - All Episodes (31-36)\n1:04:22\nAnimal Planet OLED Demo HDR 8K Ultra HD Dolby Vision\u2122 60fps\n3:49:12\nInstrumental Chris",
+ "bodyText": "Add account\nAdd a kid account\nWatch as guest\n16:13\n0:00\nBlender\nSubscribe\n10\n10\n110,720\nUp next\n1:31:58\nMaya the Bee \ud83d\udc1d The Ants Take Over! | Full Episodes | Kids Cartoons\n1:37:13\nThe Angry Birds Movie\n38:38\nLeo Brings Cute Lunch Shapes to School... Then All His Friends Love Them! | English Story (A2)\n1:00:45\nTry NOT To Laugh \ud83d\ude02 The Most Hilarious Cats Ever Caught on Camera\n21:29\nI Got 3 Levels of Sea Creature Pets!\n1:13:49\nCute Monkey BonBon Gives His Baby Sister a Giant Sweet Strawberry Surprise! \ud83c\udf53\n1:14:40\nLEO THE LION \ud83e\udd81 The Vegetarian King of the Jungle (4K Ultra HD) | Full Animation Movie Multisubs\n57:28\nLOONEY TUNES (Best of Looney Toons): BUGS BUNNY CARTOON COMPILATION (HD 1080p)\n44:",
  "dom": [
   [
    3,
@@ -156,7 +168,7 @@
    ",",
    "",
    "",
-   "394,861,193,551",
+   "304,861,372,551",
    ""
   ],
   [
@@ -169,7 +181,7 @@
    "",
    "",
    "",
-   "394,861,185,257",
+   "304,861,185,257",
    ""
   ],
   [
@@ -182,7 +194,7 @@
    "",
    "",
    "",
-   "410,885,152,251",
+   "321,885,152,251",
    "FOCUS"
   ],
   [
@@ -195,7 +207,7 @@
    "",
    "",
    "",
-   "403,870,167,167",
+   "313,870,167,167",
    ""
   ],
   [
@@ -208,7 +220,7 @@
    "",
    "",
    "",
-   "453,870,66,66",
+   "364,870,66,66",
    ""
   ],
   [
@@ -221,7 +233,7 @@
    "",
    "",
    "",
-   "410,1049,152,24",
+   "321,1049,152,24",
    ""
   ],
   [
@@ -234,7 +246,85 @@
    "",
    "Add account",
    "",
-   "434,1050,104,21",
+   "345,1050,104,21",
+   ""
+  ],
+  [
+   9,
+   "ytlr-carousel-account",
+   "",
+   "drtGKc rwARHc uoh6N zylon-ve",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "483,861,185,257",
+   ""
+  ],
+  [
+   11,
+   "ytlr-tile-renderer",
+   "ytlr-tile-renderer:13",
+   "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid ogtZLe",
+   "button",
+   "-1",
+   "",
+   "",
+   "",
+   "500,885,152,251",
+   ""
+  ],
+  [
+   12,
+   "ytlr-tile-header-renderer",
+   "ytlr-tile-renderer:14",
+   "Eaookd soEYqe Yovhdb yDUxac DC68Tc",
+   "gridcell",
+   "-1",
+   "",
+   "",
+   "",
+   "500,885,152,152",
+   ""
+  ],
+  [
+   16,
+   "ytlr-thumbnail-details",
+   "",
+   "cFXl0 TKhRkf cFrowd XhGZye",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "500,885,152,152",
+   ""
+  ],
+  [
+   12,
+   "ytlr-tile-metadata-renderer",
+   "ytlr-tile-renderer:15",
+   "EjOpZe q7qcQb oMmRd SngJrf",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "500,1049,152,24",
+   ""
+  ],
+  [
+   14,
+   "yt-formatted-string",
+   "",
+   "XGffTd dxLAmd",
+   "",
+   "-1",
+   "",
+   "Add a kid account",
+   "",
+   "502,1050,148,21",
    ""
   ],
   [

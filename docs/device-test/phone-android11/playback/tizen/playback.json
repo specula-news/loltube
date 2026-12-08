@@ -43,11 +43,22 @@
   {
    "text": "Add account",
    "tag": "ytlr-tile-renderer",
-   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"Ed\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
+   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"ae\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Sfa",
+    "pja",
+    "idomKey"
+   ]
+  },
+  {
+   "text": "Add a kid account",
+   "tag": "ytlr-tile-renderer",
+   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"ae\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
+   "props": [
+    "__incrementalDOMData",
+    "__instance",
+    "pja",
     "idomKey"
    ]
   },
@@ -58,7 +69,7 @@
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Sfa",
+    "pja",
     "idomKey"
    ]
   }
@@ -66,7 +77,7 @@
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nWatch as guest\nAnswer on YouTube\u2019s screen\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nAnswer on YouTube\u2019s screen\nBack to Home",
  "ltRead": {
   "title": "Who\u2019s watching?",
   "lines": [],
@@ -75,11 +86,12 @@
   "root": "YTLR-ACCOUNT-SELECTOR",
   "buttons": [
    "Add account",
+   "Add a kid account",
    "Watch as guest"
   ],
-  "key": "###Add account|Watch as guest"
+  "key": "###Add account|Add a kid account|Watch as guest"
  },
- "bodyText": "Add account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n09:22\n0:00\n10\n10\nUp next\n1:32:18\nScary Godmother: Jimmy's Double Creature-Feature!\n1:30:46\nCats | FULL MOVIE | Dermot Mulroney | Family Animals Animation Adventure\n8:00:33\nCAT GAMES \ud83d\udc2d\ud83d\udc3f\ufe0f\ud83d\udc26 Mouse & Squirrel Hide in the Wheat Grass! Videos for Cats & Kittens | CAT TV\n2:27:26\nAnimation vs. Minecraft Shorts Season 3 - All Episodes (20-30)\n1:34:02\nNature's Underwater Masterpiece 4K \ud83d\udc2c Stunning Ocean Wildlife & Peaceful Blue Waters\n44:29\nTo The Port Now! | Minuscule \ud83c\udf43 60' Compilation\n1:20:33\nSeasonal Moments in Moomin 90s | Moomin 90s Compilation | Moomin Official\n1:25:37\n\u3010ENGSUB\u3011\ud83c\udfee\ud83e\udd8cWatch the furballs live together at Deerman's!\"Fabulo",
+ "bodyText": "Add account\nAdd a kid account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n16:11\n0:00\nBlender\nSubscribe\n10\n10\n110,720\nUp next\n1:31:58\nMaya the Bee \ud83d\udc1d The Ants Take Over! | Full Episodes | Kids Cartoons\n1:46:33\n12K HDR 240fps Dolby Vision - BREATHTAKING LANDSCAPES for Ultimate Relaxation\n1:59:57\n\ud83d\udd34 LIVE | Race to Deliver the Box! \ud83d\udce6 Toddler Videos | Lumo the Lapland Reindeer\n1:26:07\nSanta Claws (2014) | Full-Length Family Holiday Film\n1:01:41\nBest Christmas Ice Cream 2026 \ud83c\udf84 Delicious Miniature Rainbow Ice Cream Cone Recipe | Little Dumpling\n1:13:49\nCute Monkey BonBon Gives His Baby Sister a Giant Sweet Strawberry Surprise! \ud83c\udf53\n2:07:04\n2 Hours at the Krusty Krab \ud83c\udf54 | SpongeBob\n38:38\nLeo Bri",
  "dom": [
   [
    3,
@@ -156,7 +168,7 @@
    ",",
    "",
    "",
-   "394,861,193,551",
+   "304,861,372,551",
    ""
   ],
   [
@@ -169,7 +181,7 @@
    "",
    "",
    "",
-   "394,861,185,257",
+   "304,861,185,257",
    ""
   ],
   [
@@ -182,7 +194,7 @@
    "",
    "",
    "",
-   "410,885,152,251",
+   "321,885,152,251",
    "FOCUS"
   ],
   [
@@ -195,7 +207,7 @@
    "",
    "",
    "",
-   "403,870,167,167",
+   "313,870,167,167",
    ""
   ],
   [
@@ -208,7 +220,7 @@
    "",
    "",
    "",
-   "453,870,66,66",
+   "364,870,66,66",
    ""
   ],
   [
@@ -221,7 +233,7 @@
    "",
    "",
    "",
-   "410,1049,152,24",
+   "321,1049,152,24",
    ""
   ],
   [
@@ -234,7 +246,85 @@
    "",
    "Add account",
    "",
-   "434,1050,104,21",
+   "345,1050,104,21",
+   ""
+  ],
+  [
+   9,
+   "ytlr-carousel-account",
+   "",
+   "drtGKc rwARHc uoh6N zylon-ve",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "483,861,185,257",
+   ""
+  ],
+  [
+   11,
+   "ytlr-tile-renderer",
+   "ytlr-tile-renderer:13",
+   "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid ogtZLe",
+   "button",
+   "-1",
+   "",
+   "",
+   "",
+   "500,885,152,251",
+   ""
+  ],
+  [
+   12,
+   "ytlr-tile-header-renderer",
+   "ytlr-tile-renderer:14",
+   "Eaookd soEYqe Yovhdb yDUxac DC68Tc",
+   "gridcell",
+   "-1",
+   "",
+   "",
+   "",
+   "500,885,152,152",
+   ""
+  ],
+  [
+   16,
+   "ytlr-thumbnail-details",
+   "",
+   "cFXl0 TKhRkf cFrowd XhGZye",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "500,885,152,152",
+   ""
+  ],
+  [
+   12,
+   "ytlr-tile-metadata-renderer",
+   "ytlr-tile-renderer:15",
+   "EjOpZe q7qcQb oMmRd SngJrf",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "500,1049,152,24",
+   ""
+  ],
+  [
+   14,
+   "yt-formatted-string",
+   "",
+   "XGffTd dxLAmd",
+   "",
+   "-1",
+   "",
+   "Add a kid account",
+   "",
+   "502,1050,148,21",
    ""
   ],
   [
