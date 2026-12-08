@@ -1,57 +1,194 @@
 --------- beginning of main
+I/chromium( 2461): [2461:2461:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
 --------- beginning of system
-I/ActivityManager(  473): Start proc 2970:com.google.android.tv/u0a50 for broadcast {com.google.android.tv/com.google.android.tv.livechannels.tunerinputcontroller.TunerInputControllerImpl$IntentReceiver}
-I/ActivityManager(  473): Start proc 2999:com.android.vending:quick_launch/u0a56 for service {com.android.vending/com.google.android.finsky.ipcservers.quicklaunch.QuickLaunchGrpcServerAndroidService}
-I/ActivityManager(  473): Start proc 3071:com.android.tv.common/u0a50 for content provider {com.google.android.tv/com.android.tv.common.CommonPreferenceProvider}
-I/ActivityManager(  473): Finished processing BOOT_COMPLETED for u0
-I/ActivityManager(  473): Killing 2970:com.google.android.tv/u0a50 (adj 915): change com.google.android.tv
-I/ActivityManager(  473): Killing 3071:com.android.tv.common/u0a50 (adj 925): change com.google.android.tv
-W/ActivityManager(  473): Slow operation: 91ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  473): Slow operation: 91ms so far, now at startProcess: building log message
-I/ActivityManager(  473): Start proc 3158:app.loltube.tv/u0a76 for pre-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
-W/ActivityManager(  473): Slow operation: 91ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  473): Slow operation: 91ms so far, now at startProcess: done updating pids map
-I/chromium( 2457): [2457:2457:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
-I/ActivityManager(  473): Start proc 3193:com.google.android.webview:webview_service/u0a65 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
-I/ActivityManager(  473): Start proc 3200:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
-I/chromium( 3200): [INFO:audio_latency.cc(167)] audioHardwareBufferSize = 2048
-I/ActivityManager(  473): Waited long enough for: ServiceRecord{632b120 u0 com.google.android.apps.mediashell/.MediaShellCastReceiverService}
-I/chromium( 2457): [2457:2457:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
-I/chromium( 2457): [2457:2521:INFO:structure_info_from_trusted_devices.cc(311)] Getting trusted devices from HDS, num_in_flight_requests = 1
-W/chromium( 2457): [2457:2457:WARNING:client_auth_signer.cc(168)] No private key, hence empty signature.
-I/chromium( 2457): [2457:2457:INFO:application_identification_settings.cc(1437)] CreateJwt completed; running all done signing callbacks.
-I/chromium( 2457): [2457:2457:INFO:application_identification_settings.cc(1442)] Missing signature, return empty JWT
-E/chromium( 2457): [2457:2457:ERROR:ccs_transport_https.cc(1198)] CreateAndSignJwtAsync() returned invalid JWT. Not attaching to headers.
-E/chromium( 2457): [2457:2457:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
-I/chromium( 2457): [2457:2457:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out
-E/chromium( 2457): [2457:2457:ERROR:ccs_transport_https.cc(1846)] Received response code 401 for message_id = 487dd926-aa11-492a-ac88-5bc903bf497d - 
-I/chromium( 2457): [2457:2457:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
-E/chromium( 2457): [2457:2521:ERROR:structure_info_from_trusted_devices.cc(379)] Failed to get trusted devices from HDS.
-I/ActivityManager(  473): Killing 1334:com.android.keychain/1000 (adj 985): empty #17
-I/ActivityManager(  473): Killing 1738:com.android.localtransport/1000 (adj 985): empty #17
-W/ActivityManager(  473): Unable to start service Intent { cmp=com.google.android.gms/.fido.authenticator.service.AuthenticatorService } U=0: not found
-W/ActivityManager(  473): Unable to start service Intent { act=com.google.android.gms.nearby.discovery:ACTION_INIT_MESSAGES_PATH cmp=com.google.android.gms/.nearby.discovery.service.DiscoveryService } U=0: not found
-I/chromium( 2457): [2457:2457:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
-I/ActivityManager(  473): Killing 1219:com.android.tv.provision/u0a52 (adj 975): empty #17
-W/chromium( 2457): [2457:2457:WARNING:debug_endpoint_manager_grpc_client.cc(393)] Giving up queueing debug endpoint manager gRPC client RPC requests, discarding 4 RPC calls.
-I/ActivityManager(  473): Killing 1804:com.android.externalstorage/u0a31 (adj 975): empty #17
-I/ActivityManager(  473): Process com.google.android.gms (pid 2773) has died: fg  BTOP
-W/ActivityManager(  473): Scheduling restart of crashed service com.google.android.gms/.icing.service.IndexService in 1000ms for connection
-W/ActivityManager(  473): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsBoundBrokerService in 11000ms for connection
-W/ActivityManager(  473): Scheduling restart of crashed service com.google.android.gms/.chimera.container.ExternalFileApkService in 21000ms for start-requested
-W/ActivityManager(  473): Scheduling restart of crashed service com.google.android.gms/.icing.service.AppIndexingService in 31000ms for connection
-W/ActivityManager(  473): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsIntentOperationService in 323996ms for start-requested
-I/ActivityManager(  473): Start proc 3634:com.google.android.gms/u0a51 for service {com.google.android.gms/com.google.android.gms.icing.service.IndexService}
-W/ActivityManager(  473): Unable to start service Intent { cmp=com.google.android.gms/.fido.fido2.pollux.CableAuthenticatorService } U=0: not found
-I/ActivityManager(  473): Force stopping com.android.vending appid=10056 user=-1: installPackageLI
-I/ActivityManager(  473): Killing 2312:com.android.vending:instant_app_installer/u0a56 (adj 905): stop com.android.vending due to installPackageLI
-I/ActivityManager(  473): Killing 2177:com.android.vending/u0a56 (adj 905): stop com.android.vending due to installPackageLI
-I/ActivityManager(  473): Killing 2683:com.android.vending:background/u0a56 (adj 935): stop com.android.vending due to installPackageLI
-I/ActivityManager(  473): Killing 2999:com.android.vending:quick_launch/u0a56 (adj 935): stop com.android.vending due to installPackageLI
-I/ActivityManager(  473): Force stopping com.android.vending appid=10056 user=0: pkg removed
-I/ActivityManager(  473): Start proc 3765:com.android.keychain/1000 for service {com.android.keychain/com.android.keychain.KeyChainService}
-I/ActivityManager(  473): Start proc 3780:com.android.vending/u0a56 for broadcast {com.android.vending/com.google.android.finsky.packagemonitor.impl.PackageMonitorReceiverImpl$RegisteredReceiver}
-I/chromium( 2457): [2457:2457:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
-I/ActivityManager(  473): Start proc 3864:com.android.vending:background/u0a56 for broadcast {com.android.vending/com.google.android.finsky.packagemonitor.backgroundimpl.BackgroundPackageMonitorReceiverImpl$RegisteredReceiver}
-I/ActivityManager(  473): Start proc 3914:com.android.vending:instant_app_installer/u0a56 for broadcast {com.android.vending/com.google.android.finsky.instantapps.PackageReplacedReceiver}
-I/ActivityManager(  473): Start proc 3996:com.android.vending:quick_launch/u0a56 for service {com.android.vending/com.google.android.finsky.ipcservers.quicklaunch.QuickLaunchGrpcServerAndroidService}
+I/chromium( 2461): [2461:2516:INFO:parent_tracker.cc(463)] [REDACTED] Become root
+I/chromium( 2461): [2461:2516:INFO:directory_service_impl.cc(299)] This device became root
+I/chromium( 2461): [2461:2560:INFO:mdns_app_filter.cc(1760)] MdnsAppFilter: Done announcing.
+I/chromium( 2461): [2461:2516:INFO:connectivity_checker_impl.cc(165)] Change check url=http://connectivitycheck.gstatic.com/generate_204
+I/chromium( 2461): [2461:2516:INFO:connectivity_checker_impl.cc(169)] Global connection is: Up
+I/chromium( 2461): [2461:2541:INFO:setup_state.cc(263)] Setup state changed: SETUP_STATE_CHECKING_GLOBAL_CONNECTIVITY (50) -> SETUP_STATE_CONNECTED (60)
+I/chromium( 2461): [2461:2461:INFO:lycra_gcm.cc(116)] Registering GCM handler.
+I/chromium( 2461): [2461:2542:INFO:structure_info_from_trusted_devices_update_trigger_impl.cc(201)] Triggering Usonia trusted devices update since it's been a while since FCM connected.
+I/chromium( 2461): [2461:2542:INFO:structure_info_from_trusted_devices.cc(428)] Skip writing fetch in progress since value didn't change: 1
+I/chromium( 2461): [2461:2542:INFO:structure_info_from_trusted_devices.cc(311)] Getting trusted devices from HDS, num_in_flight_requests = 1
+I/chromium( 2461): [2461:2461:INFO:api_reboot_idle_checker.cc(104)] active_activities count=0
+I/chromium( 2461): [2461:2461:INFO:cloud_settings_manager_impl.cc(492)] Connectivity established. Reconciling cloud settings.
+I/chromium( 2461): [2461:2461:INFO:cloud_settings_manager_impl.cc(220)] Cloud settings is disabled.
+I/chromium( 2461): [2461:2461:INFO:ccs_transport_gcm.cc(102)] Registering GCM handler
+I/chromium( 2461): [2461:2541:INFO:setup_manager_impl.cc(1006)] Setup discoverability is disabled
+I/chromium( 2461): [2461:2515:INFO:hotspot_manager.cc(217)] Stop: id=1
+W/chromium( 2461): [2461:2461:WARNING:ccs_transport_https.cc(1122)] GetTrustedDevices not enabled yet
+I/chromium( 2461): [2461:2561:INFO:v2_transport.cc(685)] V2TransportImpl::CreatSelfSignedCertificateWithKey called.
+I/chromium( 2461): [2461:2513:INFO:structure_storage.cc(35)] Writing state to file: /data/user/0/com.google.android.apps.mediashell/cache/usonia_trusted_devices_fcm_connected_time
+E/chromium( 2461): [2461:2542:ERROR:structure_info_from_trusted_devices.cc(379)] Failed to get trusted devices from HDS.
+I/chromium( 2461): [2461:2513:INFO:structure_storage.cc(35)] Writing state to file: /data/user/0/com.google.android.apps.mediashell/cache/usonia_fetch_in_progress
+I/chromium( 2461): [2461:2542:INFO:structure_info_from_trusted_devices.cc(311)] Getting trusted devices from HDS, num_in_flight_requests = 1
+W/chromium( 2461): [2461:2461:WARNING:ccs_transport_https.cc(1122)] GetTrustedDevices not enabled yet
+E/chromium( 2461): [2461:2542:ERROR:structure_info_from_trusted_devices.cc(379)] Failed to get trusted devices from HDS.
+I/chromium( 2461): [2461:2461:INFO:cast_receiver_impl.cc(1701)] Network is globally connected. Schedule config downloading if necessary.
+I/chromium( 2461): [2461:2461:INFO:cast_receiver_impl.cc(1707)] Network is globally connected. Schedule crl downloading if necessary.
+I/chromium( 2461): [2461:2461:INFO:crl_downloader.cc(366)] Downloading crl: url=https://clients3.google.com/cast/chromecast/device/crl
+I/chromium( 2461): [2461:2461:INFO:cast_receiver_impl.cc(1717)] Network is globally connected. Refreshing CcsManager.
+E/chromium( 2461): [2461:2461:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
+I/chromium( 2461): [2461:2461:INFO:config_downloader.cc(495)] Downloading base config headers (excl. auth) ='Accept: application/protobuf', url=[REDACTED]
+I/chromium( 2461): [2461:2560:INFO:mdns_app_filter.cc(1298)] Skipping IPv6 interface that also has an IPv4 address: wlan0
+I/chromium( 2461): [2461:2560:INFO:mdns_app_filter.cc(1298)] Skipping IPv6 interface that also has an IPv4 address: wlan0
+I/chromium( 2461): [2461:2561:INFO:transport_creds.cc(151)] Self-signed certificate created: CN=6c46aa63-4645-bbc4-71e9-64f9fc84112e
+I/chromium( 2461): [2461:2461:INFO:config_downloader.cc(707)] Received Protobuf config response
+I/chromium( 2461): [2461:2461:INFO:application_manager_impl.cc(2103)] max_background_apps changed to: 1
+I/chromium( 2461): [2461:2461:INFO:ccs_settings.cc(262)] CcsSettings using CCS url https://clients3.google.com/cast/cloudcast/
+I/chromium( 2461): [2461:2461:INFO:application_config_manager_impl.cc(529)] Setting default remote control app ID: 1374D8AA
+I/chromium( 2461): [2461:2461:INFO:application_identification_settings.cc(422)] new ApplicationIdentificationSettings session_id: 95a3ee0b-e983-4694-8a55-93df9481e9fd app_id: 38579375 universal_app_id: 38579375 flags: 7 headers: 512
+I/chromium( 2461): [2461:2461:INFO:ccs_manager_impl.cc(1286)] Waiting for all transports to be enabled
+I/chromium( 2461): [2461:2461:INFO:application_identification_settings.cc(422)] new ApplicationIdentificationSettings session_id: 80f1260e-7215-4b40-aadc-ae9823dd5c46 app_id: 38579375 universal_app_id: 38579375 flags: 7 headers: 512
+I/chromium( 2461): [2461:2461:INFO:robot_account_auth_manager.cc(479)] Successfully initialized JWT for 38579375
+I/chromium( 2461): [2461:2461:INFO:config_downloader.cc(906)] Clearing local config cache
+I/chromium( 2461): [2461:2461:INFO:metrics_recorder.cc(188)] Record action: Cast.DCS.DownloadSuccess
+I/chromium( 2461): [2461:2461:INFO:key_exchange_namespace_handler.cc(175)] Changing key_exchange_support capability
+I/chromium( 2461): [2461:2516:INFO:parent_tracker.cc(158)] Extra groups changed
+I/chromium( 2461): [2461:2461:INFO:application_manager_impl.cc(676)] Starting app: app_id=E8C28D3C, session_id=, launch_from=FROM_LOCAL, , virtual_device_id=[REDACTED], session_owner=, group_session_id=, headless=0, silent_launch_enabled=0, action_script_id=, supported_app_types={WEB,}, take_resources=1
+I/chromium( 2461): [2461:2542:INFO:structure_info_from_trusted_devices.cc(189)] Automatic refetch delay changed to 7
+I/chromium( 2461): [2461:2516:INFO:parent_tracker.cc(215)] Now using local address [REDACTED]
+I/chromium( 2461): [2461:2516:INFO:directory_service_impl.cc(299)] This device became root
+I/chromium( 2461): [2461:2516:INFO:parent_tracker.cc(231)] Using multicast TTL 1
+I/chromium( 2461): [2461:2461:INFO:resource_manager_impl.cc(118)] Resources requested for app E8C28D3C (Backdrop), session_id=6c1b7e34-e35d-43f7-b8ec-5b43ac4b982e, mandatory=2, optional=5, tokens=[], external=0, only_if_available=1
+I/chromium( 2461): [2461:2461:INFO:application_manager_impl.cc(1838)] Resources granted to app: app=E8C28D3C (Backdrop), session_id=6c1b7e34-e35d-43f7-b8ec-5b43ac4b982e, resources=2, token_resources=[]
+I/chromium( 2461): [2461:2516:INFO:parent_tracker.cc(300)] Add extra group 224.0.0.250
+I/chromium( 2461): [2461:2461:INFO:auto_volume.cc(507)] No current app anymore
+I/chromium( 2461): [2461:2461:INFO:api_reboot_idle_checker.cc(104)] active_activities count=0
+I/chromium( 2461): [2461:2461:INFO:cast_session_manager_impl.cc(850)] Sending 0 media sessions. (from:OnCurrentAppChanged@../../chromecast/internal/receiver/cast_session/cast_session_manager_impl.cc:782)
+W/chromium( 2461): [2461:2461:WARNING:media_control_handler.cc(56)] Unknown player state: 
+I/chromium( 2461): [2461:2461:INFO:application_manager_impl.cc(1622)] App starting: E8C28D3C (Backdrop), session_id=6c1b7e34-e35d-43f7-b8ec-5b43ac4b982e
+I/chromium( 2461): [2461:2461:INFO:cast_web_service.cc(162)] Added session: 6c1b7e34-e35d-43f7-b8ec-5b43ac4b982e
+I/chromium( 2461): [2461:2461:INFO:application_identification_settings.cc(422)] new ApplicationIdentificationSettings session_id: 6c1b7e34-e35d-43f7-b8ec-5b43ac4b982e app_id: E8C28D3C universal_app_id: E8C28D3C flags: 23 headers: 2047
+E/chromium( 2461): [2461:2461:ERROR:cast_web_service.cc(203)] Failed to erase session: 9b57438f-f418-4611-9159-a79e8511853e
+I/chromium( 2461): [2461:2461:INFO:application_manager_impl.cc(1636)] App pending: E8C28D3C (Backdrop), session_id=6c1b7e34-e35d-43f7-b8ec-5b43ac4b982e
+I/chromium( 2461): [2461:2461:INFO:application_manager_impl.cc(1641)] App started: E8C28D3C (Backdrop), session_id=6c1b7e34-e35d-43f7-b8ec-5b43ac4b982e
+I/chromium( 2461): [2461:2561:INFO:v2_transport.cc(462)] Added Cast V2 endpoint: id=6c1b7e34-e35d-43f7-b8ec-5b43ac4b982e, socket_factory_id=[REDACTED]
+W/ActivityManager(  475): Unable to start service Intent { act=com.google.android.libraries.cast.tv.warg.service.START pkg=com.google.android.libraries.cast.tv.warg.service (has extras) } U=0: not found
+I/chromium( 2461): [2461:2461:INFO:cast_cloud_settings.cc(119)] Presence settings is: 0
+I/chromium( 2461): [2461:2461:INFO:chromecast_service.cc(1958)] Geolocation changed to: 0
+I/chromium( 2461): [2461:2461:INFO:lycra_transport.cc(338)] Feature flag changed: false
+I/chromium( 2461): [2461:2461:INFO:chromecast_service.cc(2085)] Playback disruption feature is: 1
+I/chromium( 2461): [2461:2461:INFO:playback_disruption_service.cc(348)] Playback disruption service enabled and running
+I/chromium( 2461): [2461:2461:INFO:cast_cloud_settings.cc(137)] Presence radar settings is: 0
+I/chromium( 2461): [2461:2542:INFO:grpc_auth_manager_in_process.cc(208)] Initializing Auth.
+W/chromium( 2461): [2461:2542:WARNING:grpc_auth_manager_in_process.cc(213)] Device key not available yet.
+I/chromium( 2461): [2461:2461:INFO:chromecast_service.cc(2100)] Usonia GRPC feature is: 0
+I/chromium( 2461): [2461:2542:INFO:usonia_main_process.cc(219)] Ignoring stop when not started.
+E/chromium( 2461): [2461:2461:ERROR:apk_audio_service_impl.cc(88)] kEnableAndroidTVC2NMultizone is not enabled.
+I/chromium( 2461): [2461:2461:INFO:idle_screen_application.cc(55)] IdleScreenApplication falling back to websocket IPC
+I/chromium( 2461): [2461:2461:INFO:application_message_handler.cc(691)] Cast V2 IPC connected: app_id=E8C28D3C
+I/chromium( 2461): [2461:2461:INFO:application_message_handler.cc(872)] Received READY message from app
+I/chromium( 2461): [2461:2461:INFO:application_message_handler.cc(1701)] Application doesn't support playback device status
+I/chromium( 2461): [2461:2461:INFO:application_manager_impl.cc(1942)] Focusing foreground application: session=6c1b7e34-e35d-43f7-b8ec-5b43ac4b982e
+I/chromium( 2461): [2461:2461:INFO:media_classifier_manager.cc(137)] app_id: E8C28D3C, is_spoken_word_app: 0
+I/chromium( 2461): [2461:2461:INFO:media_classifier_manager.cc(147)] app_id: E8C28D3C, is_movie_app: 0
+I/chromium( 2461): [2461:2461:INFO:application_manager_impl.cc(1646)] App running: E8C28D3C (Backdrop), session_id=6c1b7e34-e35d-43f7-b8ec-5b43ac4b982e
+I/chromium( 2461): [2461:2461:INFO:application_message_handler.cc(854)] Cast V2 IPC closed: app_id=E8C28D3C
+I/chromium( 2461): [2461:2561:INFO:metrics_recorder.cc(188)] Cast v2 action(socket_id=local-client.1): CastV2.Connection.Connect.In
+I/chromium( 2461): [2461:2561:INFO:metrics_recorder.cc(188)] Cast v2 action(socket_id=local-client.2): CastV2.Connection.Connect.In
+I/chromium( 2461): [2461:2522:INFO:crl_downloader.cc(155)] CRL processed.
+I/chromium( 2461): [2461:2461:INFO:lycra_gcm.cc(207)] Registered GCM handler
+I/chromium( 2461): [2461:2522:INFO:metrics_recorder.cc(188)] cast event: Cast.CRL.DownloadSuccess
+E/chromium( 2461): [2461:2522:ERROR:cert_util.cc(174)] Certs missing,
+E/chromium( 2461): [2461:2522:ERROR:client_auth_signer.cc(205)] Cast certificate verification: CastCertError::ERR_CERTS_MISSING
+I/chromium( 2461): [2461:2522:INFO:metrics_recorder.cc(188)] cast event: Cast.Auth.Error.CertMissing
+I/chromium( 2461): [2461:2522:INFO:structure_storage.cc(35)] Writing state to file: /data/user/0/com.google.android.apps.mediashell/cache/usonia_trusted_devices_fcm_connected_time
+I/chromium( 2461): [2461:2461:INFO:ccs_transport_gcm.cc(244)] Registered GCM handler
+W/chromium( 2461): [2461:2461:WARNING:ccs_manager_impl.cc(1522)] Device does not have a weave device id
+I/chromium( 2461): [2461:2461:INFO:ccs_transport_https.cc(1242)] No cloud settings for register request
+W/chromium( 2461): [2461:2461:WARNING:client_auth_signer.cc(168)] No private key, hence empty signature.
+I/chromium( 2461): [2461:2461:INFO:ccs_manager_impl.cc(1452)] Registering device with CCS: message_id = 880f5da1-15e6-44b5-bdec-4f2a565f4a0f
+I/chromium( 2461): [2461:2461:INFO:application_identification_settings.cc(1442)] Missing signature, return empty JWT
+E/chromium( 2461): [2461:2461:ERROR:ccs_transport_https.cc(1198)] CreateAndSignJwtAsync() returned invalid JWT. Not attaching to headers.
+E/chromium( 2461): [2461:2461:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
+I/chromium( 2461): [2461:2461:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out
+E/chromium( 2461): [2461:2461:ERROR:ccs_transport_https.cc(1846)] Received response code 403 for message_id = 880f5da1-15e6-44b5-bdec-4f2a565f4a0f - 
+I/chromium( 2461): [2461:2461:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out.Error
+I/chromium( 2461): [2461:2461:INFO:ccs_manager_impl.cc(2465)] Scheduling next register for device in time: 56.943 s
+I/chromium( 2461): [2461:2461:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
+W/ActivityManager(  475): Slow operation: 87ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  475): Slow operation: 87ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  475): Slow operation: 87ms so far, now at startProcess: building log message
+I/ActivityManager(  475): Start proc 2992:app.loltube.tv/u0a76 for pre-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
+W/ActivityManager(  475): Slow operation: 87ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  475): Slow operation: 87ms so far, now at startProcess: done updating pids map
+I/ActivityManager(  475): Start proc 3024:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
+I/ActivityManager(  475): Start proc 3055:com.google.android.webview:webview_service/u0a64 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+I/ActivityManager(  475): Start proc 3098:com.google.android.tv/u0a52 for broadcast {com.google.android.tv/com.google.android.tv.livechannels.tunerinputcontroller.TunerInputControllerImpl$IntentReceiver}
+I/ActivityManager(  475): Start proc 3185:com.android.vending:quick_launch/u0a56 for service {com.android.vending/com.google.android.finsky.ipcservers.quicklaunch.QuickLaunchGrpcServerAndroidService}
+I/chromium( 2461): [2461:2461:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
+I/ActivityManager(  475): Killing 1383:com.android.keychain/1000 (adj 975): empty #17
+I/chromium( 3024): [INFO:audio_latency.cc(167)] audioHardwareBufferSize = 2048
+I/ActivityManager(  475): Start proc 3252:com.android.tv.common/u0a52 for content provider {com.google.android.tv/com.android.tv.common.CommonPreferenceProvider}
+I/ActivityManager(  475): Killing 3098:com.google.android.tv/u0a52 (adj 0): change com.google.android.tv
+W/ActivityManager(  475): Scheduling restart of crashed service com.google.android.tv/com.android.tv.data.epg.EpgFetchService in 1000ms for connection
+I/ActivityManager(  475): Killing 3252:com.android.tv.common/u0a52 (adj 0): change com.google.android.tv
+E/ActivityManager(  475): Timeout waiting for provider com.google.android.tv/10052 for provider com.google.android.tv.common.preferences providerRunning=false caller=unknown/10052
+I/ActivityManager(  475): Start proc 3318:com.google.android.tv/u0a52 for broadcast {com.google.android.tv/com.android.tv.receiver.BootCompletedReceiver}
+I/ActivityManager(  475): Waited long enough for: ServiceRecord{aa9e20d u0 com.google.android.apps.mediashell/.MediaShellCastReceiverService}
+I/ActivityManager(  475): Start proc 3355:com.android.tv.common/u0a52 for content provider {com.google.android.tv/com.android.tv.common.CommonPreferenceProvider}
+W/ActivityManager(  475): Foreground service started from background can not have location/camera/microphone access: service com.google.android.tv/com.android.tv.dvr.recorder.DvrRecordingService
+I/ActivityManager(  475): Finished processing BOOT_COMPLETED for u0
+I/chromium( 2461): [2461:2461:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
+I/chromium( 2461): [2461:2542:INFO:structure_info_from_trusted_devices.cc(311)] Getting trusted devices from HDS, num_in_flight_requests = 1
+W/chromium( 2461): [2461:2461:WARNING:client_auth_signer.cc(168)] No private key, hence empty signature.
+I/chromium( 2461): [2461:2461:INFO:application_identification_settings.cc(1437)] CreateJwt completed; running all done signing callbacks.
+I/chromium( 2461): [2461:2461:INFO:application_identification_settings.cc(1442)] Missing signature, return empty JWT
+E/chromium( 2461): [2461:2461:ERROR:ccs_transport_https.cc(1198)] CreateAndSignJwtAsync() returned invalid JWT. Not attaching to headers.
+E/chromium( 2461): [2461:2461:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
+I/chromium( 2461): [2461:2461:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out
+E/chromium( 2461): [2461:2461:ERROR:ccs_transport_https.cc(1846)] Received response code 401 for message_id = 4679a136-8c15-404e-aa1e-6950c018eee9 - 
+I/chromium( 2461): [2461:2461:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
+E/chromium( 2461): [2461:2542:ERROR:structure_info_from_trusted_devices.cc(379)] Failed to get trusted devices from HDS.
+I/ActivityManager(  475): Killing 1638:com.android.localtransport/1000 (adj 975): empty #17
+W/ActivityManager(  475): Ignoring remove of inactive process: ProcessRecord{c62081 0:com.android.tv.common/u0a52}
+W/ActivityManager(  475): Unable to start service Intent { cmp=com.google.android.gms/.fido.authenticator.service.AuthenticatorService } U=0: not found
+W/ActivityManager(  475): Unable to start service Intent { act=com.google.android.gms.nearby.discovery:ACTION_INIT_MESSAGES_PATH cmp=com.google.android.gms/.nearby.discovery.service.DiscoveryService } U=0: not found
+I/chromium( 2461): [2461:2461:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
+I/ActivityManager(  475): Killing 1245:com.android.tv.provision/u0a51 (adj 975): empty #17
+I/ActivityManager(  475): Killing 1630:com.android.externalstorage/u0a29 (adj 975): empty #17
+W/chromium( 2461): [2461:2461:WARNING:debug_endpoint_manager_grpc_client.cc(393)] Giving up queueing debug endpoint manager gRPC client RPC requests, discarding 4 RPC calls.
+W/ActivityManager(  475): Unable to start service Intent { cmp=com.google.android.gms/.fido.fido2.pollux.CableAuthenticatorService } U=0: not found
+W/ActivityManager(  475): Failed delivering service starts
+W/ActivityManager(  475): android.os.DeadObjectException
+W/ActivityManager(  475): 	at android.os.BinderProxy.transactNative(Native Method)
+W/ActivityManager(  475): 	at android.os.BinderProxy.transact(BinderProxy.java:540)
+W/ActivityManager(  475): 	at android.app.IApplicationThread$Stub$Proxy.scheduleServiceArgs(IApplicationThread.java:1568)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.sendServiceArgsLocked(ActiveServices.java:3334)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.bringUpServiceLocked(ActiveServices.java:3018)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.startServiceInnerLocked(ActiveServices.java:942)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.startServiceInnerLocked(ActiveServices.java:756)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.startServiceLocked(ActiveServices.java:656)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.startServiceLocked(ActiveServices.java:505)
+W/ActivityManager(  475): 	at com.android.server.am.ActivityManagerService.startService(ActivityManagerService.java:15032)
+W/ActivityManager(  475): 	at android.app.IActivityManager$Stub.onTransact(IActivityManager.java:2460)
+W/ActivityManager(  475): 	at com.android.server.am.ActivityManagerService.onTransact(ActivityManagerService.java:2883)
+W/ActivityManager(  475): 	at android.os.Binder.execTransactInternal(Binder.java:1154)
+W/ActivityManager(  475): 	at android.os.Binder.execTransact(Binder.java:1123)
+W/ActivityManager(  475): Failed delivering service starts
+W/ActivityManager(  475): android.os.DeadObjectException
+W/ActivityManager(  475): 	at android.os.BinderProxy.transactNative(Native Method)
+W/ActivityManager(  475): 	at android.os.BinderProxy.transact(BinderProxy.java:540)
+W/ActivityManager(  475): 	at android.app.IApplicationThread$Stub$Proxy.scheduleServiceArgs(IApplicationThread.java:1568)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.sendServiceArgsLocked(ActiveServices.java:3334)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.bringUpServiceLocked(ActiveServices.java:3018)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.startServiceInnerLocked(ActiveServices.java:942)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.startServiceInnerLocked(ActiveServices.java:756)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.startServiceLocked(ActiveServices.java:656)
+W/ActivityManager(  475): 	at com.android.server.am.ActiveServices.startServiceLocked(ActiveServices.java:505)
+W/ActivityManager(  475): 	at com.android.server.am.ActivityManagerService.startService(ActivityManagerService.java:15032)
+W/ActivityManager(  475): 	at android.app.IActivityManager$Stub.onTransact(IActivityManager.java:2460)
+W/ActivityManager(  475): 	at com.android.server.am.ActivityManagerService.onTransact(ActivityManagerService.java:2883)
+W/ActivityManager(  475): 	at android.os.Binder.execTransactInternal(Binder.java:1154)
+W/ActivityManager(  475): 	at android.os.Binder.execTransact(Binder.java:1123)
+I/ActivityManager(  475): Process com.google.android.gms (pid 2780) has died: fg  BTOP
+W/ActivityManager(  475): Scheduling restart of crashed service com.google.android.gms/.icing.service.AppIndexingService in 1000ms for connection
+W/ActivityManager(  475): Scheduling restart of crashed service com.google.android.gms/.chimera.container.ExternalFileApkService in 11000ms for start-requested
+W/ActivityManager(  475): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsBoundBrokerService in 21000ms for connection
+W/ActivityManager(  475): Scheduling restart of crashed service com.google.android.gms/.icing.service.IndexService in 31000ms for connection
+W/ActivityManager(  475): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsIntentOperationService in 361464ms for start-requested
+I/ActivityManager(  475): Start proc 3714:com.google.android.gms/u0a50 for service {com.google.android.gms/com.google.android.gms.chimera.GmsIntentOperationService}
+I/chromium( 2461): [2461:2461:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
+I/ActivityManager(  475): Killing 1259:com.android.printspooler/u0a43 (adj 985): empty #17
