@@ -96,6 +96,7 @@ export function updateScrollbar(box) {
 }
 
 function sweep() {
+	if (document.hidden) return;
 	const stage = stageEl();
 	if (stage) {
 		const all = stage.querySelectorAll('.lt-scrolly');

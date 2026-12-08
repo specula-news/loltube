@@ -8,7 +8,7 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/02-home-rows.png" alt="Rows"><br><sub><b>Home:</b> Continue watching, subscriptions and more</sub></td>
+<td width="50%"><img src="docs/screenshots/02-home-rows.png" alt="Rows"><br><sub><b>Home:</b> Recently uploaded, Recommended, Shorts</sub></td>
 <td width="50%"><img src="docs/screenshots/03-subscriptions.png" alt="Subscriptions"><br><sub><b>Subscriptions:</b> your channels and their newest videos</sub></td>
 </tr>
 <tr>
@@ -42,14 +42,17 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
   - show it as an icon only
   - hide it, or show hidden items again (YouTube's extra pages, such as Music and Gaming, start out hidden)
 - **Sizes you can change:** menu, menu icons, banner height, cards, row titles, text, and how much the selected card grows.
-- **Layout editor** (Settings › Layout editor): move the clock, the logo, the notifications and the speed badge anywhere on the screen, resize them or hide them, and make the menu, banner, cards and titles bigger or smaller, all with the remote (or a finger).
-- **Rows:** pick which rows Home shows (Settings › Home & cards › Rows on Home, or hold OK on a card), for example only *Recently uploaded* and *Recommended*, and keep rows YouTube adds later away. Hold OK on a card to move its row up or down.
+- **Layout editor** (Settings › Layout editor, or hold OK on a menu item › Layout editor): move the clock, the notifications and the speed badge anywhere on the screen, resize them or hide them, and make the menu, banner, cards and titles bigger or smaller, all with the remote (or a finger). The logo stays in its place.
+- **Home in sections, each under its own heading:** *Recently uploaded* (the newest videos from your subscriptions), *Recommended* and *Shorts*, in that order. *Live*, *Watch later*, *Recently watched* and YouTube's own rows can be switched on too (Settings › Home & cards › Rows on Home). Hold OK on a card to move its row up or down.
 - **Refresh** at the end of every row: seen them all? It gets new videos and takes you back to the start of the row.
-- **Previews:** stay on a card for a few seconds and it starts playing, without sound, behind Home (like Netflix). Press OK and it carries on from there with sound. Turn it off, change the wait or keep the sound in Settings › Home & cards.
-- **New uploads** on Home: the newest videos from the channels you subscribe to, as the first row. Loltube can add *Watch later* and *Recently watched* rows too; switch each on or off in Rows on Home.
-- Rows such as *Recommended* and *Recently uploaded* come from your YouTube account, so they show up once you're signed in (Settings › Account & search).
+- **Previews:** stay on a card for a few seconds and the video starts playing, without sound, in a box next to the card, with its title. After 15 seconds it opens in the player from the same spot (or press OK). The wait, the time before it opens, and the sound are in Settings › Home & cards.
+- Your YouTube picture sits at the end of the menu once you're signed in.
 
-### The YouTube part (like TizenTube)
+### Signing in
+
+Loltube signs in to YouTube by itself: Settings › Account & search › Sign in (or the *Sign in* card under *Recently uploaded*) shows a code and a QR code; enter the code at **youtube.com/activate** on your phone or computer and pick your account. Loltube keeps the sign-in on the TV and uses it for everything: Home, Subscriptions, likes, subscribing, Watch later and the player. YouTube's own TV sign-in screens ("Who's watching?") don't show up any more. Sign out from the same place.
+
+### Ads & sponsors (one Settings section)
 
 - **Ad blocking:** video ads, home page ads, ads between Shorts, the "paid promotion" note, shopping buttons.
 - **SponsorBlock:** skips sponsors, self-promotion, "like and subscribe" reminders and more; choose per category: skip, only show on the timeline, or off.
@@ -60,16 +63,17 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
 
 You never see YouTube's own TV screens: YouTube only decodes the video underneath, and Loltube draws the rest.
 
-- **Loltube player:** title and channel, a timeline with SponsorBlock segments, ±10 s (or your own jump), play/pause, next video, subtitles, speed, quality, repeat, video details, and an "Up next" row. When a video ends: *Up next* with a countdown (or turn autoplay off).
+- **Loltube player:** slim controls under the video with everything YouTube has: the channel (OK opens it), **Subscribe** and the **bell**, **like / dislike**, **comments** and the **description** beside the video, **Watch later**, a timeline with SponsorBlock segments, ±10 s (or your own jump), play/pause, next video, subtitles, speed, quality, repeat, and an "Up next" row. When a video ends: *Up next* with a countdown (or turn autoplay off).
+- **Your buttons, your way:** hold OK on any button in the player for a small menu: move it (◀ ▶), make the buttons bigger or smaller, or hide it, live.
+- **Subtitles** drawn by Loltube, with YouTube's **live translation** into your language (Swedish, English and many more): yellow button or the subtitles button; Settings › Player keeps them on for every video.
 - **Shorts** play in the same Loltube player as other videos (the way TizenTube does it), not in YouTube's Shorts screen.
 - **Search** (green button or the menu) with the TV's or phone's own keyboard: suggestions appear while you type (like Netflix), your recent searches when the box is empty, and results on the right that update as you go. After a video, Back takes you to the same search.
 - **When YouTube asks something** (sign in with a code or QR code, "confirm you're not a bot", who's watching, an error), Loltube shows the question in its own style; its buttons press YouTube's. If a button doesn't get through, **Answer on YouTube's screen** shows YouTube's own screen for that one question: answer it with the remote there and Loltube comes back by itself (or press green).
-- **Sign in** from Settings › Account & search.
 - Settings › Developer can show YouTube's own screens again (for testing).
 
-### Jellyfin
+### Lolish's Manager
 
-The **Jellyfin** menu item downloads, updates or opens [Lolish's Project](https://github.com/specula-news/Lolishs_Project) straight from its GitHub releases (the Jellyfin build or the standalone build).
+Settings › Updates & about › **Lolish's Manager** installs, updates or opens [Lolish's Project](https://github.com/specula-news/Lolishs_Project) (the Jellyfin app) straight from its GitHub releases (the Jellyfin build or the standalone build).
 
 ### TVs, cars, phones
 
@@ -107,7 +111,7 @@ TizenBrew keeps Loltube up to date by itself.
 | Button | Loltube Home | Player |
 |---|---|---|
 | ◀ ▲ ▼ ▶ / OK | move / open | ◀ ▶ jump (hold to go faster), ▲ ▼ controls, OK play / pause |
-| **Hold OK** | menu item: move, rename, icon, hide. Card: play from start, move or hide its row | controls |
+| **Hold OK** | menu item: move, rename, icon, hide, Layout editor. Card: play from start, move or hide its row | on a button: move, resize or hide it |
 | **Back** | back to Home, then the menu, then *Exit?* | hides the controls, then back to Home |
 | **Red** or **Menu** | Settings | player settings |
 | **Green** | Search | back to Home |
@@ -121,16 +125,13 @@ TizenBrew keeps Loltube up to date by itself.
 | Look | Theme, accent and background colors, font, italic titles, text size, rounded corners, artwork glow, blur, animations, clock |
 | Screen & touch | Interface size, screen edges (overscan), layout (automatic / TV / compact), touch buttons, picture mode (4K / Full HD / this screen), orientation, which TV to identify as |
 | Menu & icons | Menu on top or left, menu size, icon size, names next to icons, menu items, reset |
-| Home & cards | Banner (height, speed, how many videos), card size, selected card zoom, row title size, what cards show, rows on Home (YouTube's rows plus New uploads, Watch later, Recently watched), Refresh card, previews (on/off, wait, sound), row order |
+| Home & cards | Banner (height, speed, how many videos), card size, selected card zoom, row title size, what cards show, rows on Home (Recently uploaded, Recommended, Shorts, Live, Watch later, Recently watched, YouTube's own rows), Refresh card, previews (on/off, wait, when they open, sound), row order |
 | Layout editor | Move & resize on screen, show or hide each widget, reset |
-| Ad blocking | Ads, Shorts, paid promotion, shopping, sign-in reminders, end cards, "Are you still watching?" |
-| SponsorBlock | On/off, notifications, timeline markers, each category: skip / only show / off |
-| DeArrow | Better titles, better thumbnails |
-| Player | Speed, remember speed, resolution (Highest available, Automatic or a fixed one, and Force so YouTube can't lower it), video format, jump length, autoplay and its countdown, when the controls hide, "Up next" row, clock |
-| Account & search | Sign in to YouTube (code / QR), remember searches, clear them |
+| Ads & sponsors | Ads, paid promotion, shopping, sign-in reminders, end cards, "Are you still watching?", Shorts · SponsorBlock: on/off, notifications, timeline markers, each category: skip / only show / off · DeArrow: better titles and thumbnails |
+| Player | Speed, remember speed, resolution (Highest available, Automatic or a fixed one, and Force so YouTube can't lower it), video format, jump length, autoplay and its countdown, when the controls hide · button size, show hidden buttons · subtitles in every video, live translation, subtitle size · "Up next" row, clock |
+| Account & search | Sign in to YouTube with a code / QR (or sign out), sign in with Loltube or YouTube's TV screens, remember searches, clear them |
 | Developer | Show YouTube's own screens (off), and with them: start in them, Loltube colors on them, YouTube's side menu |
-| Jellyfin | Download, update or open Lolish's Project |
-| Updates & about | Version, check for updates, credits, reset everything |
+| Updates & about | Version, check for updates, Lolish's Manager (Lolish's Project / Jellyfin), credits, reset everything |
 
 ---
 

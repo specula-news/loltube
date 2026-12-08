@@ -175,8 +175,8 @@ try {
 		}));
 		check('Loltube Home is visible', info.visible);
 		check('banner rendered', info.hero);
-		check('rows rendered', info.rows.length >= 5, info.rows.join(', '));
-		check('cards rendered', info.cards > 30, String(info.cards));
+		check('Home has its own sections: Recently uploaded, Recommended, Shorts', info.rows.join('|') === 'Recently uploaded|Recommended|Shorts', info.rows.join(', '));
+		check('cards rendered', info.cards > 20, String(info.cards));
 		check('focus starts on the banner', /lt-hero-play/.test((await focused(page)) || ''), await focused(page));
 		await shot(page, '01-home-amber');
 
@@ -319,15 +319,15 @@ try {
 		await shot(page, '06-settings-look');
 		const theme = await page.evaluate(() => JSON.parse(localStorage.getItem('loltube-config')).theme);
 		check('◀ ▶ changes the theme', theme === 'glass', theme);
-		// The sections list is longer than the screen: it scrolls with a finger / mouse and with ▼.
-		await page.mouse.move(250, 900);
+		// The options are longer than the screen: they scroll with a finger / mouse and with ▼.
+		await page.mouse.move(1100, 900);
 		await page.mouse.down();
-		await page.mouse.move(250, 700, { steps: 4 });
-		await page.mouse.move(250, 500, { steps: 4 });
+		await page.mouse.move(1100, 700, { steps: 4 });
+		await page.mouse.move(1100, 500, { steps: 4 });
 		await page.mouse.up();
 		await wait(page, 200);
-		const dragged = await page.evaluate(() => document.querySelector('.lt-set-side').scrollTop);
-		check('Settings sections scroll by dragging', dragged > 60, String(dragged));
+		const dragged = await page.evaluate(() => document.querySelector('.lt-set-body').scrollTop);
+		check('Settings options scroll by dragging', dragged > 60, String(dragged));
 		await key(page, 'Escape'); // Back: from the options to the sections
 		await page.evaluate(() => (document.querySelector('.lt-set-side').scrollTop = 0));
 		const bar = await page.evaluate(() => {
@@ -359,6 +359,23 @@ try {
 		});
 		check('▼ reaches the last section and keeps it on screen', /Updates/.test(last.text) && last.inView, JSON.stringify(last));
 		await shot(page, '06b-settings-scrolled');
+		// Ads, SponsorBlock and DeArrow in one section; Jellyfin lives in Lolish's Manager.
+		const sec = (id) =>
+			page.evaluate((x) => {
+				const el = document.querySelector('.lt-set-section[data-id="' + x + '"]');
+				el.__ltActivate(el);
+				return Array.from(document.querySelectorAll('.lt-set-body .lt-set-sub')).map((e) => e.textContent);
+			}, id);
+		const sections = await page.evaluate(() => Array.from(document.querySelectorAll('.lt-set-section')).map((e) => e.getAttribute('data-id')));
+		const blockSubs = await sec('block');
+		await wait(page, 200);
+		await shot(page, '06c-settings-ads-sponsors');
+		const aboutSubs = await sec('about');
+		await wait(page, 200);
+		await shot(page, '06d-settings-lolish-manager');
+		check('Ads & sponsors is one section; Jellyfin moved to Lolish’s Manager', sections.indexOf('ads') < 0 && sections.indexOf('sb') < 0 && sections.indexOf('dearrow') < 0 && sections.indexOf('jellyfin') < 0 && blockSubs.join('|') === 'Ads|SponsorBlock|DeArrow' && aboutSubs.indexOf('Lolish’s Manager') >= 0, JSON.stringify({ sections, blockSubs, aboutSubs }));
+		await sec('look');
+		await wait(page, 200);
 		for (let i = 0; i < 16; i++) await key(page, 'ArrowUp');
 		await key(page, 'ArrowRight');
 		await key(page, 'Escape');
@@ -413,8 +430,8 @@ try {
 		await key(page, 'Enter');
 		const clock = await page.evaluate(() => JSON.parse(localStorage.getItem('loltube-config')).widgets.clock);
 		check('clock moved and resized', clock.x !== null && clock.x < 90 && clock.scale === 160, JSON.stringify(clock));
-		// Next element down to "Cards" and make them bigger.
-		for (let i = 0; i < 7; i++) await key(page, 'ArrowDown');
+		// Next element down to "Cards" and make them bigger (the logo isn't in the list).
+		for (let i = 0; i < 6; i++) await key(page, 'ArrowDown');
 		await wait(page, 200);
 		await key(page, 'Enter'); // Resize (default for sized)
 		for (let i = 0; i < 4; i++) await key(page, 'ArrowUp');
@@ -512,7 +529,8 @@ try {
 		await context.close();
 	}
 	{
-		const { page, context, errors } = await newPage(browser, { loggedOut: true, scale: SHOT_SCALE });
+		// YouTube's own sign-in screens (Settings › Account › Sign in with: YouTube's TV screens).
+		const { page, context, errors } = await newPage(browser, { loggedOut: true, scale: SHOT_SCALE, config: { signInWith: 'youtube' } });
 		await wait(page, 3800);
 		const s1 = await page.evaluate(() => ({
 			home: !!document.querySelector('.lt-app.lt-visible'),
@@ -660,16 +678,13 @@ try {
 				it.__ltActivate(it);
 				return !!it;
 			}, label);
-		await press('Untick every row');
-		await press(titles[0]);
-		await press(titles[2]);
-		await press('Rows YouTube adds later');
+		await press('Shorts');
 		await key(page, 'Escape');
 		await wait(page, 500);
 		const kept = await rowTitles();
-		check('Home keeps only the two rows picked', kept.join('|') === [titles[0], titles[2]].join('|'), kept.join(', '));
-		const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('loltube-config')).newRows);
-		check('rows YouTube adds later stay hidden', saved === false, String(saved));
+		check('Home keeps only the sections picked (Recently uploaded, Recommended)', kept.join('|') === 'Recently uploaded|Recommended' && titles.join('|') === 'Recently uploaded|Recommended|Shorts', kept.join(', ') + ' / ' + titles.join(', '));
+		const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('loltube-config')).rowChoice);
+		check('the choice is saved', saved && saved.Shorts === false, JSON.stringify(saved));
 		await shot(page, '25-home-two-rows');
 		// To the end of the first row: the Refresh card.
 		await key(page, 'ArrowDown');
@@ -737,26 +752,42 @@ try {
 	// ── 11. A card that stays selected plays a preview; OK carries on with sound ──
 	console.log('Previews');
 	{
-		const { page, context, errors } = await newPage(browser, { scale: SHOT_SCALE, config: { previewDelay: 2 } });
+		const { page, context, errors } = await newPage(browser, { scale: SHOT_SCALE, config: { previewDelay: 2, previewOpen: 5 } });
 		await wait(page, 2400);
 		await key(page, 'ArrowDown');
 		await key(page, 'ArrowRight');
 		await wait(page, 3600);
 		const p = await page.evaluate(() => {
 			const v = document.querySelector('#mock-player video');
-			return { previewing: !!document.querySelector('.lt-app.lt-visible.lt-previewing'), playing: !!(v && !v.paused), muted: !!(v && v.muted), hash: location.hash, videoShown: v && !window.__gone(v) };
+			let root = v;
+			while (root && root.parentElement && root.parentElement !== document.body) root = root.parentElement;
+			const box = document.querySelector('.lt-pvbox-frame');
+			const br = box && box.getBoundingClientRect();
+			const vr = v && v.getBoundingClientRect();
+			const card = document.querySelector('.lt-app .lt-focus').getBoundingClientRect();
+			return {
+				box: !!box,
+				playing: !!(v && !v.paused),
+				muted: !!(v && v.muted),
+				hash: location.hash,
+				inBox: !!(br && vr && vr.left >= br.left - 2 && vr.right <= br.right + 2 && vr.top >= br.top - 2 && vr.bottom <= br.bottom + 2 && vr.width > br.width * 0.9),
+				above: root && Number(getComputedStyle(root).zIndex) > 2147483000,
+				cardFree: !!(br && (br.top >= card.bottom - 1 || br.bottom <= card.top + 1)),
+				homeOpaque: getComputedStyle(document.querySelector('.lt-app')).backgroundColor !== 'rgba(0, 0, 0, 0)',
+			};
 		});
-		check('a card that stays selected plays a muted preview behind Home', p.previewing && p.playing && p.muted && p.videoShown && /watch/.test(p.hash), JSON.stringify(p));
+		check('a card that stays selected plays a muted preview in a box next to it', p.box && p.playing && p.muted && p.inBox && p.above && p.cardFree && p.homeOpaque && /watch/.test(p.hash), JSON.stringify(p));
 		await shot(page, '27-preview');
 		const resolves = await page.evaluate(() => window.__mockLog.filter((l) => l.resolve && l.resolve.watchEndpoint).length);
 		const t0 = await page.evaluate(() => document.querySelector('#mock-player video').currentTime);
-		await key(page, 'Enter');
-		await wait(page, 800);
+		await wait(page, 5600);
 		const q = await page.evaluate(() => {
 			const v = document.querySelector('#mock-player video');
-			return { player: !!document.querySelector('.lt-player.lt-visible'), muted: v.muted, t: v.currentTime, resolves: window.__mockLog.filter((l) => l.resolve && l.resolve.watchEndpoint).length };
+			let root = v;
+			while (root && root.parentElement && root.parentElement !== document.body) root = root.parentElement;
+			return { player: !!document.querySelector('.lt-player.lt-visible'), box: !!document.querySelector('.lt-pvbox'), muted: v.muted, t: v.currentTime, resolves: window.__mockLog.filter((l) => l.resolve && l.resolve.watchEndpoint).length, scaled: /scale/.test(root.style.transform || '') };
 		});
-		check('OK carries on from the preview, with sound', q.player && !q.muted && q.t >= t0 && q.resolves === resolves, JSON.stringify(q) + ' t0=' + t0);
+		check('after a while the preview opens in the player, from the same spot, with sound', q.player && !q.box && !q.muted && !q.scaled && q.t >= t0 && q.resolves === resolves, JSON.stringify(q) + ' t0=' + t0);
 		await key(page, 'Escape');
 		await wait(page, 300);
 		await key(page, 'Escape');
@@ -764,7 +795,7 @@ try {
 		await key(page, 'ArrowUp'); // the banner
 		await key(page, 'ArrowUp'); // the menu: previews stop
 		await wait(page, 2600);
-		check('no preview while the menu is selected', await page.evaluate(() => !document.querySelector('.lt-previewing')));
+		check('no preview while the menu is selected', await page.evaluate(() => !document.querySelector('.lt-previewing') && !document.querySelector('.lt-pvbox')));
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}
@@ -797,29 +828,30 @@ try {
 	}
 
 	// ── 13. Loltube's own rows on Home: New uploads (and Watch later, Recently watched) ──
-	console.log('New uploads on Home');
+	console.log('Sections on Home');
 	{
 		const { page, context, errors } = await newPage(browser, { scale: SHOT_SCALE });
 		await wait(page, 2400);
 		const rowTitles = () => page.evaluate(() => Array.from(document.querySelectorAll('.lt-app .lt-row-title span:first-child')).map((e) => e.textContent));
 		const t1 = await rowTitles();
 		const firstRow = await page.evaluate(() => Array.from(document.querySelectorAll('.lt-app .lt-row[data-row] .lt-card:not(.lt-card-refresh)')).filter((c) => c.closest('.lt-row') === document.querySelector('.lt-app .lt-row[data-row]')).length);
-		check('Home starts with “New uploads” from your subscriptions', t1[0] === 'New uploads' && firstRow >= 10, JSON.stringify({ t1, firstRow }));
+		check('Home starts with “Recently uploaded” from your subscriptions', t1[0] === 'Recently uploaded' && firstRow >= 10, JSON.stringify({ t1, firstRow }));
 		await page.evaluate(() => window.__loltube.app.ctl.chooseRows());
 		await wait(page, 300);
 		const labels = await page.evaluate(() => Array.from(document.querySelectorAll('.lt-dialog .lt-item-label')).map((e) => e.textContent));
-		check('the row chooser offers Loltube’s rows', ['New uploads', 'Watch later', 'Recently watched'].every((l) => labels.indexOf(l) >= 0), JSON.stringify(labels));
+		check('the row chooser offers Loltube’s sections', ['Recently uploaded', 'Recommended', 'Shorts', 'Live', 'Watch later', 'Recently watched', 'YouTube’s own rows too'].every((l) => labels.indexOf(l) >= 0), JSON.stringify(labels));
 		const press = (label) =>
 			page.evaluate((l) => {
 				const it = Array.from(document.querySelectorAll('.lt-dialog .lt-item')).find((e) => e.querySelector('.lt-item-label').textContent === l);
 				it.__ltActivate(it);
 			}, label);
 		await press('Watch later');
-		await press('New uploads');
+		await press('Recently uploaded');
+		await press('YouTube’s own rows too');
 		await key(page, 'Escape');
 		await wait(page, 1500);
 		const t2 = await rowTitles();
-		check('rows switched on and off in the chooser follow on Home', t2[0] === 'Watch later' && t2.indexOf('New uploads') < 0, JSON.stringify(t2));
+		check('sections switched on and off follow on Home, YouTube’s rows after them', t2.slice(0, 3).join('|') === 'Recommended|Shorts|Watch later' && t2.indexOf('Recently uploaded') < 0 && t2.indexOf('Continue watching') > 2, JSON.stringify(t2));
 		await shot(page, '29-home-watch-later');
 		// Shorts play in Loltube's normal player (like TizenTube), not YouTube's Shorts screen.
 		const short = await page.evaluate(() => {
@@ -837,6 +869,182 @@ try {
 			hash: location.hash,
 		}), short);
 		check('a Short plays in Loltube’s player', !!short && sp.player && sp.watch && !sp.reel, JSON.stringify(Object.assign({ short }, sp)));
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 14. Loltube's own sign-in: YouTube's start screens go by themselves, a code signs in ──
+	console.log('Loltube sign-in');
+	{
+		const { page, context, errors } = await newPage(browser, { loggedOut: true, scale: SHOT_SCALE });
+		let polls = 0;
+		let auth = null;
+		await context.route('https://www.youtube.com/o/oauth2/**', (route) => {
+			const u = route.request().url();
+			if (/device\/code/.test(u)) return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ device_code: 'dev123', user_code: 'LOL-TUBE-42', expires_in: 1800, interval: 1, verification_url: 'https://www.youtube.com/activate' }) });
+			if (/token/.test(u)) {
+				polls++;
+				return route.fulfill({ contentType: 'application/json', body: JSON.stringify(polls < 2 ? { error: 'authorization_pending' } : { access_token: 'tok-abc', refresh_token: 'ref-xyz', expires_in: 3600 }) });
+			}
+			return route.fulfill({ status: 200, body: '' });
+		});
+		await context.route('https://www.youtube.com/youtubei/v1/ping**', (route) => {
+			auth = route.request().headers().authorization || null;
+			route.fulfill({ contentType: 'application/json', body: '{}' });
+		});
+		await wait(page, 4200);
+		const s1 = await page.evaluate(() => ({
+			screen: !!document.querySelector('.lt-screen.lt-visible'),
+			selector: !!document.querySelector('ytlr-account-selector'),
+			pressed: window.__mockLog.filter((l) => l.pressed).map((l) => l.pressed + '/' + l.via),
+			rows: Array.from(document.querySelectorAll('.lt-app .lt-row-title span:first-child')).map((e) => e.textContent),
+			signInCard: !!document.querySelector('.lt-card-signin'),
+		}));
+		check('YouTube’s “Who’s watching” goes by itself (no YouTube login screens)', !s1.screen && !s1.selector && s1.pressed.indexOf('Watch as guest/key') >= 0, JSON.stringify(s1));
+		check('signed out: “Recently uploaded” offers to sign in', s1.rows[0] === 'Recently uploaded' && s1.signInCard, JSON.stringify(s1));
+		await page.evaluate(() => window.__loltube.app.ctl.signIn());
+		await wait(page, 900);
+		const s2 = await page.evaluate(() => ({
+			dialog: !!document.querySelector('.lt-si-dialog'),
+			code: (document.querySelector('.lt-si-code') || {}).textContent,
+			qr: !!document.querySelector('.lt-si-qr svg path'),
+		}));
+		check('Loltube’s sign-in: a code and a QR code', s2.dialog && s2.code === 'LOL-TUBE-42' && s2.qr, JSON.stringify(s2));
+		await shot(page, '30-loltube-sign-in');
+		await wait(page, 5200);
+		const s3 = await page.evaluate(() => ({
+			dialog: !!document.querySelector('.lt-si-dialog'),
+			stored: JSON.parse(localStorage.getItem('loltube-auth') || 'null'),
+			avatar: !!document.querySelector('.lt-nav-avatar.lt-signed-in img'),
+			signInCard: !!document.querySelector('.lt-card-signin'),
+			recent: document.querySelectorAll('.lt-app .lt-row[data-row="0"] .lt-card:not(.lt-card-refresh)').length,
+		}));
+		check('approved on the phone: signed in, with the account picture in the menu', !s3.dialog && s3.stored && s3.stored.access === 'tok-abc' && s3.stored.account && s3.stored.account.name === 'Ermin Test' && s3.avatar, JSON.stringify(s3));
+		check('signed in: “Recently uploaded” shows the subscriptions', !s3.signInCard && s3.recent >= 10, JSON.stringify(s3));
+		await page.evaluate(() => fetch('/youtubei/v1/ping?key=x', { method: 'POST', body: '{}' }).catch(() => null));
+		await page.evaluate(() => {
+			const x = new XMLHttpRequest();
+			x.open('POST', '/youtubei/v1/ping?xhr=1');
+			x.send('{}');
+		});
+		await wait(page, 600);
+		check('YouTube’s requests carry Loltube’s sign-in', auth === 'Bearer tok-abc', String(auth));
+		await shot(page, '31-signed-in-home');
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 15. The player: channel, subscribe + bell, likes, Watch later, description, comments, subtitles, buttons ──
+	console.log('Player: YouTube things');
+	{
+		const { page, context, errors } = await newPage(browser, { scale: SHOT_SCALE, config: { previews: false } });
+		let tlang = null;
+		await context.route('https://www.youtube.com/api/timedtext**', (route) => {
+			const u = new URL(route.request().url());
+			tlang = u.searchParams.get('tlang');
+			const text = tlang === 'sv' ? 'Hej från fjordarna' : 'Hello from the fjords';
+			route.fulfill({ contentType: 'application/json', body: JSON.stringify({ events: [{ tStartMs: 0, dDurationMs: 600000, segs: [{ utf8: text }] }] }) });
+		});
+		await wait(page, 2400);
+		await key(page, 'ArrowDown');
+		await wait(page, 300);
+		const vid = await page.evaluate(() => document.querySelector('.lt-app .lt-focus').__card.videoId);
+		// YouTube's own player answer for this video (the JSON hook keeps it), with subtitles.
+		await page.evaluate((id) => {
+			JSON.parse(JSON.stringify({ playabilityStatus: { status: 'OK' }, videoDetails: { videoId: id, title: 'Mock', author: 'Pixel Kitchen', channelId: 'UCpixelkitchen', shortDescription: 'From the player answer', viewCount: '1234567' }, captions: { playerCaptionsTracklistRenderer: { captionTracks: [{ baseUrl: 'https://www.youtube.com/api/timedtext?v=' + id + '&lang=en', name: { simpleText: 'English' }, languageCode: 'en', isTranslatable: true }], translationLanguages: [{ languageCode: 'sv', languageName: { simpleText: 'Swedish' } }, { languageCode: 'de', languageName: { simpleText: 'German' } }] } } }));
+		}, vid);
+		await key(page, 'Enter');
+		await wait(page, 2200);
+		await key(page, 'ArrowDown'); // controls
+		await wait(page, 500);
+		const b = await page.evaluate(() => ({
+			roles: Array.from(document.querySelectorAll('.lt-player .lt-pl-buttons [data-role]')).filter((e) => !e.classList.contains('lt-hidden')).map((e) => e.getAttribute('data-role')),
+			channel: (document.querySelector('.lt-pl-chip-name') || {}).textContent,
+			sub: (document.querySelector('.lt-pl-subscribe') || {}).textContent,
+			likes: (document.querySelector('.lt-pl-count') || {}).textContent,
+			size: getComputedStyle(document.querySelector('.lt-player')).getPropertyValue('--pl-s').trim(),
+		}));
+		check('the player has channel, subscribe, like, dislike, comments, description and Watch later', ['channel', 'subscribe', 'like', 'dislike', 'comments', 'description', 'later'].every((r) => b.roles.indexOf(r) >= 0) && b.channel === 'Pixel Kitchen' && b.sub === 'Subscribe' && /4,?321/.test(b.likes), JSON.stringify(b));
+		check('the buttons are slim (60%)', b.size === '0.6', b.size);
+		await shot(page, '32-player-youtube-buttons');
+		const press = (role) =>
+			page.evaluate((r) => {
+				const el = document.querySelector('.lt-player [data-role="' + r + '"]');
+				el.__ltActivate(el);
+			}, role);
+		await press('like');
+		await press('subscribe');
+		await press('later');
+		await wait(page, 600);
+		const s1 = await page.evaluate(() => ({
+			calls: window.__mockLog.filter((l) => l.fetch && /like|subscription|edit_playlist/.test(l.fetch)).map((l) => l.fetch + ' ' + JSON.stringify(l.payload)),
+			liked: document.querySelector('[data-role="like"]').classList.contains('lt-on'),
+			sub: document.querySelector('.lt-pl-subscribe').textContent,
+			bell: !document.querySelector('[data-role="bell"]').classList.contains('lt-hidden'),
+		}));
+		check('like, subscribe and Watch later go to YouTube', s1.liked && s1.sub === 'Subscribed' && s1.bell && s1.calls.some((c) => /like\/like .*"videoId"/.test(c)) && s1.calls.some((c) => /subscription\/subscribe .*UCpixelkitchen/.test(c)) && s1.calls.some((c) => /edit_playlist .*"WL".*ACTION_ADD_VIDEO/.test(c)), JSON.stringify(s1));
+		await press('bell');
+		await wait(page, 300);
+		const bells = await page.evaluate(() => Array.from(document.querySelectorAll('.lt-dialog .lt-item-label')).map((e) => e.textContent));
+		check('the bell offers All / Personalized / None', bells.join('|') === 'All|Personalized|None', JSON.stringify(bells));
+		await page.evaluate(() => {
+			const it = Array.from(document.querySelectorAll('.lt-dialog .lt-item')).find((e) => e.textContent.indexOf('All') >= 0);
+			it.__ltActivate(it);
+		});
+		await wait(page, 400);
+		check('picking one tells YouTube', await page.evaluate(() => window.__mockLog.some((l) => l.fetch === '/youtubei/v1/notification/modify_channel_preference' && l.payload.params === 'bell-all')));
+		await press('description');
+		await wait(page, 400);
+		const desc = await page.evaluate(() => (document.querySelector('.lt-pl-panel') || {}).textContent || '');
+		check('Description opens beside the video', /calm trip along the fjords/.test(desc) && /1,234,567 views/.test(desc), desc.slice(0, 160));
+		await key(page, 'Escape');
+		await wait(page, 300);
+		await press('comments');
+		await wait(page, 1200);
+		const cm = await page.evaluate(() => document.querySelectorAll('.lt-pl-panel .lt-pl-cm').length);
+		check('Comments load beside the video', cm >= 6, String(cm));
+		for (let i = 0; i < 6; i++) await key(page, 'ArrowDown');
+		await wait(page, 1200);
+		const cm2 = await page.evaluate(() => document.querySelectorAll('.lt-pl-panel .lt-pl-cm').length);
+		check('more comments load further down', cm2 >= 12, String(cm2));
+		await shot(page, '33-player-comments');
+		await key(page, 'Escape');
+		await wait(page, 300);
+		// Subtitles, translated live into Swedish.
+		await press('subs');
+		await wait(page, 300);
+		await page.evaluate(() => {
+			const it = Array.from(document.querySelectorAll('.lt-dialog .lt-item')).find((e) => /Translate/.test(e.textContent));
+			it.__ltActivate(it);
+		});
+		await wait(page, 400);
+		await page.evaluate(() => {
+			const it = Array.from(document.querySelectorAll('.lt-dialog .lt-item')).find((e) => e.querySelector('.lt-item-label').textContent === 'Svenska');
+			it.__ltActivate(it);
+		});
+		await wait(page, 900);
+		const ccs = await page.evaluate(() => ({ text: (document.querySelector('.lt-pl-cc:not(.lt-hidden)') || {}).textContent, own: document.documentElement.classList.contains('lt-own-cc'), saved: JSON.parse(localStorage.getItem('loltube-config')).ccTranslate }));
+		check('subtitles translated live (Swedish)', ccs.text === 'Hej från fjordarna' && tlang === 'sv' && ccs.own && ccs.saved === 'sv', JSON.stringify(ccs) + ' tlang=' + tlang);
+		await shot(page, '34-player-subtitles');
+		// Hold OK on a button: move it and make the buttons bigger, live.
+		await page.evaluate(() => {
+			const el = document.querySelector('.lt-player [data-role="like"]');
+			el.__ltLong(el);
+		});
+		await wait(page, 300);
+		const editing = await page.evaluate(() => !!document.querySelector('.lt-pl-edit'));
+		await key(page, 'ArrowRight'); // Move →
+		await key(page, 'ArrowDown'); // Size
+		await key(page, 'ArrowRight'); // bigger
+		await wait(page, 200);
+		await shot(page, '35-player-edit-buttons');
+		await key(page, 'Escape');
+		await wait(page, 300);
+		const lay = await page.evaluate(() => {
+			const c = JSON.parse(localStorage.getItem('loltube-config'));
+			return { right: c.playerLayout && c.playerLayout.right, size: c.playerButtonSize, open: !!document.querySelector('.lt-pl-edit') };
+		});
+		check('hold OK on a button: move it and resize the buttons live', editing && !lay.open && lay.right && lay.right.indexOf('like') === 1 && lay.size === 70, JSON.stringify(lay));
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}

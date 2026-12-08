@@ -1,5 +1,6 @@
-// Which rows Loltube Home shows. Tick the rows you want (say "Recently uploaded" and
-// "Recommended") and switch off "Rows YouTube adds later" to keep only those.
+// What Loltube Home shows: its own sections, each under its own heading (Recently uploaded,
+// Recommended, Shorts…), and if you like YouTube's own rows as well. Every section can be
+// switched on or off (Settings › Home & cards › Rows on Home); hold OK on a card to move its row.
 import * as config from '../config.js';
 import { openDialog } from './dialog.js';
 
@@ -7,43 +8,46 @@ const MAX_KNOWN = 40;
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 
 /**
- * Rows Loltube adds to Home itself, from other YouTube pages (YouTube's own Home has no
- * "new uploads" row). on: shown until you hide it. fallback: where to look when the page
- * itself has nothing (a row of another page whose title matches).
+ * Loltube's sections, in their starting order. browseId: the YouTube page they come from
+ * (the others come from YouTube's Home); account: needs you to be signed in.
  */
-export const EXTRA_ROWS = [
-	{ id: 'new', title: 'New uploads', browseId: 'FEsubscriptions', hint: 'The newest videos from the channels you subscribe to', on: true },
-	{ id: 'later', title: 'Watch later', browseId: 'VLWL', fallback: { browseId: 'FEmy_youtube', match: /later/i }, hint: 'Your Watch later list', on: false },
-	{ id: 'history', title: 'Recently watched', browseId: 'FEhistory', hint: 'What you watched last', on: false },
+export const SECTIONS = [
+	{ id: 'recent', title: 'Recently uploaded', hint: 'The newest videos from the channels you subscribe to', browseId: 'FEsubscriptions', account: true, on: true },
+	{ id: 'recommended', title: 'Recommended', hint: 'YouTube’s picks for you', on: true },
+	{ id: 'shorts', title: 'Shorts', hint: 'Shorts from your YouTube Home', on: true },
+	{ id: 'live', title: 'Live', hint: 'Live streams from your YouTube Home', on: false },
+	{ id: 'later', title: 'Watch later', hint: 'Your Watch later list', browseId: 'VLWL', fallback: { browseId: 'FEmy_youtube', match: /later/i }, account: true, on: false },
+	{ id: 'history', title: 'Recently watched', hint: 'What you watched last', browseId: 'FEhistory', account: true, on: false },
 ];
 
-export function extraRow(title) {
-	for (const x of EXTRA_ROWS) if (x.title === title) return x;
+export function sectionOf(title) {
+	for (const s of SECTIONS) if (s.title === title) return s;
 	return null;
 }
 
-/** Is this row shown on Loltube Home? */
+/** Is this row shown on Loltube Home? (A section's title, or one of YouTube's own rows.) */
 export function homeRowShown(title) {
 	const t = title || '';
 	const choice = config.get('rowChoice') || {};
+	const s = sectionOf(t);
+	if (s) return own(choice, t) ? !!choice[t] : s.on;
+	if (!config.get('youtubeRows')) return false;
 	if (own(choice, t)) return !!choice[t];
 	if (t && (config.get('hiddenRows') || []).indexOf(t) >= 0) return false;
-	const x = extraRow(t);
-	if (x) return x.on;
 	return config.get('newRows') !== false;
 }
 
-/** Loltube's own rows that Home should load right now. */
-export function wantedExtraRows() {
-	return EXTRA_ROWS.filter((x) => homeRowShown(x.title));
+/** The sections switched on, in their starting order. */
+export function wantedSections() {
+	return SECTIONS.filter((s) => homeRowShown(s.title));
 }
 
-/** Remembers the rows Home had, so the chooser can list them even before Home loads. */
+/** Remembers the rows YouTube's Home had, so the chooser can list them even before Home loads. */
 export function rememberHomeRows(titles) {
 	const known = (config.get('knownHomeRows') || []).slice();
 	let changed = false;
 	for (const t of titles) {
-		if (known.indexOf(t) >= 0) continue;
+		if (!t || known.indexOf(t) >= 0 || sectionOf(t)) continue;
 		known.push(t);
 		changed = true;
 	}
@@ -59,54 +63,56 @@ export function setHomeRow(title, shown) {
 
 /** The "Rows on Home" chooser. current: the titles Home shows right now (in order). */
 export function openRowChooser(current, onClose) {
-	const titles = [];
-	const extras = EXTRA_ROWS.map((x) => x.title);
-	for (const t of extras.concat(current || [], config.get('knownHomeRows') || [])) if (titles.indexOf(t) < 0) titles.push(t);
-	const fromYouTube = titles.filter((t) => extras.indexOf(t) < 0);
+	const fromYouTube = [];
+	for (const t of (current || []).concat(config.get('knownHomeRows') || [])) if (t && !sectionOf(t) && fromYouTube.indexOf(t) < 0) fromYouTube.push(t);
 	let d = null;
+	const toggle = (t) => ({
+		label: t,
+		hint: sectionOf(t) ? sectionOf(t).hint : undefined,
+		selected: homeRowShown(t),
+		keep: true,
+		onSelect: () => {
+			setHomeRow(t, !homeRowShown(t));
+			redraw();
+		},
+	});
 	const items = () => {
-		const list = titles.map((t) => ({
-			label: t || 'Row without a name',
-			hint: extraRow(t) ? extraRow(t).hint : undefined,
-			selected: homeRowShown(t),
-			keep: true,
-			onSelect: () => {
-				setHomeRow(t, !homeRowShown(t));
-				redraw();
-			},
-		}));
-		const shown = titles.filter((t) => homeRowShown(t)).length;
+		const list = SECTIONS.map((s) => toggle(s.title));
+		const yt = !!config.get('youtubeRows');
 		list.push({
-			label: 'Rows YouTube adds later',
-			hint: config.get('newRows') !== false ? 'Shown. Switch off to keep only the rows ticked above.' : 'Hidden: Home keeps only the rows ticked above',
-			icon: config.get('newRows') !== false ? 'show' : 'hide',
+			label: 'YouTube’s own rows too',
+			hint: yt ? 'Shown below Loltube’s sections. Tick the ones you want.' : 'Off: Home keeps only the sections above',
+			icon: yt ? 'show' : 'hide',
 			keep: true,
 			onSelect: () => {
-				config.set('newRows', config.get('newRows') === false);
+				config.set('youtubeRows', !yt);
 				redraw();
 			},
 		});
+		if (yt) {
+			for (const t of fromYouTube) list.push(toggle(t));
+			list.push({
+				label: 'Rows YouTube adds later',
+				hint: config.get('newRows') !== false ? 'Shown. Switch off to keep only the rows ticked above.' : 'Hidden: only the rows ticked above',
+				icon: config.get('newRows') !== false ? 'show' : 'hide',
+				keep: true,
+				onSelect: () => {
+					config.set('newRows', config.get('newRows') === false);
+					redraw();
+				},
+			});
+		}
 		list.push({
-			label: 'Untick every row',
-			icon: 'remove',
-			hint: 'Then tick only the ones you want',
-			keep: true,
-			disabled: !shown,
-			onSelect: () => {
-				const choice = {};
-				for (const t of titles) choice[t] = false;
-				config.set('rowChoice', choice);
-				redraw();
-			},
-		});
-		list.push({
-			label: 'Show every row again',
+			label: 'Start over',
 			icon: 'reset',
+			hint: 'Recently uploaded, Recommended and Shorts, in that order',
 			keep: true,
 			onSelect: () => {
 				config.set('rowChoice', {});
+				config.set('youtubeRows', false);
 				config.set('newRows', true);
 				config.set('hiddenRows', []);
+				config.set('rowOrder', []);
 				redraw();
 			},
 		});
@@ -120,9 +126,7 @@ export function openRowChooser(current, onClose) {
 	d = openDialog({
 		title: 'Rows on Home',
 		icon: 'home',
-		subtitle: fromYouTube.length
-			? 'OK shows or hides a row.'
-			: 'OK shows or hides a row. More rows, like “Recommended” and “Recently uploaded”, come from your YouTube account once you’re signed in (Settings › Account & search).',
+		subtitle: 'OK shows or hides a row. Hold OK on a card on Home to move its row up or down.',
 		items: items(),
 		wide: true,
 		onClose,

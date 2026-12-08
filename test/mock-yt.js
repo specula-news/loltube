@@ -215,6 +215,16 @@
 	function answer(req) {
 		const p = req.payload || {};
 		if (req.path === '/youtubei/v1/guide') return guideResponse();
+		if (req.path === '/youtubei/v1/account/accounts_list') {
+			return { contents: [{ accountSectionListRenderer: { contents: [{ accountItemSectionRenderer: { contents: [{ accountItem: { accountName: { simpleText: 'Ermin Test' }, accountPhoto: { thumbnails: [{ url: 'https://yt3.ggpht.com/mock/me.jpg' }] }, channelHandle: { simpleText: '@lolish3k' }, isSelected: true } }] } }] } }] };
+		}
+		if (p.continuation && /^cmt/.test(p.continuation)) {
+			const page = Number(p.continuation.slice(3)) || 1;
+			const comment = (i) => ({ commentThreadRenderer: { comment: { commentRenderer: { authorText: { simpleText: '@viewer' + i }, contentText: { runs: [{ text: 'Comment number ' + i + ' on page ' + page }] }, publishedTimeText: { simpleText: i + ' days ago' }, voteCount: { simpleText: String(i * 3) }, authorThumbnail: { thumbnails: [{ url: 'https://yt3.ggpht.com/mock/c' + i + '.jpg' }] } } } } });
+			const items = range(6, (i) => comment(i + (page - 1) * 6 + 1));
+			if (page < 2) items.push({ continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: 'cmt' + (page + 1) } } } });
+			return { onResponseReceivedEndpoints: [{ appendContinuationItemsAction: { continuationItems: items } }] };
+		}
 		if (p.continuation) return moreResponse();
 		if (p.browseId === 'default') return homeResponse();
 		if (p.browseId === 'FEsubscriptions') return subsResponse();
@@ -226,10 +236,29 @@
 			return {
 				contents: {
 					singleColumnWatchNextResults: {
+						results: {
+							results: {
+								contents: [
+									{ videoPrimaryInfoRenderer: { viewCount: { videoViewCountRenderer: { viewCount: { simpleText: '1,234,567 views' } } }, dateText: { simpleText: 'Dec 1, 2026' } } },
+									{ likeButtonRenderer: { likeStatus: 'INDIFFERENT', likeCount: 4321 } },
+									{
+										videoSecondaryInfoRenderer: {
+											owner: { videoOwnerRenderer: { title: { runs: [{ text: 'Pixel Kitchen' }] }, thumbnail: { thumbnails: [{ url: 'https://yt3.ggpht.com/mock/UCpixel.jpg' }] }, navigationEndpoint: { browseEndpoint: { browseId: 'UCpixelkitchen' } }, subscriberCountText: { simpleText: '120K subscribers' } } },
+											subscribeButton: { subscribeButtonRenderer: { subscribed: false, channelId: 'UCpixelkitchen' } },
+											attributedDescription: { content: 'A calm trip along the fjords.\n\nFilmed at sunrise with a small boat.' },
+										},
+									},
+									{ menuServiceItemRenderer: { text: { simpleText: 'All' }, icon: { iconType: 'NOTIFICATIONS_ACTIVE' }, serviceEndpoint: { modifyChannelNotificationPreferenceEndpoint: { params: 'bell-all' } } } },
+									{ menuServiceItemRenderer: { text: { simpleText: 'Personalized' }, icon: { iconType: 'NOTIFICATIONS_NONE' }, isSelected: true, serviceEndpoint: { modifyChannelNotificationPreferenceEndpoint: { params: 'bell-some' } } } },
+									{ menuServiceItemRenderer: { text: { simpleText: 'None' }, icon: { iconType: 'NOTIFICATIONS_OFF' }, serviceEndpoint: { modifyChannelNotificationPreferenceEndpoint: { params: 'bell-none' } } } },
+								],
+							},
+						},
 						autoplay: { autoplay: { sets: [{ autoplayVideo: rel[0].tileRenderer.onSelectCommand }] } },
 						pivot: { sectionListRenderer: { contents: [shelf('Up next', rel)] } },
 					},
 				},
+				engagementPanels: [{ engagementPanelSectionListRenderer: { panelIdentifier: 'engagement-panel-comments-section', content: { sectionListRenderer: { contents: [{ itemSectionRenderer: { contents: [{ continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: 'cmt1' } } } }] } }] } } } }],
 			};
 		}
 		if (req.path === '/youtubei/v1/search') return { contents: { sectionListRenderer: { contents: [shelf('Results for ' + p.query, range(9, (i) => tile(i + 240))), shelf('Channels', range(4, (i) => lockup(i + 260)))] } } };
@@ -488,7 +517,8 @@
 			a1: { instance },
 			b2: { mappings: registry },
 		};
-		if (window.__mockLoggedOut) window.ytcfg = { get: (k) => (k === 'LOGGED_IN' ? false : undefined) };
+		// Signed in to YouTube's own screens unless the test says otherwise.
+		if (!window.ytcfg) window.ytcfg = { get: (k) => (k === 'LOGGED_IN' ? !window.__mockLoggedOut : undefined) };
 		// YouTube loads its menu at startup.
 		JSON.parse(JSON.stringify(guideResponse()));
 	}, window.__mockBoot || 400);

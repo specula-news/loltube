@@ -54,6 +54,7 @@ export const DEFAULTS = {
 	rowRefresh: true, // a Refresh card at the end of each row
 	previews: true, // a card that stays selected plays a preview behind Home
 	previewDelay: 3, // seconds
+	previewOpen: 15, // seconds of preview before it opens in the player (0 = stays a preview)
 	previewSound: false,
 	rowOrder: [], // row titles moved up/down by the user
 
@@ -122,6 +123,15 @@ export const DEFAULTS = {
 	// ── Misc ──
 	welcomeShown: false,
 	signInOffered: 0,
+	playerLayout: null, // { left, center, right }: the player's buttons in order (hold OK on one to move it)
+	playerHidden: [], // player buttons you hid
+	playerButtonSize: 60, // % of the old size: slim by default
+	ccOn: false, // subtitles in every video
+	ccLang: '', // their language ('' = the video's own)
+	ccTranslate: '', // translate them into this language ('' = no translation)
+	ccSize: 100,
+	navAvatar: true, // your YouTube picture at the end of the menu (Loltube's sign-in)
+	signInWith: 'loltube', // 'loltube': Loltube's own sign-in (a code); 'youtube': YouTube's TV screens
 	lastUpdateCheck: 0,
 	skippedUpdate: null,
 };
@@ -153,6 +163,7 @@ function load() {
 		const raw = window.localStorage.getItem(KEY);
 		const d = merge(DEFAULTS, raw ? JSON.parse(raw) : null);
 		if (d.screenEdges === 'auto') d.screenEdges = 0; // "Automatic" (4% on TVs) is gone: none unless you choose
+		if (d.widgets && d.widgets.logo) d.widgets.logo = { x: null, y: null, scale: 100, hidden: false }; // the logo can't be moved any more
 		return d;
 	} catch (e) {
 		return clone(DEFAULTS);

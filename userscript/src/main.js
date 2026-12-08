@@ -3,11 +3,13 @@
 // does the same on Samsung TVs. Hooks go in first (before YouTube's own scripts), the screens
 // follow as soon as the page has a <body>.
 import { installHooks } from './hooks.js';
+import { installAuthHeader } from './auth.js';
 import { initAdblock } from './features/adblock.js';
 import { initGuide } from './features/guide.js';
 import { initDeArrow } from './features/dearrow.js';
 import { initSponsorBlock } from './features/sponsorblock.js';
 import { initPlayer } from './features/player.js';
+import { initVideoInfo } from './features/videoinfo.js';
 import { nativeBack } from './ui/input.js';
 import { startApp } from './ui/app.js';
 import css from './css/loltube.css';
@@ -72,9 +74,11 @@ function safely(name, fn) {
 
 	safely('viewport', spoofViewport);
 	safely('hooks', installHooks);
+	safely('auth', installAuthHeader);
 	safely('adblock', initAdblock);
 	safely('guide', initGuide);
 	safely('dearrow', initDeArrow);
+	safely('videoinfo', initVideoInfo);
 
 	// The Android app asks this when the remote's Back is pressed: true = Loltube used it.
 	api.onBack = () => (api.started ? nativeBack() : false);

@@ -14,6 +14,9 @@ import { menuItems, resetMenu } from './menu.js';
 import { WIDGETS, widgetConf } from './widgets.js';
 import { openLayoutEditor } from './layout.js';
 import { openJellyfin } from './jellyfin.js';
+import * as auth from '../auth.js';
+import { CC_LANGS } from './player.js';
+import { accountDialog } from './signin.js';
 import { checkForUpdates } from './updates.js';
 import { openRowChooser, homeRowShown } from './rows.js';
 
@@ -48,14 +51,6 @@ const BACKGROUNDS = [
 	['#131110', 'Lolish brown'], ['#0C0E0D', 'Black'], ['#0F0F0F', 'YouTube dark'], ['#120F1A', 'Night purple'],
 	['#0B1320', 'Deep blue'], ['#10170F', 'Forest'], ['#1B1B1F', 'Graphite'], ['#F3F0EA', 'Light'],
 ];
-
-function ctx_signedIn() {
-	try {
-		return !!(window.ytcfg && window.ytcfg.get && window.ytcfg.get('LOGGED_IN'));
-	} catch (e) {
-		return false;
-	}
-}
 
 function sections() {
 	const list = [
@@ -148,8 +143,9 @@ function sections() {
 					icon: 'tune',
 					run: () => openRowChooser([]),
 				},
-				{ key: 'previews', label: 'Preview a video when its card stays selected', hint: 'Plays behind Home. Previews count in your YouTube watch history.', type: 'toggle' },
+				{ key: 'previews', label: 'Preview a video when its card stays selected', hint: 'Plays in a box next to the card. Previews count in your YouTube watch history.', type: 'toggle' },
 				{ key: 'previewDelay', label: 'Preview starts after', type: 'choice', choices: [1, 2, 3, 5, 8].map((v) => [v, v + (v === 1 ? ' second' : ' seconds')]) },
+				{ key: 'previewOpen', label: 'Then open in the player after', hint: 'From the same spot, with sound', type: 'choice', choices: [[8, '8 seconds'], [10, '10 seconds'], [15, '15 seconds'], [20, '20 seconds'], [30, '30 seconds'], [0, 'Never (stay a preview)']] },
 				{ key: 'previewSound', label: 'Sound in previews', type: 'toggle' },
 				{ key: 'rowRefresh', label: 'Refresh card at the end of rows', hint: 'Get new videos and start the row again', type: 'toggle' },
 				{ label: 'Rows hidden on other pages', hint: () => ((config.get('hiddenRows') || []).length ? (config.get('hiddenRows') || []).join(', ') : 'None'), type: 'action', icon: 'show', run: () => hiddenRowsDialog() },
@@ -161,7 +157,7 @@ function sections() {
 			title: 'Layout editor',
 			icon: 'layout',
 			options: [
-				{ label: 'Move & resize on screen', hint: 'Clock, logo, notifications and the speed badge, plus the size of the menu, banner and cards', type: 'action', icon: 'move', run: (ctx) => { ctx.close(); openLayoutEditor(); } },
+				{ label: 'Move & resize on screen', hint: 'Clock, notifications and the speed badge, plus the size of the menu, banner and cards', type: 'action', icon: 'move', run: (ctx) => { ctx.close(); openLayoutEditor(); } },
 			].concat(
 				Object.keys(WIDGETS).map((id) => ({
 					label: 'Show ' + WIDGETS[id].name.toLowerCase(),
@@ -173,52 +169,46 @@ function sections() {
 			),
 		},
 		{
-			id: 'ads',
-			title: 'Ad blocking',
+			id: 'block',
+			title: 'Ads & sponsors',
 			icon: 'shield',
 			options: [
+				{ label: 'Ads', type: 'heading' },
 				{ key: 'adblock', label: 'Block ads', hint: 'Video ads, home page ads and ads between Shorts', type: 'toggle' },
-				{ key: 'hideShorts', label: 'Hide Shorts', type: 'toggle' },
 				{ key: 'hidePaidPromo', label: 'Hide "Includes paid promotion"', type: 'toggle' },
 				{ key: 'hideShopping', label: 'Hide shopping buttons', type: 'toggle' },
 				{ key: 'hideSigninNudges', label: 'Hide sign-in reminders', type: 'toggle' },
 				{ key: 'hideEndCards', label: 'Hide end-screen cards', type: 'toggle' },
 				{ key: 'skipStillWatching', label: 'Never ask "Are you still watching?"', type: 'toggle' },
-			],
-		},
-		{
-			id: 'sb',
-			title: 'SponsorBlock',
-			icon: 'skip',
-			options: [
-				{ key: 'sponsorBlock', label: 'SponsorBlock', hint: 'Skips parts other viewers marked', type: 'toggle' },
-				{ key: 'sbToast', label: 'Tell me when it skips', type: 'toggle' },
-				{ key: 'sbMarkers', label: 'Show segments on the timeline', type: 'toggle' },
-			].concat(
-				Object.keys(CATEGORIES).map((c) => ({
-					label: CATEGORIES[c].name,
-					type: 'choice',
-					dot: CATEGORIES[c].color,
-					choices: [['skip', 'Skip'], ['show', 'Only show'], ['off', 'Off']],
-					get: () => (config.get('sbCategories') || {})[c] || 'off',
-					set: (v) => config.setIn('sbCategories', c, v),
-				}))
-			),
-		},
-		{
-			id: 'dearrow',
-			title: 'DeArrow',
-			icon: 'cat_sparkle',
-			options: [
-				{ key: 'deArrow', label: 'Better titles', hint: 'Titles written by viewers instead of clickbait', type: 'toggle' },
-				{ key: 'deArrowThumbs', label: 'Better thumbnails', hint: 'A real frame from the video', type: 'toggle' },
-			],
+				{ key: 'hideShorts', label: 'Hide Shorts', type: 'toggle' },
+				{ label: 'SponsorBlock', type: 'heading' },
+				{ key: 'sponsorBlock', label: 'Skip sponsors', hint: 'Skips parts other viewers marked', type: 'toggle' },
+				{ key: 'sbToast', label: 'Tell me when it skips', type: 'toggle', show: () => config.get('sponsorBlock') },
+				{ key: 'sbMarkers', label: 'Show segments on the timeline', type: 'toggle', show: () => config.get('sponsorBlock') },
+			]
+				.concat(
+					Object.keys(CATEGORIES).map((c) => ({
+						label: CATEGORIES[c].name,
+						type: 'choice',
+						dot: CATEGORIES[c].color,
+						choices: [['skip', 'Skip'], ['show', 'Only show'], ['off', 'Off']],
+						show: () => config.get('sponsorBlock'),
+						get: () => (config.get('sbCategories') || {})[c] || 'off',
+						set: (v) => config.setIn('sbCategories', c, v),
+					}))
+				)
+				.concat([
+					{ label: 'DeArrow', type: 'heading' },
+					{ key: 'deArrow', label: 'Better titles', hint: 'Titles written by viewers instead of clickbait', type: 'toggle' },
+					{ key: 'deArrowThumbs', label: 'Better thumbnails', hint: 'A real frame from the video', type: 'toggle' },
+				]),
 		},
 		{
 			id: 'player',
 			title: 'Player',
 			icon: 'play',
 			options: [
+				{ label: 'Playback', type: 'heading' },
 				{ key: 'defaultSpeed', label: 'Speed', type: 'choice', choices: [0.5, 0.75, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3].map((v) => [v, v + '×']) },
 				{ key: 'rememberSpeed', label: 'Remember the last speed', type: 'toggle' },
 				{
@@ -234,6 +224,14 @@ function sections() {
 				{ key: 'autoplayNext', label: 'Play the next video by itself', type: 'toggle' },
 				{ key: 'autoplaySeconds', label: 'Countdown before the next video', type: 'choice', choices: [3, 5, 8, 10, 15, 20].map((v) => [v, v + ' seconds']) },
 				{ key: 'controlsSeconds', label: 'Hide the controls after', type: 'choice', choices: [3, 5, 8, 12].map((v) => [v, v + ' seconds']) },
+				{ label: 'Buttons', type: 'heading' },
+				{ key: 'playerButtonSize', label: 'Size of the buttons', hint: 'Hold OK on a button in the player to move, resize or hide it', type: 'slider', values: range(30, 150, 10), format: (v) => v + '%' },
+				{ label: 'Show every button again', hint: () => ((config.get('playerHidden') || []).length ? (config.get('playerHidden') || []).length + ' hidden' : 'All shown'), type: 'action', icon: 'show', run: () => { config.set('playerHidden', []); config.set('playerLayout', null); message('Player buttons', 'Every button is back, in its first place.'); } },
+				{ label: 'Subtitles', type: 'heading' },
+				{ key: 'ccOn', label: 'Subtitles in every video', hint: 'When the video has them. Yellow button: choose in the player.', type: 'toggle' },
+				{ key: 'ccTranslate', label: 'Translate subtitles to', hint: 'YouTube’s live translation, for videos in other languages', type: 'choice', choices: [['', 'No translation']].concat(CC_LANGS) },
+				{ key: 'ccSize', label: 'Subtitle size', type: 'slider', values: range(60, 200, 10), format: (v) => v + '%' },
+				{ label: 'More', type: 'heading' },
 				{ key: 'playerRelated', label: '"Up next" row in the player', type: 'toggle' },
 				{ key: 'playerClock', label: 'Clock in the player', type: 'toggle' },
 			],
@@ -243,16 +241,23 @@ function sections() {
 			title: 'Account & search',
 			icon: 'account',
 			options: [
-				{ label: 'Sign in to YouTube', hint: () => (ctx_signedIn() ? 'Add another account' : 'With your phone: a code or a QR code'), type: 'action', icon: 'account', run: (ctx) => { ctx.close(); ctx.signIn(); } },
+				{
+					label: () => (auth.signedIn() ? (auth.account() && auth.account().name) || 'Signed in to YouTube' : 'Sign in to YouTube'),
+					hint: () => (auth.signedIn() ? ((auth.account() && auth.account().handle) || 'Signed in') + ' · OK to sign out' : 'With your phone: a code or a QR code'),
+					type: 'action',
+					icon: 'account',
+					run: (ctx) => {
+						if (auth.signedIn() || config.get('signInWith') !== 'youtube') accountDialog();
+						else {
+							ctx.close();
+							ctx.signIn();
+						}
+					},
+				},
+				{ key: 'signInWith', label: 'Sign in with', hint: 'YouTube’s own TV screens often stay in guest mode', type: 'choice', choices: [['loltube', 'Loltube (a code on your phone)'], ['youtube', 'YouTube’s TV screens']] },
 				{ key: 'keepSearchHistory', label: 'Remember my searches', type: 'toggle' },
 				{ label: 'Clear recent searches', type: 'action', icon: 'remove', run: () => { config.set('searchHistory', []); message('Search', 'Recent searches cleared.'); } },
 			],
-		},
-		{
-			id: 'jellyfin',
-			title: 'Jellyfin',
-			icon: 'movie',
-			options: [{ label: "Lolish's Project (Jellyfin)", hint: isAndroid ? 'Download, update or open the Jellyfin app' : 'Get the Jellyfin app for Android TV', type: 'action', icon: 'download', run: () => openJellyfin() }],
 		},
 		{
 			id: 'dev',
@@ -275,6 +280,9 @@ function sections() {
 				isAndroid && { label: 'Check for updates', type: 'action', icon: 'sync', run: () => checkForUpdates(true) },
 				isAndroid && { native: 'autoUpdate', def: true, label: 'Check for updates automatically', type: 'toggle' },
 				!isAndroid && { label: 'Updates', hint: 'TizenBrew updates Loltube by itself from GitHub', type: 'info' },
+				{ label: 'Lolish’s Manager', type: 'heading' },
+				{ label: "Lolish's Project (Jellyfin)", hint: isAndroid ? 'Install, update or open the Jellyfin app' : 'The Jellyfin app for Android TV', type: 'action', icon: 'movie', run: () => openJellyfin() },
+				{ label: 'More', type: 'heading' },
 				{ label: 'Credits', type: 'action', icon: 'star', run: () => credits() },
 				{ label: 'Reset all settings', type: 'action', icon: 'reset', danger: true, run: () => confirm('Reset everything?', 'All Loltube settings go back to how they were at the start.', 'Reset', () => config.reset()) },
 			],
@@ -386,7 +394,9 @@ export function openSettings(ctx) {
 	layer('panel').appendChild(panel);
 	setTimeout(() => panel.classList.add('lt-in'), 10);
 
-	let sectionId = ctx.section && sections().some((x) => x.id === ctx.section) ? ctx.section : 'look';
+	const ALIAS = { ads: 'block', sb: 'block', dearrow: 'block', jellyfin: 'about' };
+	const wanted = ctx.section && (ALIAS[ctx.section] || ctx.section);
+	let sectionId = wanted && sections().some((x) => x.id === wanted) ? wanted : 'look';
 	let sc = null;
 	const api = {
 		close() {
@@ -461,12 +471,16 @@ export function openSettings(ctx) {
 		body.appendChild(h('div', { class: 'lt-set-title' }, s.title));
 		s.options.forEach((o, i) => {
 			if (o.show && !o.show()) return;
+			if (o.type === 'heading') {
+				body.appendChild(h('div', { class: 'lt-set-sub' }, o.label));
+				return;
+			}
 			const hint = typeof o.hint === 'function' ? o.hint() : o.hint;
 			const row = h(
 				'div',
 				{ class: (o.type === 'info' ? '' : 'lt-f ') + 'lt-set-row lt-set-' + o.type + (o.danger ? ' lt-danger' : ''), data: { i } },
 				o.dot ? h('span', { class: 'lt-dot', style: { background: o.dot } }) : o.icon ? icon(o.icon, 'lt-set-icon') : null,
-				h('div', { class: 'lt-set-text' }, h('div', { class: 'lt-set-label' }, o.label), hint ? h('div', { class: 'lt-set-hint' }, hint) : null),
+				h('div', { class: 'lt-set-text' }, h('div', { class: 'lt-set-label' }, typeof o.label === 'function' ? o.label() : o.label), hint ? h('div', { class: 'lt-set-hint' }, hint) : null),
 				h('div', { class: 'lt-set-value' }, renderValue(o))
 			);
 			row.__opt = o;
@@ -499,7 +513,12 @@ export function openSettings(ctx) {
 		});
 	}
 
-	const unsub = config.onChange(() => renderBody());
+	const unsubConfig = config.onChange(() => renderBody());
+	const unsubAuth = auth.onChange(() => renderBody());
+	const unsub = () => {
+		unsubConfig();
+		unsubAuth();
+	};
 
 	renderSide();
 	renderBody();

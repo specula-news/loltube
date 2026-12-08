@@ -39,12 +39,26 @@ function shown(el) {
  *  2. Pages before YouTube starts: welcome, who's watching, sign in.
  */
 export function findInterrupt(context) {
+	// Cheap first look (no styles): showing YouTube's screens for a moment restyles its whole
+	// page, which slow TVs feel, so only when something there could be asking.
+	if (!maybeInterrupt(context)) return null;
 	return withYouTubeShown(() => findInterruptNow(context));
+}
+
+const DIALOGS = 'yt-unified-overlay-stage [role="dialog"], ytlr-overlay-section-renderer, [role="alertdialog"]';
+function maybeInterrupt(context) {
+	if (!document.body) return false;
+	const stage = stageEl();
+	const dialogs = document.querySelectorAll(DIALOGS);
+	for (let i = 0; i < dialogs.length; i++) if (!(stage && stage.contains(dialogs[i])) && hasContent(dialogs[i])) return true;
+	const pages = document.querySelectorAll('yt-route > *');
+	for (let i = 0; i < pages.length; i++) if (INTERRUPT_PAGE.test(pages[i].tagName) && hasContent(pages[i])) return true;
+	return context === 'player' && !!document.querySelector('ytlr-watch-page-error');
 }
 
 function findInterruptNow(context) {
 	if (!document.body) return null;
-	const dialogs = document.querySelectorAll('yt-unified-overlay-stage [role="dialog"], ytlr-overlay-section-renderer, [role="alertdialog"]');
+	const dialogs = document.querySelectorAll(DIALOGS);
 	for (let i = dialogs.length - 1; i >= 0; i--) {
 		const d = dialogs[i];
 		if (stageEl() && stageEl().contains(d)) continue;
@@ -594,3 +608,29 @@ window.__ltReadYouTube = (context) => {
 	const d = describe(snap);
 	return d ? Object.assign({}, d, { buttons: d.buttons.map((b) => b.text), root: snap.root.tagName }) : null;
 };
+
+// YouTube's own pre-start screens (welcome, who's watching, sign-in offers): with Loltube's own
+// sign-in they are answered "go on without an account" by themselves, so you never see them.
+const PRESTART_TAG = /(welcome|account|sign-?in|identity|onboard|profile|setup|upsell)/i;
+const PRESTART_TITLE = /(who.?s watching|welcome|sign in|signed in|guest|choose an account|account)/i;
+const GUEST_BUTTON = /(guest|not now|skip|no thanks|maybe later|later|without|continue|get started|dismiss|close|cancel)/i;
+const NOT_GUEST = /(add account|add a kid|sign in|use another|kid)/i;
+let quietTry = 0;
+
+/** true when it found one of YouTube's start screens and pressed its "without an account" button. */
+export function answerAsGuest() {
+	const snap = readYouTubeScreen('start');
+	const d = describe(snap);
+	if (!d || !d.root) return false;
+	// Only YouTube's own start pages (not its questions while a video plays, like the bot check).
+	const page = d.root.parentElement && d.root.parentElement.tagName === 'YT-ROUTE';
+	if (!page || !(PRESTART_TAG.test(d.root.tagName) || PRESTART_TITLE.test(d.title || ''))) return false;
+	const b = d.buttons.find((x) => GUEST_BUTTON.test(x.text) && !NOT_GUEST.test(x.text));
+	if (!b) return false;
+	if (Date.now() - quietTry < 4000) return true; // already on it
+	quietTry = Date.now();
+	const root = d.root;
+	log('start screen: "' + b.text + '" by itself');
+	activateYouTube(b.el, () => !root.isConnected || !findInterrupt('start'), b.text, null);
+	return true;
+}

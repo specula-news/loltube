@@ -1,6 +1,7 @@
 // Small window into the YouTube TV app's own machinery (the same parts TizenTube uses):
 //  • window._yttv … instance.resolveCommand(cmd) runs any YouTube command (play a video, open a page)
 //  • window._yttv … mappings.get('KabukiInnerTubeClient') talks to YouTube's servers as the signed-in user
+import { signedIn as ownSignedIn } from './auth.js';
 
 function yttv() {
 	return window._yttv || null;
@@ -45,8 +46,12 @@ function unwrap(v) {
 	return v;
 }
 
-/** true / false when YouTube says whether someone is signed in, null while it is unknown. */
+/**
+ * true when Loltube's own sign-in has an account, else true / false when YouTube says whether
+ * someone is signed in, null while it is unknown.
+ */
 export function signedIn() {
+	if (ownSignedIn()) return true;
 	const v = cfg('LOGGED_IN');
 	return typeof v === 'boolean' ? v : null;
 }

@@ -25,7 +25,10 @@ let open = false;
 export function openLayoutEditor(onDone) {
 	if (open) return;
 	open = true;
-	const ids = Object.keys(WIDGETS).concat(Object.keys(SIZED));
+	// The logo stays where it is (in the menu): everything else can be moved or resized.
+	const ids = Object.keys(WIDGETS)
+		.filter((id) => id !== 'logo')
+		.concat(Object.keys(SIZED));
 	let index = 0;
 	let modeName = null; // 'move' | 'resize' | null (= using the bar)
 

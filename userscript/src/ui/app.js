@@ -15,10 +15,13 @@ import { menuItems, moveItem, updateItem, resetMenu, ICON_CHOICES } from './menu
 import { toast, updateFloating, refreshClocks } from './widgets.js';
 import { openSettings } from './settings.js';
 import { openJellyfin } from './jellyfin.js';
+import { openLayoutEditor } from './layout.js';
+import * as auth from '../auth.js';
+import { openSignIn, refreshAccount, accountDialog } from './signin.js';
 import { initTouch } from './touch.js';
 import { checkUpdatesOnStart } from './updates.js';
 import { createPlayer } from './player.js';
-import { createScreen, findInterrupt, keyToYouTube } from './screen.js';
+import { createScreen, findInterrupt, keyToYouTube, answerAsGuest } from './screen.js';
 import { openSearch } from './search.js';
 import { installDragScroll, installScrollbars } from './scroll.js';
 import { installHide } from './hide.js';
@@ -99,8 +102,8 @@ function play(cmd, info, opts) {
 	if (!yt.resolve(cmd)) yt.go('/watch?v=' + encodeURIComponent(id) + (cmd.watchEndpoint.startTimeSeconds ? '&t=' + cmd.watchEndpoint.startTimeSeconds : ''));
 }
 
-// ── Previews: a card that stays selected plays (muted) behind Home ────────────────
-let preview = null; // { videoId, at, playing, lastT }
+// ── Previews: a card that stays selected plays (muted) in a box on Home, then opens ──
+let preview = null; // { videoId, at, playing, lastT, card, playAt }
 let previewTimer = null;
 let previewOff = false; // YouTube asked something during a preview: no more previews this time
 let previewDetach = null;
@@ -123,9 +126,49 @@ function startPreview(card) {
 	if (mode !== 'home' || !home.isVisible() || !homeScopeOf()) return;
 	const cmd = card.command && card.command.watchEndpoint ? card.command : { watchEndpoint: { videoId: card.videoId } };
 	clearTimeout(previewDetach);
-	preview = { videoId: card.videoId, at: Date.now(), playing: false, lastT: null };
+	preview = { videoId: card.videoId, at: Date.now(), playing: false, lastT: null, card, playAt: 0 };
 	document.documentElement.classList.add('lt-previewing');
 	if (!yt.resolve(cmd)) stopPreview();
+}
+
+/**
+ * The preview box: YouTube's video (with the rest of its page, which is invisible anyway) is
+ * scaled into the box on Loltube Home and drawn above it, so it plays right there.
+ */
+let fitted = null;
+function videoRoot() {
+	const v = yt.video();
+	if (!v || !document.body) return null;
+	let e = v;
+	while (e.parentElement && e.parentElement !== document.body) e = e.parentElement;
+	return e.parentElement === document.body ? e : null;
+}
+function fitVideo(rect) {
+	const r = videoRoot();
+	if (!r) return;
+	unfitVideo();
+	const st = r.style;
+	fitted = { el: r, keep: [st.transform, st.transformOrigin, st.zIndex, st.position, st.pointerEvents, st.transition] };
+	st.transition = 'none';
+	st.transform = 'none';
+	const base = r.getBoundingClientRect();
+	if (!base.width || !base.height) return;
+	const k = Math.min(rect.width / base.width, rect.height / base.height);
+	const x = rect.left + (rect.width - base.width * k) / 2 - base.left;
+	const y = rect.top + (rect.height - base.height * k) / 2 - base.top;
+	if (getComputedStyle(r).position === 'static') st.position = 'relative';
+	st.transformOrigin = '0 0';
+	st.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + k + ')';
+	st.zIndex = '2147483001';
+	st.pointerEvents = 'none';
+	document.documentElement.classList.add('lt-pv-video');
+}
+function unfitVideo() {
+	document.documentElement.classList.remove('lt-pv-video');
+	if (!fitted) return;
+	const st = fitted.el.style;
+	[st.transform, st.transformOrigin, st.zIndex, st.position, st.pointerEvents, st.transition] = fitted.keep;
+	fitted = null;
 }
 
 /** Ends the preview; YouTube leaves the video page a moment later unless another preview starts. */
@@ -133,7 +176,8 @@ function stopPreview(keepVideo) {
 	clearTimeout(previewTimer);
 	if (!preview) return;
 	preview = null;
-	home.setPreviewing(false);
+	unfitVideo();
+	home.previewBox(null);
 	document.documentElement.classList.remove('lt-previewing');
 	if (keepVideo) return;
 	const v = yt.video();
@@ -164,9 +208,22 @@ function watchPreview() {
 	if (r.kind === 'watch' && r.videoId && r.videoId !== preview.videoId && Date.now() - preview.at > 2000) return stopPreview();
 	if (v && !v.paused && preview.lastT != null && v.currentTime !== preview.lastT && r.videoId === preview.videoId && !preview.playing) {
 		preview.playing = true;
-		home.setPreviewing(true);
+		preview.playAt = Date.now();
+		const rect = home.previewBox(preview.card);
+		if (rect) fitVideo(rect);
 	}
 	if (v) preview.lastT = v.currentTime;
+	// After a while (Settings › Home & cards) the preview opens in the player, from the same spot.
+	const openAfter = Number(config.get('previewOpen')) || 0;
+	if (preview.playing && openAfter > 0) {
+		const left = openAfter * 1000 - (Date.now() - preview.playAt);
+		home.previewProgress(1 - left / (openAfter * 1000), Math.ceil(left / 1000));
+		if (left <= 0) {
+			const c = preview.card;
+			play(c.command && c.command.watchEndpoint ? c.command : { watchEndpoint: { videoId: c.videoId } }, cardInfo(c));
+			return;
+		}
+	}
 	if ((v && v.ended) || Date.now() - preview.at > 90000) stopPreview();
 	else if (!preview.playing && Date.now() - preview.at > 15000) stopPreview(); // it never started
 }
@@ -249,6 +306,16 @@ function backFromYouTube() {
 }
 
 function signIn() {
+	// Loltube's own sign-in (a code for youtube.com/activate), unless you chose YouTube's screens.
+	if (config.get('signInWith') !== 'youtube') {
+		if (mode === 'player') showHome();
+		screen.hide();
+		openSignIn(() => {
+			home.renderNav();
+			home.reload();
+		});
+		return;
+	}
 	if (!own()) {
 		showYouTube(true);
 		yt.resolve(yt.SIGN_IN_COMMAND);
@@ -284,7 +351,7 @@ function videoFailed(info) {
 		subtitle: 'YouTube did not start playing it. Check the connection, or sign in to YouTube if it keeps happening.',
 		buttons: [
 			{ label: 'Try again', primary: true, onSelect: () => info && info.videoId && play({ watchEndpoint: { videoId: info.videoId } }, info) },
-			yt.signedIn() === false ? { label: 'Sign in', onSelect: () => signIn() } : null,
+			yt.signedIn() !== true ? { label: 'Sign in', onSelect: () => signIn() } : null,
 			{ label: 'Home', onSelect: () => showHome() },
 		].filter(Boolean),
 	});
@@ -423,6 +490,11 @@ const ctl = {
 		openMenuEditor(m, el);
 	},
 
+	account() {
+		if (auth.signedIn()) accountDialog();
+		else signIn();
+	},
+
 	chooseRows() {
 		openRowChooser(home.rowTitles(), () => {
 			if (home.isVisible()) home.refresh({ content: true });
@@ -555,6 +627,7 @@ function openMenuEditor(m) {
 	if (hidden.length) {
 		items.push({ label: 'Show hidden items', icon: 'show', hint: hidden.map((x) => x.label).join(', '), onSelect: () => showHidden() });
 	}
+	items.push({ label: 'Layout editor', icon: 'layout', hint: 'Sizes of the menu, icons, banner and cards; move the clock', onSelect: () => setTimeout(() => openLayoutEditor(() => home.refresh()), 150) });
 	items.push({
 		label: 'Reset the menu',
 		icon: 'reset',
@@ -676,7 +749,10 @@ function watchRoutes() {
 		if (mode === 'player' && !player.started()) return; // the player asks by itself while it waits
 		const ctx = mode === 'player' ? 'player' : 'start';
 		const q = findInterrupt(ctx);
-		if (q && !dismissed.has(q)) showQuestion(ctx);
+		if (!q || dismissed.has(q)) return;
+		// YouTube's own welcome / who's watching: Loltube signs in by itself, so go on without them.
+		if (config.get('signInWith') !== 'youtube' && answerAsGuest()) return;
+		showQuestion(ctx);
 	}, 1500);
 
 	onPassiveKey((key) => {
@@ -703,7 +779,9 @@ function watchRoutes() {
 
 /** Not signed in: Loltube offers it (at most every few days). */
 function offerSignIn() {
-	if (screen.isOpen() || mode !== 'home') return;
+	if (screen.isOpen() || mode !== 'home' || yt.signedIn() === true) return;
+	const top = topScope();
+	if (top && top.name !== 'home') return; // something else is open (a dialog, Settings, sign-in)
 	const last = config.get('signInOffered') || 0;
 	if (Date.now() - last < 3 * 24 * 3600 * 1000) return;
 	config.set('signInOffered', Date.now());
@@ -711,7 +789,7 @@ function offerSignIn() {
 		title: 'Sign in to YouTube?',
 		icon: 'account',
 		subtitle:
-			'Your subscriptions, history and recommendations on Loltube Home. Without an account, YouTube may ask you to confirm you are not a bot before a video plays.',
+			'Recently uploaded from your subscriptions, your recommendations, likes and Watch later. You sign in with a code on your phone; YouTube may also ask less often whether you are a bot.',
 		buttons: [
 			{ label: 'Sign in', primary: true, onSelect: () => signIn() },
 			{ label: 'Not now' },
@@ -780,6 +858,11 @@ export function startApp() {
 		},
 		interrupt: () => showQuestion('player'),
 		failed: (info) => videoFailed(info),
+		signIn: () => signIn(),
+		openChannel: (name, id) => {
+			showHome();
+			home.openBrowse(name, { browseId: id });
+		},
 	});
 	screen = createScreen({ home: () => showHome(), answerOnYouTube: (o) => answerOnYouTube(o) });
 	applyOwn();
@@ -813,6 +896,17 @@ export function startApp() {
 		yt.patchResolveCommand(customAction);
 		// Fetch YouTube's menu once so Loltube's menu knows the extra pages.
 		if (!guideEntries().length) yt.guide().catch(() => {});
+	});
+
+	// Loltube's own sign-in: the name and picture for the menu, and Home follows sign-in / sign-out.
+	if (auth.signedIn() && !auth.account()) auth.ready().then(() => refreshAccount()).then(() => home.renderNav());
+	let wasSignedIn = auth.signedIn();
+	auth.onChange(() => {
+		home.renderNav();
+		if (auth.signedIn() !== wasSignedIn) {
+			wasSignedIn = auth.signedIn();
+			home.reload();
+		}
 	});
 
 	watchRoutes();

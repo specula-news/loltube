@@ -6,26 +6,29 @@ import * as yt from '../yt.js';
 import { extractPage, extractRowContinuation, bigThumb, fallbackThumb } from '../data.js';
 import { branding } from '../features/dearrow.js';
 import { h, icon, clear, img } from './dom.js';
-import { layer, getMetrics, onResize } from './stage.js';
+import { layer, getMetrics, onResize, stage } from './stage.js';
 import { onActivate, setFocus, currentFocus } from './input.js';
 import { openScope } from './scope.js';
 import { visibleItems } from './menu.js';
 import { clockEl, logoEl, widgetConf, updateFloating } from './widgets.js';
-import { homeRowShown, rememberHomeRows, wantedExtraRows } from './rows.js';
+import { homeRowShown, rememberHomeRows, wantedSections, sectionOf } from './rows.js';
+import * as auth from '../auth.js';
 
 const PAGE_TTL = 5 * 60 * 1000;
 
 export function createHome(ctl) {
 	const app = h('div', { class: 'lt-app' });
-	const bgArt = h('img', { class: 'lt-bg-art', alt: '' });
+	// The artwork glow: the picture shrunk to a few pixels on a canvas and stretched back up,
+	// which looks like a big blur but costs a slow TV nothing (a CSS blur of the whole screen did).
+	const bgArt = h('canvas', { class: 'lt-bg-art', width: 32, height: 18 });
+	const bgCtx = bgArt.getContext ? bgArt.getContext('2d') : null;
+	let bgSrc = null;
 	const bg = h('div', { class: 'lt-bg' }, bgArt, h('div', { class: 'lt-bg-shade' }));
 	const nav = h('div', { class: 'lt-nav' });
 	const scroll = h('div', { class: 'lt-scroll' });
 	const main = h('div', { class: 'lt-main' }, scroll);
 	const frame = h('div', { class: 'lt-frame' }, nav, main);
 	app.appendChild(bg);
-	// Over a preview video (a card stayed selected): keeps the menu and the cards readable.
-	app.appendChild(h('div', { class: 'lt-preview-shade' }));
 	app.appendChild(frame);
 	layer('home').appendChild(app);
 
@@ -41,6 +44,9 @@ export function createHome(ctl) {
 	const rowFocus = {}; // row index → card index
 	const history = []; // pages opened from cards (channels…), for Back
 	let pendingContentFocus = false;
+	let pvBox = null; // the preview box (see previewBox)
+	let pvBar = null;
+	let pvLeft = null;
 
 	// ── Menu ─────────────────────────────────────────────────────────────────────
 	function renderNav() {
@@ -77,6 +83,14 @@ export function createHome(ctl) {
 		const end = h('div', { class: 'lt-nav-end' });
 		const clockConf = widgetConf('clock');
 		if (config.get('clock') && !clockConf.hidden && (clockConf.x == null || clockConf.y == null)) end.appendChild(clockEl('lt-nav-clock'));
+		// Who is signed in (Loltube's own sign-in), like the profile picture in Lolish's Project.
+		if (config.get('navAvatar')) {
+			const a = auth.account();
+			const pic = a && a.photo ? h('img', { class: 'lt-nav-avatar-img', src: a.photo, alt: '' }) : a && a.name ? h('span', { class: 'lt-nav-avatar-letter' }, a.name.trim().charAt(0).toUpperCase()) : icon('account');
+			const av = h('div', { class: 'lt-f lt-nav-avatar' + (auth.signedIn() ? ' lt-signed-in' : ''), data: { id: 'account' } }, pic);
+			onActivate(av, () => ctl.account());
+			end.appendChild(av);
+		}
 		nav.appendChild(end);
 		// Floating logo (moved in the Layout editor).
 		const oldFloat = app.querySelector('.lt-float-logo');
@@ -150,7 +164,7 @@ export function createHome(ctl) {
 	function renderHero(rows) {
 		heroCards = [];
 		// YouTube's picks first; Loltube's own rows (New uploads…) sit right below anyway.
-		const src = rows.filter((r) => !r.extra).concat(rows.filter((r) => r.extra));
+		const src = rows.filter((r) => r.section === 'recommended').concat(rows.filter((r) => r.section !== 'recommended'));
 		for (const r of src) {
 			for (const c of r.cards) {
 				if ((c.kind === 'video' || c.kind === 'live') && c.videoId && heroCards.length < config.get('heroCount')) heroCards.push(c);
@@ -226,7 +240,7 @@ export function createHome(ctl) {
 		const s = Number(config.get('heroSeconds')) || 0;
 		if (!s || !visible) return;
 		heroTimer = setInterval(() => {
-			if (app.classList.contains('lt-previewing')) return; // a preview of this one is playing
+			if (app.classList.contains('lt-pv-on')) return; // a preview of this one is playing
 			const f = currentFocus(app);
 			if (f && heroEl && heroEl.contains(f) && f.getAttribute('data-role') !== 'play') return; // you're using it
 			stepHero(1);
@@ -236,13 +250,27 @@ export function createHome(ctl) {
 	let bgTimer = null;
 	function setBackground(card) {
 		if (!config.get('glow')) {
-			bgArt.removeAttribute('src');
+			bgSrc = null;
+			bgArt.classList.remove('lt-on');
 			return;
 		}
 		clearTimeout(bgTimer);
 		bgTimer = setTimeout(() => {
 			const src = card && card.videoId ? 'https://i.ytimg.com/vi/' + card.videoId + '/mqdefault.jpg' : card && card.thumb;
-			if (src && bgArt.getAttribute('src') !== src) bgArt.src = src;
+			if (!src || src === bgSrc || !bgCtx) return;
+			bgSrc = src;
+			const im = new Image();
+			im.onload = () => {
+				if (bgSrc !== src) return;
+				try {
+					bgCtx.clearRect(0, 0, 32, 18);
+					bgCtx.drawImage(im, 0, 0, 32, 18);
+					bgArt.classList.add('lt-on');
+				} catch (e) {
+					bgArt.classList.remove('lt-on');
+				}
+			};
+			im.src = src;
 		}, 260);
 	}
 
@@ -269,8 +297,8 @@ export function createHome(ctl) {
 		const hidden = config.get('hiddenRows') || [];
 		const order = config.get('rowOrder') || [];
 		let rows = page.rows.filter((r) => !(r.title && hidden.indexOf(r.title) >= 0));
-		// Home: only the rows you picked (Settings › Home & cards › Rows on Home).
-		if (currentId === 'home') rows = rows.filter((r) => homeRowShown(r.title));
+		// Home: Loltube's sections (already only the ones you picked) and YouTube's rows you ticked.
+		if (currentId === 'home') rows = rows.filter((r) => r.section || homeRowShown(r.title));
 		if (config.get('hideShorts')) rows = rows.filter((r) => !r.shorts);
 		if (order.length) {
 			const rank = (r) => {
@@ -324,6 +352,17 @@ export function createHome(ctl) {
 		restartHeroTimer();
 	}
 
+	/** Recently uploaded without an account: a card that signs you in. */
+	function signInCardEl(ri) {
+		const el = h(
+			'div',
+			{ class: 'lt-f lt-card lt-card-refresh lt-card-signin', data: { row: ri, index: 0 } },
+			h('div', { class: 'lt-thumb lt-refresh-box' }, icon('account', 'lt-refresh-icon'), h('div', { class: 'lt-refresh-label' }, 'Sign in'), h('div', { class: 'lt-refresh-sub' }, 'New videos from your subscriptions'))
+		);
+		onActivate(el, () => ctl.signIn());
+		return el;
+	}
+
 	/** After the last card: get new videos for this row and start again from its first card. */
 	function refreshEl(r, ri) {
 		const el = h(
@@ -351,6 +390,7 @@ export function createHome(ctl) {
 	function rowEl(r, ri) {
 		const track = h('div', { class: 'lt-track' });
 		r.cards.forEach((c, ci) => track.appendChild(cardEl(c, ri, ci)));
+		if (r.signIn) track.appendChild(signInCardEl(ri));
 		const isLastPart = !r.grid || !r.source || r.source.cards.indexOf(r.cards[r.cards.length - 1]) === r.source.cards.length - 1;
 		if (config.get('rowRefresh') && ri !== 'tabs' && isLastPart && r.cards.length && r.cards[0].kind !== 'channel') track.appendChild(refreshEl(r, ri));
 		const wrap = h('div', { class: 'lt-track-wrap' }, track);
@@ -388,7 +428,7 @@ export function createHome(ctl) {
 	function statusBox(page) {
 		const retry = h('div', { class: 'lt-f lt-btn lt-btn-primary lt-default' }, icon('refresh'), h('span', null, 'Try again'));
 		onActivate(retry, () => load(currentId, true));
-		const signedOut = yt.signedIn() === false;
+		const signedOut = yt.signedIn() !== true;
 		const extra = [];
 		if (signedOut) {
 			const signIn = h('div', { class: 'lt-f lt-btn' }, icon('account'), h('span', null, 'Sign in'));
@@ -419,43 +459,95 @@ export function createHome(ctl) {
 	let loadSeq = 0;
 	let pendingRowFocus = null; // { title } after a row's Refresh
 
-	const extrasKey = () => wantedExtraRows().map((x) => x.id).join(',');
-	/** Loltube's own Home rows (New uploads, Watch later…), each from its own YouTube page. */
-	async function loadExtraRows() {
+	const signedInNow = () => auth.signedIn() || yt.signedIn() === true;
+	const sectionsKey = () => wantedSections().map((x) => x.id).join(',') + (config.get('youtubeRows') ? '+yt' : '') + (signedInNow() ? '+me' : '');
+
+	/** Every card of these rows, once, that passes keep(card). */
+	function cardsOf(rows, keep, seen) {
+		const out = [];
+		for (const r of rows) {
+			for (const c of r.cards) {
+				if (seen[c.key] || !keep(c, r)) continue;
+				seen[c.key] = 1;
+				out.push(c);
+			}
+		}
+		return out;
+	}
+
+	/** The sections that come from YouTube pages of their own (Recently uploaded, Watch later…). */
+	async function loadSectionPages() {
+		const out = {};
+		if (!signedInNow()) return out;
 		const rowsOf = async (browseId, match) => {
 			const rows = extractPage(await yt.browse(browseId)).rows;
 			return match ? rows.filter((r) => match.test(r.title || '')) : rows;
 		};
-		const one = async (x) => {
-			let rows = [];
-			try {
-				rows = await rowsOf(x.browseId);
-			} catch (e) {
-				rows = [];
-			}
-			const count = (list) => list.reduce((n, r) => n + (r.shorts ? 0 : r.cards.length), 0);
-			if (!count(rows) && x.fallback) {
-				try {
-					rows = await rowsOf(x.fallback.browseId, x.fallback.match);
-				} catch (e) {
-					rows = [];
-				}
-			}
-			const cards = [];
-			const seen = {};
-			for (const r of rows) {
-				if (r.shorts) continue;
-				for (const c of r.cards) {
-					if (seen[c.key] || c.kind === 'channel') continue;
-					seen[c.key] = 1;
-					cards.push(c);
-				}
-			}
-			return cards.length ? { title: x.title, cards: cards.slice(0, 40), continuation: null, grid: false, extra: x.id } : null;
-		};
-		const got = await Promise.all(wantedExtraRows().map((x) => one(x).catch(() => null)));
-		return got.filter(Boolean);
+		await Promise.all(
+			wantedSections()
+				.filter((x) => x.browseId)
+				.map(async (x) => {
+					let rows = [];
+					try {
+						rows = await rowsOf(x.browseId);
+					} catch (e) {
+						rows = [];
+					}
+					if (!cardsOf(rows, (c, r) => !r.shorts, {}).length && x.fallback) {
+						try {
+							rows = await rowsOf(x.fallback.browseId, x.fallback.match);
+						} catch (e) {
+							rows = [];
+						}
+					}
+					out[x.id] = cardsOf(rows, (c, r) => !r.shorts && c.kind !== 'channel', {}).slice(0, 40);
+				})
+		);
+		return out;
 	}
+
+	const isVideo = (c) => c.kind === 'video' || c.kind === 'live';
+
+	/** Loltube Home: its sections under their own headings, then YouTube's rows if you want them. */
+	function buildHome(feedRows, pagesBySection, feedMore) {
+		const out = [];
+		const seen = {};
+		for (const s of wantedSections()) {
+			let cards = [];
+			const row = { title: s.title, cards, continuation: null, grid: false, section: s.id };
+			if (s.browseId) {
+				if (s.id === 'recent' && !signedInNow()) {
+					row.signIn = true;
+					out.push(row);
+					continue;
+				}
+				cards = cardsOf([{ cards: pagesBySection[s.id] || [] }], () => true, seen);
+			} else if (s.id === 'recommended') {
+				cards = cardsOf(feedRows, (c, r) => !r.shorts && c.kind === 'video', seen).slice(0, 40);
+				row.feedMore = feedMore;
+			} else if (s.id === 'shorts') {
+				cards = cardsOf(feedRows, (c, r) => r.shorts || c.kind === 'short', seen).slice(0, 40);
+				row.shorts = true;
+			} else if (s.id === 'live') {
+				cards = cardsOf(feedRows, (c) => c.kind === 'live', seen).slice(0, 40);
+			}
+			if (!cards.length) continue;
+			row.cards = cards;
+			out.push(row);
+		}
+		if (config.get('youtubeRows')) for (const r of feedRows) if (r.title && !sectionOf(r.title)) out.push(r);
+		return out;
+	}
+
+	/** More videos for Recommended: the next page of YouTube's Home. */
+	async function moreFeed(r) {
+		const data = extractPage(await yt.browseContinuation(r.feedMore));
+		r.feedMore = data.continuation;
+		const have = {};
+		for (const c of r.cards) have[c.key] = 1;
+		return cardsOf(data.rows, (c, row) => !row.shorts && c.kind === 'video', have);
+	}
+
 	/** quiet: keep the page on screen while it reloads (a row's Refresh). */
 	async function load(id, force, quiet) {
 		const m = menuItem(id) || (id === 'home' ? { id: 'home', page: { browseId: 'default' } } : null);
@@ -477,18 +569,35 @@ export function createHome(ctl) {
 				if (!ok) throw new Error('YouTube did not start');
 			}
 			const home = id === 'home' && !pageDef.search;
-			const extras = home ? loadExtraRows() : null;
-			const key = home ? extrasKey() : '';
+			if (home) await auth.ready();
+			const sectionPages = home ? loadSectionPages() : null;
+			const key = home ? sectionsKey() : '';
 			const resp = pageDef.search ? await yt.search(pageDef.search) : await yt.browse(pageDef.browseId, pageDef.params);
 			const data = extractPage(resp);
-			const rows = extras ? (await extras).concat(data.rows) : data.rows;
-			next = { status: 'ready', rows, tabs: data.tabs, continuation: data.continuation, loadedAt: Date.now(), def: pageDef, title, extras: key };
+			let rows = data.rows;
+			let continuation = data.continuation;
+			if (home) {
+				// One more page of YouTube's Home, so Recommended and Shorts have enough to show.
+				let feedRows = data.rows;
+				if (continuation && feedRows.reduce((n, r) => n + r.cards.length, 0) < 40) {
+					try {
+						const more = extractPage(await yt.browseContinuation(continuation));
+						feedRows = feedRows.concat(more.rows);
+						continuation = more.continuation;
+					} catch (e) {
+						/* the first page is enough */
+					}
+				}
+				rememberHomeRows(feedRows.map((r) => r.title || ''));
+				rows = buildHome(feedRows, await sectionPages, continuation);
+				if (!config.get('youtubeRows')) continuation = null;
+			}
+			next = { status: 'ready', rows, tabs: data.tabs, continuation, loadedAt: Date.now(), def: pageDef, title, sections: key };
 		} catch (e) {
 			next = { status: 'error', rows: [], tabs: [], continuation: null, loadedAt: 0, error: e && e.message, def: pageDef, title };
 		}
 		if (!pages[id] || pages[id].token !== token) return; // a newer load took over
 		pages[id] = next;
-		if (id === 'home' && next.status === 'ready') rememberHomeRows(next.rows.map((r) => r.title || ''));
 		if (id === currentId && pendingRowFocus) {
 			// Back to the first card of the row that was refreshed.
 			const want = pendingRowFocus.title;
@@ -542,22 +651,27 @@ export function createHome(ctl) {
 
 	async function loadMoreInRow(rowNode) {
 		const r = rowNode.__row;
-		if (!r || !r.continuation || r.loadingMore) return;
+		if (!r || !(r.continuation || r.feedMore) || r.loadingMore) return;
 		r.loadingMore = true;
 		try {
-			const resp = await yt.browseContinuation(r.continuation);
-			const more = extractRowContinuation(resp);
+			let cards;
+			if (r.feedMore) cards = await moreFeed(r);
+			else {
+				const more = extractRowContinuation(await yt.browseContinuation(r.continuation));
+				cards = more.cards;
+				r.continuation = more.continuation;
+			}
 			const track = rowNode.querySelector('.lt-track');
 			const ri = rowNode.getAttribute('data-row');
 			const refresh = track.querySelector('.lt-card-refresh');
-			more.cards.forEach((c) => {
+			cards.forEach((c) => {
 				r.cards.push(c);
 				track.insertBefore(cardEl(c, ri, r.cards.length - 1), refresh);
 			});
 			if (refresh) refresh.setAttribute('data-index', r.cards.length);
-			r.continuation = more.continuation;
 		} catch (e) {
 			r.continuation = null;
+			r.feedMore = null;
 		}
 		r.loadingMore = false;
 	}
@@ -835,14 +949,83 @@ export function createHome(ctl) {
 			restartHeroTimer();
 			updateFloating({ homeVisible: true });
 		},
-		/** A preview video plays behind Home. */
-		setPreviewing(on) {
-			app.classList.toggle('lt-previewing', !!on);
+		/**
+		 * The preview box next to the card you're on (or in the banner). Returns where the video
+		 * goes, in screen pixels; null takes the box away.
+		 */
+		previewBox(card) {
+			if (pvBox) pvBox.remove();
+			pvBox = null;
+			app.classList.remove('lt-pv-on');
+			const f = card && currentFocus(app);
+			if (!f) return null;
+			const m = getMetrics();
+			const sr = stage().getBoundingClientRect();
+			const toD = (r) => ({ left: (r.left - sr.left) / m.scale, top: (r.top - sr.top) / m.scale, right: (r.right - sr.left) / m.scale, bottom: (r.bottom - sr.top) / m.scale });
+			const W = m.width;
+			const H = m.height;
+			const INFO = 116;
+			let x;
+			let y;
+			let bw;
+			let bh;
+			const inHero = heroEl && heroEl.contains(f);
+			if (inHero) {
+				// In the banner: the right side of it, next to the title.
+				const hr = toD(heroEl.getBoundingClientRect());
+				bh = Math.min(hr.bottom - hr.top - 80, ((hr.right - hr.left) * 0.5 * 9) / 16);
+				bw = (bh * 16) / 9;
+				x = hr.right - bw - 50;
+				y = hr.top + 30;
+			} else {
+				const fr = toD(f.getBoundingClientRect());
+				const navR = toD(nav.getBoundingClientRect());
+				const topLimit = config.get('menuPosition') === 'left' ? 30 : navR.bottom + 16;
+				const below = H - fr.bottom - 24;
+				const above = fr.top - topLimit - 24;
+				const room = Math.max(below, above) - INFO - 10;
+				bh = Math.max(260, Math.min(600, room));
+				bw = (bh * 16) / 9;
+				if (bw > W - 120) {
+					bw = W - 120;
+					bh = (bw * 9) / 16;
+				}
+				x = Math.max(60, Math.min(W - 60 - bw, (fr.left + fr.right) / 2 - bw / 2));
+				y = below >= above ? fr.bottom + 20 : fr.top - 20 - INFO - bh;
+				y = Math.max(topLimit, Math.min(H - bh - INFO - 10, y));
+			}
+			const frame = h('div', { class: 'lt-pvbox-frame', style: { width: bw + 'px', height: bh + 'px' } }, h('div', { class: 'lt-spinner' }));
+			pvBar = h('div', { class: 'lt-pvbox-bar' }, h('div'));
+			pvLeft = h('span', { class: 'lt-pvbox-left' });
+			pvBox = h(
+				'div',
+				{ class: 'lt-pvbox', style: { left: x + 'px', top: y + 'px', width: bw + 'px' } },
+				frame,
+				h(
+					'div',
+					{ class: 'lt-pvbox-info' + (inHero ? ' lt-pvbox-info-hero' : '') },
+					h('div', { class: 'lt-pvbox-title' }, card.title || ''),
+					h('div', { class: 'lt-pvbox-meta' }, h('span', null, [card.line1, card.line2].filter(Boolean).join('  •  ')), pvLeft),
+					pvBar
+				)
+			);
+			app.appendChild(pvBox);
+			app.classList.add('lt-pv-on');
+			const fr2 = frame.getBoundingClientRect();
+			return { left: fr2.left, top: fr2.top, width: fr2.width, height: fr2.height };
+		},
+		/** How far the preview is before it opens in the player. */
+		previewProgress(frac, secondsLeft) {
+			if (!pvBox) return;
+			pvBar.firstChild.style.width = Math.max(0, Math.min(100, frac * 100)) + '%';
+			pvLeft.textContent = secondsLeft > 0 ? 'Opens in ' + secondsLeft + ' s  ·  OK: watch now' : '';
 		},
 		hide() {
 			if (!visible) return;
 			visible = false;
-			app.classList.remove('lt-previewing');
+			app.classList.remove('lt-pv-on');
+			if (pvBox) pvBox.remove();
+			pvBox = null;
 			if (ctl.cardFocused) ctl.cardFocused(null);
 			app.classList.remove('lt-visible');
 			clearInterval(heroTimer);
@@ -914,7 +1097,7 @@ export function createHome(ctl) {
 			renderNav();
 			// Loltube's own rows switched on or off: Home needs those pages.
 			const hp = pages.home;
-			if (currentId === 'home' && hp && hp.status === 'ready' && (hp.extras || '') !== extrasKey()) {
+			if (currentId === 'home' && hp && hp.status === 'ready' && (hp.sections || '') !== sectionsKey()) {
 				if (opts && opts.content) pendingContentFocus = true;
 				load('home', true, true);
 			}

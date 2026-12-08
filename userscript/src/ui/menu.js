@@ -11,7 +11,6 @@ export const BUILTIN = [
 	{ id: 'subs', label: 'Subscriptions', icon: 'subscriptions', page: { browseId: 'FEsubscriptions' } },
 	{ id: 'library', label: 'Library', icon: 'library', page: { browseId: 'FEmy_youtube' } },
 	{ id: 'history', label: 'History', icon: 'history', page: { browseId: 'FEhistory' }, hiddenByDefault: true },
-	{ id: 'jellyfin', label: 'Jellyfin', icon: 'movie', action: 'jellyfin' },
 	{ id: 'classic', label: 'Classic YouTube', icon: 'youtube', action: 'classic', iconOnly: true },
 ];
 

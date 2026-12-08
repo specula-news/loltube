@@ -23,7 +23,7 @@ export function openJellyfin() {
 		);
 		return;
 	}
-	const wait = openDialog({ title: "Lolish's Project", subtitle: 'Looking for the newest version…', icon: 'movie', buttons: [{ label: 'Cancel' }] });
+	const wait = openDialog({ title: "Lolish's Manager", subtitle: 'Looking for the newest Lolish’s Project…', icon: 'movie', buttons: [{ label: 'Cancel' }] });
 	call('lolishStatus', {}, 25000).then(
 		(st) => {
 			wait.close();
@@ -62,7 +62,7 @@ function show(st) {
 		}
 		if (latest.notes) items.push({ label: "What's new in " + latest.version, icon: 'info', onSelect: () => message(latest.version, latest.notes.slice(0, 1200)) });
 	}
-	openDialog({ title: "Lolish's Project", icon: 'movie', subtitle: 'Jellyfin for Android TV', body: h('div', { class: 'lt-jf-status' }, lines.join('\n')), items, wide: true });
+	openDialog({ title: "Lolish's Project", icon: 'movie', subtitle: 'Lolish’s Manager · Jellyfin for Android TV', body: h('div', { class: 'lt-jf-status' }, lines.join('\n')), items, wide: true });
 }
 
 function install(asset, version) {

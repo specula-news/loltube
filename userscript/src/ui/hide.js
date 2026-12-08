@@ -8,14 +8,19 @@ const CAPTIONS = '.ytp-caption-window-container, .caption-window, ytlr-captions-
 const PATH = 'data-lt-vpath';
 const SHOW = 'data-lt-show';
 
+let captionEls = [];
+let runs = 0;
+
 function mark() {
 	const keep = new Set();
 	const add = (el) => {
 		for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) keep.add(e);
 	};
 	document.querySelectorAll('video').forEach(add);
-	document.querySelectorAll(CAPTIONS).forEach((el) => {
-		if (el.closest('#loltube-stage')) return;
+	// The subtitle containers are looked up less often (a wide search on a big page).
+	if (runs++ % 3 === 0) captionEls = Array.prototype.filter.call(document.querySelectorAll(CAPTIONS), (el) => !el.closest('#loltube-stage'));
+	captionEls.forEach((el) => {
+		if (!el.isConnected) return;
 		add(el.parentElement);
 		if (!el.hasAttribute(SHOW)) el.setAttribute(SHOW, '');
 	});

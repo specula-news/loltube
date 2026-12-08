@@ -13,6 +13,24 @@ import { onActivate, setFocus } from './input.js';
 import { openScope } from './scope.js';
 import { openDialog } from './dialog.js';
 import { clockEl, toast } from './widgets.js';
+import { confirm } from './dialog.js';
+import { getMetrics } from './stage.js';
+import { videoInfo, parseNext, rate, subscribe, setBell, watchLater, firstComments, moreComments, captionTracks, loadCues } from '../features/videoinfo.js';
+
+// The buttons under the video, in three groups. Hold OK on one to move, resize or hide it.
+const DEFAULT_LAYOUT = {
+	left: ['channel', 'subscribe', 'bell'],
+	center: ['back10', 'play', 'fwd10', 'next'],
+	right: ['like', 'dislike', 'comments', 'description', 'later', 'subs', 'speed', 'quality', 'more', 'home'],
+};
+const GROUPS = ['left', 'center', 'right'];
+const KEEP = { play: true, more: true }; // always there
+// Languages offered first for automatic subtitle translation.
+export const CC_LANGS = [
+	['sv', 'Svenska'], ['en', 'English'], ['no', 'Norsk'], ['da', 'Dansk'], ['fi', 'Suomi'], ['de', 'Deutsch'], ['fr', 'Français'], ['es', 'Español'],
+	['it', 'Italiano'], ['nl', 'Nederlands'], ['pl', 'Polski'], ['pt', 'Português'], ['bs', 'Bosanski'], ['hr', 'Hrvatski'], ['sr', 'Српски'], ['tr', 'Türkçe'],
+	['ar', 'العربية'], ['fa', 'فارسی'], ['ru', 'Русский'], ['uk', 'Українська'], ['ja', '日本語'], ['ko', '한국어'], ['zh-Hans', '中文'],
+];
 
 const QUALITY_NAMES = {
 	highres: '4320p 8K',
@@ -61,6 +79,10 @@ export function createPlayer(ctl) {
 	let errorShown = false;
 	let interruptAt = 0;
 	const scrub = { target: null, last: 0, count: 0, timer: null };
+	let meta = null; // what YouTube's "next" answer says (likes, channel, subscription, bell, comments)
+	let act = { like: null, subscribed: null, later: false }; // what you did here, before YouTube's answer catches up
+	let cc = null; // Loltube's own subtitles: { videoId, cues, track, tlang }
+	let ccTried = 0;
 
 	// ── Building blocks ─────────────────────────────────────────────────────────
 	const poster = img(null, null, 'lt-pl-poster');
@@ -86,10 +108,26 @@ export function createPlayer(ctl) {
 
 	const btn = (role, ic, label, fn, cls) => {
 		const b = h('div', { class: 'lt-f lt-pl-btn' + (cls ? ' ' + cls : ''), data: { role }, title: label }, icon(ic));
-		onActivate(b, () => {
-			poke();
-			fn(b);
-		});
+		onActivate(
+			b,
+			() => {
+				poke();
+				fn(b);
+			},
+			() => editButtons(role)
+		);
+		return b;
+	};
+	const chip = (role, cls, fn, ...kids) => {
+		const b = h('div', { class: 'lt-f lt-pl-chip ' + cls, data: { role } }, ...kids);
+		onActivate(
+			b,
+			() => {
+				poke();
+				fn(b);
+			},
+			() => editButtons(role)
+		);
 		return b;
 	};
 	const back10 = btn('back10', 'replay', 'Back', () => seekBy(-step()), 'lt-pl-seekbtn');
@@ -103,21 +141,177 @@ export function createPlayer(ctl) {
 	const qualityBtn = btn('quality', 'hd', 'Quality', () => qualityMenu());
 	const moreBtn = btn('more', 'tune', 'More', () => moreMenu());
 	const homeBtn = btn('home', 'home', 'Loltube Home', () => exit());
-	const buttons = h(
-		'div',
-		{ class: 'lt-pl-buttons' },
-		h('div', { class: 'lt-pl-group' }, homeBtn),
-		h('div', { class: 'lt-pl-group lt-pl-center' }, back10, playBtn, fwd10, nextBtn),
-		h('div', { class: 'lt-pl-group' }, subsBtn, speedBtn, qualityBtn, moreBtn)
-	);
+	const chipPic = h('div', { class: 'lt-pl-chip-pic' });
+	const chipName = h('span', { class: 'lt-pl-chip-name' });
+	const channelBtn = chip('channel', 'lt-pl-channel', () => openChannel(), chipPic, chipName);
+	const subLabel = h('span', null, 'Subscribe');
+	const subscribeBtn = chip('subscribe', 'lt-pl-subscribe', () => toggleSubscribe(), subLabel);
+	const bellBtn = btn('bell', 'bell', 'Notifications', () => bellMenu());
+	const likeCount = h('span', { class: 'lt-pl-count' });
+	const likeBtn = btn('like', 'thumbUp', 'Like', () => doRate('like'));
+	likeBtn.appendChild(likeCount);
+	const dislikeBtn = btn('dislike', 'thumbDown', 'Dislike', () => doRate('dislike'));
+	const commentsBtn = btn('comments', 'comment', 'Comments', () => openComments());
+	const descBtn = btn('description', 'description', 'Description', () => openDescription());
+	const laterBtn = btn('later', 'watchLater', 'Watch later', () => toggleLater());
+	channelBtn.setAttribute('title', 'Channel');
+	subscribeBtn.setAttribute('title', 'Subscribe');
+	const ROLES = {
+		home: homeBtn, channel: channelBtn, subscribe: subscribeBtn, bell: bellBtn,
+		back10, play: playBtn, fwd10, next: nextBtn,
+		like: likeBtn, dislike: dislikeBtn, comments: commentsBtn, description: descBtn, later: laterBtn,
+		subs: subsBtn, speed: speedBtn, quality: qualityBtn, more: moreBtn,
+	};
+	const groupEls = { left: h('div', { class: 'lt-pl-group lt-pl-left' }), center: h('div', { class: 'lt-pl-group lt-pl-center' }), right: h('div', { class: 'lt-pl-group lt-pl-right' }) };
+	const buttons = h('div', { class: 'lt-pl-buttons' }, groupEls.left, groupEls.center, groupEls.right);
+	const ccText = h('span');
+	const ccBox = h('div', { class: 'lt-pl-cc lt-hidden' }, ccText);
 	const relTrack = h('div', { class: 'lt-pl-rel-track lt-scrollx' });
 	const relRow = h('div', { class: 'lt-pl-related lt-hidden' }, h('div', { class: 'lt-pl-rel-title' }, 'Up next'), relTrack);
 	const bottom = h('div', { class: 'lt-pl-bottom' }, bar, times, buttons, relRow);
 	const sbPill = h('div', { class: 'lt-pl-sbpill lt-hidden' });
 	const endBox = h('div', { class: 'lt-pl-end lt-hidden' });
 
-	const root = h('div', { class: 'lt-player' }, poster, posterShade, tap, spinner, flash, top, bottom, sbPill, endBox);
+	const root = h('div', { class: 'lt-player' }, poster, posterShade, tap, spinner, flash, ccBox, top, bottom, sbPill, endBox);
 	layer('player').appendChild(root);
+
+	// ── The buttons' places (config playerLayout / playerHidden / playerButtonSize) ─────
+	function layoutNow() {
+		const saved = config.get('playerLayout') || {};
+		const hidden = config.get('playerHidden') || [];
+		const lay = { left: [], center: [], right: [] };
+		const used = {};
+		for (const r of hidden) used[r] = 1;
+		for (const g of GROUPS) for (const r of saved[g] || DEFAULT_LAYOUT[g]) if (ROLES[r] && !used[r]) (lay[g].push(r), (used[r] = 1));
+		// Buttons from a newer Loltube go where they belong.
+		for (const g of GROUPS) for (const r of DEFAULT_LAYOUT[g]) if (!used[r]) (lay[g].push(r), (used[r] = 1));
+		return lay;
+	}
+	function renderButtons() {
+		const lay = layoutNow();
+		for (const g of GROUPS) {
+			clear(groupEls[g]);
+			for (const r of lay[g]) groupEls[g].appendChild(ROLES[r]);
+		}
+		root.style.setProperty('--pl-s', String(Math.max(30, Math.min(150, Number(config.get('playerButtonSize')) || 60)) / 100));
+	}
+	renderButtons();
+	config.onChange((key) => {
+		if (key === '*' || /^player(Layout|Hidden|ButtonSize)$/.test(key)) renderButtons();
+		if (key === 'ccSize' || key === '*') root.style.setProperty('--cc-s', String((Number(config.get('ccSize')) || 100) / 100));
+	});
+	root.style.setProperty('--cc-s', String((Number(config.get('ccSize')) || 100) / 100));
+
+	let editing = null;
+	/** Hold OK on a button: a small menu to move it (◀ ▶), resize the buttons, or hide it, live. */
+	function editButtons(role) {
+		if (editing || !open) return;
+		const target = ROLES[role];
+		const rows = [
+			{ id: 'move', label: 'Move', hint: '◀ ▶' },
+			{ id: 'size', label: 'Size', hint: '◀ ▶' },
+			!KEEP[role] && { id: 'hide', label: 'Hide this button' },
+			(config.get('playerHidden') || []).length && { id: 'show', label: 'Show hidden buttons' },
+			{ id: 'reset', label: 'Start over' },
+			{ id: 'done', label: 'Done' },
+		].filter(Boolean);
+		const items = rows.map((r) => {
+			const el = h('div', { class: 'lt-f lt-pl-edit-item', data: { id: r.id } }, h('span', null, r.label), r.hint ? h('span', { class: 'lt-pl-edit-hint' }, r.hint) : null);
+			onActivate(el, () => act(r.id));
+			return el;
+		});
+		const sizeLabel = h('span', { class: 'lt-pl-edit-size' });
+		const panel = h('div', { class: 'lt-pl-edit' }, h('div', { class: 'lt-pl-edit-title' }, icon('move'), h('span', null, (target.getAttribute('title') || role) + ''), sizeLabel), items);
+		root.appendChild(panel);
+		target.classList.add('lt-pl-editing');
+		clearTimeout(hideTimer);
+		const place = () => {
+			const m = getMetrics();
+			const rr = root.getBoundingClientRect();
+			const tr = target.getBoundingClientRect();
+			const x = (tr.left + tr.width / 2 - rr.left) / m.scale;
+			const w = 420;
+			panel.style.left = Math.max(30, Math.min(rr.width / m.scale - w - 30, x - w / 2)) + 'px';
+			panel.style.bottom = (rr.bottom - tr.top) / m.scale + 24 + 'px';
+			sizeLabel.textContent = (Number(config.get('playerButtonSize')) || 60) + '%';
+		};
+		place();
+		const close = () => {
+			esc.close();
+			panel.remove();
+			target.classList.remove('lt-pl-editing');
+			editing = null;
+			if (target.isConnected) setFocus(root, target);
+			else setFocus(root, playBtn);
+			poke();
+		};
+		const act = (id) => {
+			if (id === 'done') return close();
+			if (id === 'hide') {
+				config.set('playerHidden', (config.get('playerHidden') || []).concat([role]));
+				renderButtons();
+				toast('Button hidden. Hold OK on any button › Show hidden buttons.', { icon: 'hide' });
+				return close();
+			}
+			if (id === 'show') {
+				close();
+				const hidden = config.get('playerHidden') || [];
+				openDialog({
+					title: 'Hidden buttons',
+					items: hidden.map((r) => ({
+						label: ROLES[r] ? ROLES[r].getAttribute('title') || r : r,
+						icon: 'show',
+						onSelect: () => {
+							config.set('playerHidden', (config.get('playerHidden') || []).filter((x) => x !== r));
+							renderButtons();
+						},
+					})),
+				});
+				return;
+			}
+			if (id === 'reset') {
+				config.set('playerLayout', null);
+				config.set('playerHidden', []);
+				config.set('playerButtonSize', 60);
+				renderButtons();
+				place();
+			}
+		};
+		const esc = openScope(panel, {
+			name: 'player-edit',
+			onBack: close,
+			onKey: (key) => {
+				const cur = esc && esc.current();
+				const id = cur && cur.getAttribute('data-id');
+				if (key !== 'left' && key !== 'right') return false;
+				const dir = key === 'left' ? -1 : 1;
+				if (id === 'move') moveButton(role, dir);
+				else if (id === 'size') config.set('playerButtonSize', Math.max(30, Math.min(150, (Number(config.get('playerButtonSize')) || 60) + dir * 10)));
+				renderButtons();
+				place();
+				return true;
+			},
+		});
+		editing = esc;
+		esc.focusFirst();
+	}
+	function moveButton(role, dir) {
+		const lay = layoutNow();
+		let g = GROUPS.find((x) => lay[x].indexOf(role) >= 0);
+		if (!g) return;
+		const arr = lay[g];
+		const i = arr.indexOf(role);
+		const j = i + dir;
+		arr.splice(i, 1);
+		if (j >= 0 && j <= arr.length) arr.splice(j, 0, role);
+		else {
+			const ng = GROUPS[GROUPS.indexOf(g) + dir];
+			if (!ng) arr.splice(i, 0, role);
+			else if (dir > 0) lay[ng].unshift(role);
+			else lay[ng].push(role);
+		}
+		config.set('playerLayout', lay);
+	}
 
 	// ── Video helpers ───────────────────────────────────────────────────────────
 	const step = () => Number(config.get('seekStep')) || 10;
@@ -409,6 +603,12 @@ export function createPlayer(ctl) {
 	// ── Title, "Up next" ────────────────────────────────────────────────────────
 	function setInfo(next) {
 		info = Object.assign({ videoId: null, title: '', channel: '', thumb: null }, next || {});
+		meta = null;
+		act = { like: null, subscribed: null, later: false };
+		cc = null;
+		ccTried = 0;
+		drawCaptions();
+		applyMeta();
 		titleEl.textContent = info.title || '';
 		subEl.textContent = info.channel || '';
 		poster.src = info.videoId ? bigThumb({ videoId: info.videoId }) : info.thumb || '';
@@ -479,6 +679,8 @@ export function createPlayer(ctl) {
 					}
 				}
 				related = cards.slice(0, 16);
+				meta = parseNext(resp);
+				applyMeta();
 				const auto = findAutoplay(resp, 0);
 				const autoId = auto && auto.watchEndpoint.videoId;
 				upNext = (autoId && related.find((c) => c.videoId === autoId)) || (autoId ? { videoId: autoId, title: '', command: auto, kind: 'video' } : related[0] || null);
@@ -517,6 +719,311 @@ export function createPlayer(ctl) {
 		}
 		related.forEach((c) => relTrack.appendChild(relCard(c)));
 		relRow.classList.remove('lt-hidden');
+	}
+
+	// ── Channel, likes, subscription, Watch later ───────────────────────────────
+	function details() {
+		const v = info && info.videoId ? videoInfo(info.videoId) : null;
+		return (v && v.details) || null;
+	}
+	function channelId() {
+		const d = details();
+		return (meta && meta.channelId) || (d && d.channelId) || null;
+	}
+	function likeState() {
+		return act.like || (meta && meta.like) || 'INDIFFERENT';
+	}
+	function subscribed() {
+		return act.subscribed != null ? act.subscribed : !!(meta && meta.subscribed);
+	}
+	function applyMeta() {
+		const d = details();
+		const name = (meta && meta.channel) || (d && d.author) || (info && info.channel) || '';
+		chipName.textContent = name;
+		clear(chipPic);
+		if (meta && meta.avatar) chipPic.appendChild(img(meta.avatar, null, 'lt-pl-chip-img'));
+		else chipPic.textContent = name ? name.trim().charAt(0).toUpperCase() : '';
+		channelBtn.classList.toggle('lt-hidden', !name);
+		const subd = subscribed();
+		subLabel.textContent = subd ? 'Subscribed' : 'Subscribe';
+		subscribeBtn.classList.toggle('lt-on', subd);
+		subscribeBtn.classList.toggle('lt-hidden', !channelId());
+		bellBtn.classList.toggle('lt-hidden', !subd);
+		const l = likeState();
+		likeBtn.classList.toggle('lt-on', l === 'LIKE');
+		dislikeBtn.classList.toggle('lt-on', l === 'DISLIKE');
+		likeCount.textContent = (meta && meta.likeCount) || '';
+		laterBtn.classList.toggle('lt-on', !!act.later);
+	}
+	/** Liking, subscribing… need your account: Loltube's sign-in opens when you aren't signed in. */
+	function needAccount(what) {
+		if (yt.signedIn() === true) return false;
+		toast('Sign in to ' + what + '.', { icon: 'account' });
+		if (ctl.signIn) ctl.signIn();
+		return true;
+	}
+	const failed = () => toast('YouTube didn’t take that. Try again in a moment.', { icon: 'info' });
+	function doRate(how) {
+		if (!info || !info.videoId || needAccount(how === 'like' ? 'like videos' : 'dislike videos')) return;
+		const before = act.like;
+		const target = likeState() === how.toUpperCase() ? 'INDIFFERENT' : how.toUpperCase();
+		act.like = target;
+		applyMeta();
+		toast(target === 'LIKE' ? 'Liked' : target === 'DISLIKE' ? 'Disliked' : 'Removed', { icon: how === 'like' ? 'thumbUp' : 'thumbDown' });
+		rate(info.videoId, target === 'INDIFFERENT' ? 'none' : how).catch(() => {
+			act.like = before;
+			applyMeta();
+			failed();
+		});
+	}
+	function toggleSubscribe() {
+		const id = channelId();
+		if (!id || needAccount('subscribe')) return;
+		const name = chipName.textContent || 'this channel';
+		const go = (on) => {
+			act.subscribed = on;
+			applyMeta();
+			toast(on ? 'Subscribed to ' + name : 'Unsubscribed', { icon: 'subscriptions' });
+			subscribe(id, on).catch(() => {
+				act.subscribed = !on;
+				applyMeta();
+				failed();
+			});
+		};
+		if (subscribed()) confirm('Unsubscribe?', 'Stop following ' + name + '?', 'Unsubscribe', () => go(false), { icon: 'subscriptions' });
+		else go(true);
+	}
+	function bellMenu() {
+		if (needAccount('change notifications')) return;
+		const opts = (meta && meta.bell) || [];
+		if (!opts.length) {
+			toast('YouTube didn’t send the bell choices for this channel.', { icon: 'bell' });
+			return;
+		}
+		openDialog({
+			title: 'Notifications',
+			icon: 'bell',
+			subtitle: chipName.textContent || null,
+			items: opts.map((o) => ({
+				label: o.label,
+				icon: /NONE|OFF/.test(o.icon) ? 'bellOff' : /ACTIVE|ALL/.test(o.icon) ? 'bellRing' : 'bell',
+				selected: o.selected,
+				onSelect: () => {
+					opts.forEach((x) => (x.selected = x === o));
+					setBell(o.params).then(() => toast(o.label, { icon: 'bell' }), failed);
+				},
+			})),
+		});
+	}
+	function toggleLater() {
+		if (!info || !info.videoId || needAccount('save videos')) return;
+		const add = !act.later;
+		act.later = add;
+		applyMeta();
+		toast(add ? 'Saved to Watch later' : 'Removed from Watch later', { icon: 'watchLater' });
+		watchLater(info.videoId, add).catch(() => {
+			act.later = !add;
+			applyMeta();
+			failed();
+		});
+	}
+	function openChannel() {
+		const id = channelId();
+		if (!id) return toast('No channel for this video yet.', { icon: 'info' });
+		if (ctl.openChannel) ctl.openChannel(chipName.textContent || 'Channel', id);
+	}
+
+	// ── Side panels: description, comments ─────────────────────────────────────
+	function sidePanel(title, ic, fill) {
+		const list = h('div', { class: 'lt-pl-panel-list lt-scrolly' });
+		const panel = h('div', { class: 'lt-pl-panel' }, h('div', { class: 'lt-pl-panel-head' }, icon(ic), h('span', null, title)), list);
+		root.appendChild(panel);
+		hideControls();
+		root.classList.add('lt-pl-paneled');
+		let psc = null;
+		const close = () => {
+			psc.close();
+			panel.remove();
+			root.classList.remove('lt-pl-paneled');
+			showControls(null);
+		};
+		psc = openScope(panel, {
+			name: 'player-panel',
+			onBack: close,
+			onKey: (key) => {
+				if (key === 'left' || key === 'green') {
+					close();
+					return true;
+				}
+				if (key === 'playpause') {
+					togglePlay();
+					return true;
+				}
+				return false;
+			},
+		});
+		fill(list, psc);
+		return { list, scope: psc, close };
+	}
+	function panelItem(cls, ...kids) {
+		return h('div', { class: 'lt-f lt-pl-panel-item ' + (cls || '') }, ...kids);
+	}
+	function openDescription() {
+		const d = details();
+		const text = (meta && meta.description) || (d && d.shortDescription) || '';
+		sidePanel('Description', 'description', (list, psc) => {
+			const facts = [(meta && meta.views) || (d && d.viewCount ? Number(d.viewCount).toLocaleString() + ' views' : ''), (meta && meta.date) || ''].filter(Boolean).join('  •  ');
+			list.appendChild(panelItem('lt-pl-panel-top', h('div', { class: 'lt-pl-panel-title' }, (info && info.title) || ''), h('div', { class: 'lt-pl-panel-meta' }, [chipName.textContent, facts].filter(Boolean).join('  •  '))));
+			const paras = text.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+			if (!paras.length) list.appendChild(panelItem('', h('div', { class: 'lt-pl-panel-text lt-dim' }, 'This video has no description.')));
+			for (const t of paras) list.appendChild(panelItem('', h('div', { class: 'lt-pl-panel-text' }, t)));
+			psc.focusFirst();
+		});
+	}
+	function commentEl(c) {
+		const pic = c.avatar ? img(c.avatar, null, 'lt-pl-cm-pic') : h('div', { class: 'lt-pl-cm-pic' }, (c.author || '?').replace(/^@/, '').charAt(0).toUpperCase());
+		return panelItem(
+			'lt-pl-cm',
+			pic,
+			h(
+				'div',
+				{ class: 'lt-pl-cm-body' },
+				h('div', { class: 'lt-pl-cm-head' }, h('b', null, c.author || ''), c.time ? h('span', null, '  •  ' + c.time) : null),
+				h('div', { class: 'lt-pl-panel-text' }, c.text),
+				c.likes || c.replies ? h('div', { class: 'lt-pl-cm-foot' }, c.likes ? h('span', null, icon('thumbUp'), ' ' + c.likes) : null, c.replies ? h('span', null, icon('comment'), ' ' + c.replies) : null) : null
+			)
+		);
+	}
+	function openComments() {
+		if (!info || !info.videoId) return;
+		const id = info.videoId;
+		sidePanel('Comments' + (meta && meta.commentsCount ? ' · ' + meta.commentsCount : ''), 'comment', (list, psc) => {
+			const wait = h('div', { class: 'lt-pl-panel-wait' }, h('div', { class: 'lt-spinner' }));
+			list.appendChild(wait);
+			let next = null;
+			let viaWeb = false;
+			let busy = false;
+			const add = (comments) => {
+				for (const c of comments) {
+					const el = commentEl(c);
+					el.__ltOnFocus = () => {
+						const all = list.querySelectorAll('.lt-pl-cm');
+						if (next && !busy && Array.prototype.indexOf.call(all, el) >= all.length - 4) more();
+					};
+					list.insertBefore(el, wait);
+				}
+			};
+			const more = () => {
+				busy = true;
+				wait.classList.remove('lt-hidden');
+				moreComments(next, viaWeb)
+					.then((r) => {
+						next = r.next;
+						add(r.comments);
+					})
+					.catch(() => (next = null))
+					.then(() => {
+						busy = false;
+						wait.classList.toggle('lt-hidden', !next);
+					});
+			};
+			firstComments(id, meta && meta.commentsToken)
+				.then((r) => {
+					if (!info || info.videoId !== id) return;
+					next = r.next;
+					viaWeb = r.viaWeb;
+					if (!r.comments.length) list.insertBefore(panelItem('', h('div', { class: 'lt-pl-panel-text lt-dim' }, 'No comments here (or they are turned off).')), wait);
+					add(r.comments);
+					wait.classList.toggle('lt-hidden', !next);
+					psc.focusFirst();
+				})
+				.catch(() => {
+					wait.classList.add('lt-hidden');
+					list.insertBefore(panelItem('', h('div', { class: 'lt-pl-panel-text lt-dim' }, 'Couldn’t load the comments.')), wait);
+					psc.focusFirst();
+				});
+		});
+	}
+
+	// ── Subtitles: Loltube draws them (YouTube's own as the fallback) ────────────
+	function ccClass(on) {
+		document.documentElement.classList.toggle('lt-own-cc', !!on);
+	}
+	/** choice: { track, tlang } from the menu; without it: what Settings › Player asks for. */
+	function startCaptions(choice) {
+		if (!info || !info.videoId) return Promise.resolve(false);
+		const id = info.videoId;
+		const { tracks } = captionTracks(id);
+		if (!tracks.length) return Promise.resolve(false);
+		let track = choice && choice.track;
+		let tlang = choice ? choice.tlang || '' : config.get('ccTranslate') || '';
+		if (!track) {
+			const want = tlang || config.get('ccLang') || '';
+			track = (want && (tracks.find((t) => t.lang === want && !t.auto) || tracks.find((t) => t.lang === want))) || tracks.find((t) => !t.auto) || tracks[0];
+		}
+		if (track.lang === tlang || !track.translatable) tlang = '';
+		return loadCues(track, tlang).then(
+			(cues) => {
+				if (!info || info.videoId !== id) return false;
+				cc = { videoId: id, cues, track, tlang };
+				ccClass(true);
+				youTubeCaptions(null);
+				drawCaptions();
+				return true;
+			},
+			() => {
+				// YouTube's own subtitles, which its player fetches itself.
+				cc = null;
+				ccClass(false);
+				drawCaptions();
+				return youTubeCaptions(track, tlang);
+			}
+		);
+	}
+	function youTubeCaptions(track, tlang) {
+		const p = ytp();
+		if (!p || !p.setOption) return false;
+		try {
+			if (!track) {
+				p.setOption('captions', 'track', {});
+				return true;
+			}
+			if (p.loadModule) p.loadModule('captions');
+			p.setOption('captions', 'track', Object.assign({ languageCode: track.lang }, track.auto ? { kind: 'asr' } : {}, tlang ? { translationLanguage: { languageCode: tlang } } : {}));
+			return true;
+		} catch (e) {
+			return false;
+		}
+	}
+	function stopCaptions() {
+		cc = null;
+		ccClass(false);
+		youTubeCaptions(null);
+		drawCaptions();
+	}
+	function drawCaptions() {
+		let text = '';
+		if (cc && info && cc.videoId === info.videoId) {
+			const t = now();
+			const lines = [];
+			for (const c of cc.cues) {
+				if (c.start > t) break;
+				if (t < c.end) lines.push(c.text);
+			}
+			text = lines.slice(-2).join('\n');
+		}
+		if (text) {
+			// Above the controls while they show, low on the picture otherwise.
+			const b = controlsOn ? Math.round(bottom.offsetHeight) + 12 + 'px' : '';
+			if (ccBox.__b !== b) {
+				ccBox.__b = b;
+				ccBox.style.bottom = b;
+			}
+		}
+		if (ccBox.__t === text) return;
+		ccBox.__t = text;
+		ccText.textContent = text;
+		ccBox.classList.toggle('lt-hidden', !text);
 	}
 
 	// ── End of the video ────────────────────────────────────────────────────────
@@ -644,57 +1151,70 @@ export function createPlayer(ctl) {
 		});
 	}
 
-	function captionTracks() {
-		const p = ytp();
-		if (!p || !p.getOption) return null;
-		try {
-			if (p.loadModule) p.loadModule('captions');
-		} catch (e) {}
-		try {
-			return p.getOption('captions', 'tracklist') || [];
-		} catch (e) {
-			return null;
-		}
-	}
-
 	function subtitlesMenu() {
-		const p = ytp();
-		const tracks = captionTracks();
-		if (!tracks || !tracks.length) {
+		const id = info && info.videoId;
+		const { tracks, languages } = id ? captionTracks(id) : { tracks: [], languages: [] };
+		if (!tracks.length) {
 			toast('No subtitles for this video.', { icon: 'subtitles' });
 			return;
 		}
-		let cur = null;
-		try {
-			cur = p.getOption('captions', 'track');
-		} catch (e) {}
-		const curCode = cur && cur.languageCode;
+		const on = !!cc && cc.videoId === id;
+		const curT = on ? cc.tlang : '';
 		const items = [
 			{
 				label: 'Off',
-				selected: !curCode,
+				selected: !on,
 				onSelect: () => {
-					try {
-						p.setOption('captions', 'track', {});
-						if (p.unloadModule) p.unloadModule('captions');
-					} catch (e) {}
+					config.set('ccOn', false);
+					stopCaptions();
 				},
 			},
 		].concat(
 			tracks.map((t) => ({
-				label: t.displayName || t.languageName || t.languageCode,
-				hint: t.kind === 'asr' ? 'Automatic' : null,
-				selected: !!curCode && curCode === t.languageCode && (cur.kind || '') === (t.kind || ''),
+				label: t.name,
+				hint: t.auto ? 'Made automatically by YouTube' : null,
+				selected: on && !curT && cc.track.url === t.url,
 				onSelect: () => {
-					try {
-						p.setOption('captions', 'track', t);
-					} catch (e) {
-						toast("YouTube didn't accept that subtitle track.", { icon: 'info' });
-					}
+					config.set('ccOn', true);
+					config.set('ccLang', t.lang);
+					config.set('ccTranslate', '');
+					startCaptions({ track: t, tlang: '' }).then((ok) => ok || toast('These subtitles didn’t load.', { icon: 'info' }));
 				},
-			}))
+			})),
+			[
+				{
+					label: 'Translate automatically',
+					icon: 'translate',
+					hint: curT ? 'Now: ' + langName(curT, languages) : 'Live translation into your language',
+					onSelect: () => setTimeout(() => translateMenu(languages), 150),
+				},
+			]
 		);
 		openDialog({ title: 'Subtitles', icon: 'subtitles', items });
+	}
+	function langName(code, languages) {
+		const known = CC_LANGS.find((l) => l[0] === code) || (languages || []).map((l) => [l.lang, l.name]).find((l) => l[0] === code);
+		return known ? known[1] : code;
+	}
+	function translateMenu(languages) {
+		const offered = {};
+		for (const l of languages || []) offered[l.lang] = l.name;
+		const list = CC_LANGS.filter((l) => !languages || !languages.length || offered[l[0]]).map((l) => [l[0], l[1]]);
+		for (const l of languages || []) if (!list.some((x) => x[0] === l.lang)) list.push([l.lang, l.name]);
+		const cur = config.get('ccTranslate');
+		openDialog({
+			title: 'Translate subtitles to',
+			icon: 'translate',
+			items: list.map((l) => ({
+				label: l[1],
+				selected: cur === l[0],
+				onSelect: () => {
+					config.set('ccOn', true);
+					config.set('ccTranslate', l[0]);
+					startCaptions({ tlang: l[0] }).then((ok) => ok || toast('YouTube can’t translate these subtitles.', { icon: 'info' }));
+				},
+			})),
+		});
 	}
 
 	function moreMenu() {
@@ -715,6 +1235,9 @@ export function createPlayer(ctl) {
 				hint: config.get('autoplayNext') ? 'On: the next video starts by itself' : 'Off',
 				onSelect: () => config.set('autoplayNext', !config.get('autoplayNext')),
 			},
+			{ label: 'Description', icon: 'description', onSelect: () => setTimeout(openDescription, 150) },
+			{ label: 'Comments', icon: 'comment', onSelect: () => setTimeout(openComments, 150) },
+			{ label: 'Move or resize the buttons', icon: 'move', hint: 'Or hold OK on any button', onSelect: () => setTimeout(() => editButtons('more'), 150) },
 			{ label: 'Video details', icon: 'info', onSelect: () => detailsDialog() },
 			{ label: 'Player settings', icon: 'settings', onSelect: () => ctl.openSettings('player') },
 			{ label: 'Back to Home', icon: 'home', onSelect: () => exit() },
@@ -807,6 +1330,13 @@ export function createPlayer(ctl) {
 		drawBar();
 		drawMarkers();
 		drawSbPill();
+		drawCaptions();
+		// Subtitles you keep on (Settings › Player): as soon as YouTube has said which there are.
+		if (started && !cc && config.get('ccOn') && ccTried < 3 && Date.now() - openedAt > 1200 + ccTried * 3000 && info && captionTracks(info.videoId).tracks.length) {
+			ccTried++;
+			startCaptions(null);
+		}
+		if (!chipName.textContent && info && details()) applyMeta();
 		if (v && v.ended && !v.loop && started) {
 			onEnded();
 			return;
@@ -862,6 +1392,10 @@ export function createPlayer(ctl) {
 		close() {
 			if (!open) return;
 			open = false;
+			cc = null;
+			ccClass(false);
+			ccBox.classList.add('lt-hidden');
+			ccBox.__t = '';
 			stopCountdown(false);
 			clearInterval(tickTimer);
 			clearTimeout(hideTimer);
