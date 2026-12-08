@@ -43,22 +43,11 @@
   {
    "text": "Add account",
    "tag": "ytlr-tile-renderer",
-   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"ae\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
+   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"ce\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "pja",
-    "idomKey"
-   ]
-  },
-  {
-   "text": "Add a kid account",
-   "tag": "ytlr-tile-renderer",
-   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"ae\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
-   "props": [
-    "__incrementalDOMData",
-    "__instance",
-    "pja",
+    "oka",
     "idomKey"
    ]
   },
@@ -69,7 +58,7 @@
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "pja",
+    "oka",
     "idomKey"
    ]
   }
@@ -77,7 +66,7 @@
  "ltPlayer": true,
  "ltStarted": false,
  "ltScreen": true,
- "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nAdd a kid account\nWatch as guest\nAnswer on YouTube\u2019s screen\nBack to Home",
+ "ltScreenText": "YOUTUBE\nWho\u2019s watching?\nAdd account\nWatch as guest\nAnswer on YouTube\u2019s screen\nBack to Home",
  "ltRead": {
   "title": "Who\u2019s watching?",
   "lines": [],
@@ -86,12 +75,11 @@
   "root": "YTLR-ACCOUNT-SELECTOR",
   "buttons": [
    "Add account",
-   "Add a kid account",
    "Watch as guest"
   ],
-  "key": "###Add account|Add a kid account|Watch as guest"
+  "key": "###Add account|Watch as guest"
  },
- "bodyText": "Add account\nAdd a kid account\nWatch as guest\n16:13\n0:00\nBlender\nSubscribe\n10\n10\n110,720\nUp next\n1:31:58\nMaya the Bee \ud83d\udc1d The Ants Take Over! | Full Episodes | Kids Cartoons\n1:37:13\nThe Angry Birds Movie\n38:38\nLeo Brings Cute Lunch Shapes to School... Then All His Friends Love Them! | English Story (A2)\n1:00:45\nTry NOT To Laugh \ud83d\ude02 The Most Hilarious Cats Ever Caught on Camera\n21:29\nI Got 3 Levels of Sea Creature Pets!\n1:13:49\nCute Monkey BonBon Gives His Baby Sister a Giant Sweet Strawberry Surprise! \ud83c\udf53\n1:14:40\nLEO THE LION \ud83e\udd81 The Vegetarian King of the Jungle (4K Ultra HD) | Full Animation Movie Multisubs\n57:28\nLOONEY TUNES (Best of Looney Toons): BUGS BUNNY CARTOON COMPILATION (HD 1080p)\n44:",
+ "bodyText": "Add account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n22:26\n0:00\nBlender\nSubscribe\n10\n10\n110,729\nUp next\n23:57\nThe Good Dinosaur - Best Scenes\n9:57\nbig buck bunny [HD]\n5:11\nFunny Rabbit Cartoon Story \ud83d\udc30\ud83d\ude02 | 3D Animated Animal Adventure | Funny Forest Animals\n22:28\nLast To Leave Circle Wins $10,000!\n38:38\nLeo Brings Cute Lunch Shapes to School... Then All His Friends Love Them! | English Story (A2)\n10:35\nBig Buck Bunny 1080p 60fps, 4K UHD 60fps\n44:29\nTo The Port Now! | Minuscule \ud83c\udf43 60' Compilation\n31:57\n\ud83c\udfdc\ufe0fOscar \u00c7\u00f6llerde |\ud83c\udf35Oscar'\u0131n En Komik Halleri\ud83d\ude02\n9:57\n2008 - Big Buck Bunny - by Blender Institute\n13:06\nFOREVERGREEN \u2014 Academy Award\u00ae\u2013Nominated Animated Short Film | Now Streaming for a",
  "dom": [
   [
    3,
@@ -168,7 +156,7 @@
    ",",
    "",
    "",
-   "304,861,372,551",
+   "394,861,193,551",
    ""
   ],
   [
@@ -181,7 +169,7 @@
    "",
    "",
    "",
-   "304,861,185,257",
+   "394,861,185,257",
    ""
   ],
   [
@@ -194,7 +182,7 @@
    "",
    "",
    "",
-   "321,885,152,251",
+   "410,885,152,251",
    "FOCUS"
   ],
   [
@@ -207,7 +195,7 @@
    "",
    "",
    "",
-   "313,870,167,167",
+   "403,870,167,167",
    ""
   ],
   [
@@ -220,7 +208,7 @@
    "",
    "",
    "",
-   "364,870,66,66",
+   "453,870,66,66",
    ""
   ],
   [
@@ -233,7 +221,7 @@
    "",
    "",
    "",
-   "321,1049,152,24",
+   "410,1049,152,24",
    ""
   ],
   [
@@ -246,85 +234,7 @@
    "",
    "Add account",
    "",
-   "345,1050,104,21",
-   ""
-  ],
-  [
-   9,
-   "ytlr-carousel-account",
-   "",
-   "drtGKc rwARHc uoh6N zylon-ve",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "483,861,185,257",
-   ""
-  ],
-  [
-   11,
-   "ytlr-tile-renderer",
-   "ytlr-tile-renderer:13",
-   "xatPkb i8jpX qO1Imc nBz6xe a6dpl gQJ8Cf OAZaid ogtZLe",
-   "button",
-   "-1",
-   "",
-   "",
-   "",
-   "500,885,152,251",
-   ""
-  ],
-  [
-   12,
-   "ytlr-tile-header-renderer",
-   "ytlr-tile-renderer:14",
-   "Eaookd soEYqe Yovhdb yDUxac DC68Tc",
-   "gridcell",
-   "-1",
-   "",
-   "",
-   "",
-   "500,885,152,152",
-   ""
-  ],
-  [
-   16,
-   "ytlr-thumbnail-details",
-   "",
-   "cFXl0 TKhRkf cFrowd XhGZye",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "500,885,152,152",
-   ""
-  ],
-  [
-   12,
-   "ytlr-tile-metadata-renderer",
-   "ytlr-tile-renderer:15",
-   "EjOpZe q7qcQb oMmRd SngJrf",
-   "",
-   "-1",
-   "",
-   "",
-   "",
-   "500,1049,152,24",
-   ""
-  ],
-  [
-   14,
-   "yt-formatted-string",
-   "",
-   "XGffTd dxLAmd",
-   "",
-   "-1",
-   "",
-   "Add a kid account",
-   "",
-   "502,1050,148,21",
+   "434,1050,104,21",
    ""
   ],
   [
