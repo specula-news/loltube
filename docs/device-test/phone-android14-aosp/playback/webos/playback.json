@@ -43,22 +43,22 @@
   {
    "text": "Add account",
    "tag": "ytlr-tile-renderer",
-   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"Ed\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
+   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"ae\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Sfa",
+    "pja",
     "idomKey"
    ]
   },
   {
    "text": "Add a kid account",
    "tag": "ytlr-tile-renderer",
-   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"Ed\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
+   "command": "{\"startSignInCommand\":{\"identityActionContext\":{\"nextEndpoint\":{\"ae\":{\"source\":{\"sourceType\":\"DEEPLINK\"}},\"watchEndpoint\":{\"videoId\":\"aqz-KE-bpKQ\",\"startTimeSec",
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Sfa",
+    "pja",
     "idomKey"
    ]
   },
@@ -69,7 +69,7 @@
    "props": [
     "__incrementalDOMData",
     "__instance",
-    "Sfa",
+    "pja",
     "idomKey"
    ]
   }
@@ -91,7 +91,7 @@
   ],
   "key": "###Add account|Add a kid account|Watch as guest"
  },
- "bodyText": "Add account\nAdd a kid account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n09:23\n0:00\n10\n10\nUp next\n1:33:50\nAstro Boy\n1:37:13\nThe Angry Birds Movie\n2:24:03\nRelaxing Meditation Music & Water Sounds \ud83c\udf19 Inner Peace, Restful Sleep & Stress Relief | 4K\n3:18:25\nElves vs. Orcs: The War Begins | The Rings of Power Season 3 Recap Through the Finale\n1:11:47\nI Rescued 3 Campers From a Lake\u2026 One Was 25 Feet Down\n3:04:49\nMystical Jellyfish Aquarium 4K \ud83e\udebc Tranquil Music for Deep Sleep \ud83c\udf19 Escape Anxiety & Find Inner Peace\n20:31\nKosmic Kidnap Full Blender Movie\n12:11\nCosmos Laundromat - First Cycle. Official Blender Foundation release.\n10:35\nBig Buck Bunny 1080p 60fps, 4K UHD 60fps\n57:28\nLOONEY TUNES (Be",
+ "bodyText": "Add account\nAdd a kid account\nWatch as guest\nBig Buck Bunny (2008) [60fps 4K]\n16:12\n0:00\nBlender\nSubscribe\n10\n10\n110,720\nUp next\n1:08:02\nLand Before Time Episodes | Waters | 1 Hour Compilation | Kids Cartoon | Kids Movies\n1:37:13\nThe Angry Birds Movie\n5:11\nFunny Rabbit Cartoon Story \ud83d\udc30\ud83d\ude02 | 3D Animated Animal Adventure | Funny Forest Animals\n44:04\nSausage Predator | Minuscule | 55' Compilation\n1:31:41\nSpider Driver \ud83d\udd77\ufe0f Minuscule \ud83d\udd78\ufe0f 120' Compilation\n58:47\nThe Yule log | Minuscule \ud83c\udf43\ud83c\udf84 75' Christmas Compilation \ud83c\udf85\u2744\ufe0f\n1:14:40\nLEO THE LION \ud83e\udd81 The Vegetarian King of the Jungle (4K Ultra HD) | Full Animation Movie Multisubs\n1:30:36\nOscar \u00c7\u00f6llerde \ud83e\udd8e | Tak\u0131m Ruhu! \ud83e\udd29| Minika\n10:35\nBig Buck Bunny (10",
  "dom": [
   [
    3,
