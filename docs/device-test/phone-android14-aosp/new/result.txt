@@ -1,5 +1,5 @@
-apk: loltube-v1.0.16-release.apk
+apk: loltube-v1.0.18-release.apk
 android: 14 (API 34)
 webview: 
-running: 2185
-top:     topResumedActivity=ActivityRecord{737816 u0 app.loltube.tv/.MainActivity t8}
+running: 2177
+top:     topResumedActivity=ActivityRecord{67d7a86 u0 app.loltube.tv/.MainActivity t8}
