@@ -1,4 +1,4 @@
-/*! Loltube 1.0.23 | GPL-3.0-only | https://github.com/specula-news/loltube
+/*! Loltube 1.0.24 | GPL-3.0-only | https://github.com/specula-news/loltube
  * Ad blocking, SponsorBlock and the YouTube TV hooks build on ideas from TizenTube (GPL-3.0, reisxd) and youtube-webos (MIT). */
 (() => {
   // userscript/src/hooks.js
@@ -591,11 +591,13 @@
     rememberSpeed: false,
     lastSpeed: 1,
     preferredQuality: "max",
-    // max (highest the video has) | auto | 4320 | 2160 | 1440 | 1080 | 720 | 480 | 360
-    forceQuality: true,
-    // keep that resolution (YouTube can't lower it)
-    preferredCodec: "any",
-    // any | vp9 | av01 | avc1
+    // max (highest the TV plays smoothly) | auto | 4320 | 2160 | 1440 | 1080 | 720 | 480 | 360
+    forceQuality: false,
+    // keep that resolution (YouTube can't lower it, even when the connection slows down)
+    preferredCodec: "hw",
+    // hw (what the TV's video chip plays) | any | vp9 | av01 | avc1
+    playV: 0,
+    // 1 once the old "any format, forced" defaults were switched to smooth playback
     seekStep: 10,
     // seconds for ◀ ▶ in the player
     autoplayNext: true,
@@ -673,6 +675,11 @@
       if (!raw) raw = keptGet(KEY2);
       else if (!keptGet(KEY2)) keptSet(KEY2, raw);
       const d = merge(DEFAULTS, raw ? JSON.parse(raw) : null);
+      if (d.playV !== 1) {
+        if (d.preferredCodec === "any") d.preferredCodec = "hw";
+        d.forceQuality = false;
+        d.playV = 1;
+      }
       if (d.previewSoundV !== 1) {
         d.previewSound = true;
         d.previewSoundV = 1;
@@ -872,6 +879,31 @@
     }
     return out;
   }
+  function codecOf(mime) {
+    const m = /codecs="?([a-z0-9]+)/i.exec(mime || "");
+    const c = m ? m[1].toLowerCase() : "";
+    if (c === "vp9" || c.indexOf("vp09") === 0) return "vp09";
+    if (c.indexOf("av01") === 0) return "av01";
+    if (c.indexOf("avc1") === 0 || c.indexOf("avc3") === 0) return "avc1";
+    if (c.indexOf("hev1") === 0 || c.indexOf("hvc1") === 0) return "hev1";
+    return "";
+  }
+  function playableFormats(formats, caps = nativeSettings.video) {
+    if (!caps || !caps.hw || !Array.isArray(formats)) return formats;
+    const screen2 = caps.screen || 0;
+    const ok = (f) => {
+      if (!f || !f.mimeType || f.mimeType.indexOf("video/") !== 0) return true;
+      const cap = caps.hw[codecOf(f.mimeType)];
+      if (!cap) return true;
+      const w = f.width || 0, hgt = f.height || 0;
+      const size = w && hgt ? Math.min(w, hgt) : hgt;
+      const limit = (f.fps || 30) > 31 ? cap.h60 : cap.h30;
+      if (!limit) return false;
+      return size <= limit && (!screen2 || size <= screen2);
+    };
+    const kept = formats.filter(ok);
+    return kept.some((f) => f && f.mimeType && f.mimeType.indexOf("video/") === 0) ? kept : formats;
+  }
   function cleanPlayerResponse(r) {
     if (!r || typeof r !== "object") return;
     if (get("adblock")) {
@@ -887,7 +919,9 @@
     }
     const codec = get("preferredCodec");
     const formats = r.streamingData && r.streamingData.adaptiveFormats;
-    if (codec && codec !== "any" && Array.isArray(formats)) {
+    if (codec === "hw" && Array.isArray(formats)) {
+      r.streamingData.adaptiveFormats = playableFormats(formats);
+    } else if (codec && codec !== "any" && Array.isArray(formats)) {
       const has = formats.some((f) => f && f.mimeType && f.mimeType.indexOf("video/") === 0 && f.mimeType.indexOf(codec) >= 0);
       if (has) {
         r.streamingData.adaptiveFormats = formats.filter(
@@ -1978,7 +2012,7 @@
       }
       return;
     }
-    if (pref === "max" && Date.now() - qualityChecked >= 3e3) {
+    if (pref === "max" && loweredFor !== videoId && Date.now() - qualityChecked >= 3e3) {
       const best = pickQuality(p, "max");
       if (best && best !== qualityTarget && HEIGHT_OF[best] > (HEIGHT_OF[qualityTarget] || 0) && setQuality(best)) {
         qualityTarget = best;
@@ -2017,9 +2051,13 @@
       attachedVideo.removeEventListener("play", onPlayState);
       attachedVideo.removeEventListener("pause", onPlayState);
       attachedVideo.removeEventListener("ended", onPlayState);
+      attachedVideo.removeEventListener("waiting", onWaiting);
+      attachedVideo.removeEventListener("seeking", onSeeking);
     }
     attachedVideo = v;
     v.addEventListener("ratechange", onRateChange);
+    v.addEventListener("waiting", onWaiting);
+    v.addEventListener("seeking", onSeeking);
     v.addEventListener("play", onPlayState);
     v.addEventListener("pause", onPlayState);
     v.addEventListener("ended", onPlayState);
@@ -2042,8 +2080,64 @@
           if (!document.documentElement.classList.contains("lt-previewing")) showSpeed(rate2);
         }
       }
-      if (!v.paused) applyQuality(r.videoId);
+      if (!v.paused) {
+        applyQuality(r.videoId);
+        watchDrops(v, r.videoId);
+      }
     }, 600);
+  }
+  var dropBase = null;
+  var loweredFor = null;
+  var stalls = [];
+  var lastSeek = 0;
+  function onSeeking() {
+    lastSeek = Date.now();
+  }
+  function onWaiting() {
+    const v = attachedVideo;
+    if (!v || v.paused || v.currentTime < 3 || Date.now() - lastSeek < 4e3) return;
+    stalls.push(Date.now());
+  }
+  function watchDrops(v, videoId) {
+    stalls = stalls.filter((t) => Date.now() - t < 6e4);
+    if (stalls.length >= 3) {
+      stalls = [];
+      stepDown(videoId, "connection");
+      return;
+    }
+    if (typeof v.getVideoPlaybackQuality !== "function" || v.seeking || v.readyState < 3) {
+      dropBase = null;
+      return;
+    }
+    const q = v.getVideoPlaybackQuality();
+    const now = Date.now();
+    if (!dropBase || dropBase.id !== videoId || q.totalVideoFrames < dropBase.total) {
+      dropBase = { id: videoId, at: now, total: q.totalVideoFrames, dropped: q.droppedVideoFrames };
+      return;
+    }
+    if (now - dropBase.at < 8e3) return;
+    const frames = q.totalVideoFrames - dropBase.total;
+    const dropped = q.droppedVideoFrames - dropBase.dropped;
+    dropBase = { id: videoId, at: now, total: q.totalVideoFrames, dropped: q.droppedVideoFrames };
+    if (frames >= 90 && dropped / frames > 0.12) stepDown(videoId);
+  }
+  function stepDown(videoId, why) {
+    const p = player();
+    if (!p) return;
+    try {
+      const now = p.getPlaybackQuality && p.getPlaybackQuality();
+      const levels = (p.getAvailableQualityLevels && p.getAvailableQualityLevels() || []).filter((q) => HEIGHT_OF[q]).sort((a, b) => HEIGHT_OF[b] - HEIGHT_OF[a]);
+      const lower = levels.find((q) => HEIGHT_OF[q] < (HEIGHT_OF[now] || 0));
+      if (!lower || HEIGHT_OF[lower] < 480) return;
+      if (setQuality(lower)) {
+        qualityApplied = videoId;
+        qualityTarget = lower;
+        qualityChecked = Date.now();
+        loweredFor = videoId;
+        toast(why === "connection" ? "The connection couldn’t keep up with ".concat(HEIGHT_OF[now], "p: playing ").concat(HEIGHT_OF[lower], "p") : "The TV couldn’t keep up with ".concat(HEIGHT_OF[now], "p: playing ").concat(HEIGHT_OF[lower], "p"));
+      }
+    } catch (e) {
+    }
   }
 
   // userscript/src/features/videoinfo.js
@@ -7059,7 +7153,7 @@
   }
 
   // userscript/src/ui/settings.js
-  var VERSION = true ? "1.0.23" : "dev";
+  var VERSION = true ? "1.0.24" : "dev";
   var pct = (v) => v + "%";
   var range = (a, b, step2) => {
     const out = [];
@@ -7287,10 +7381,16 @@
             label: "Resolution",
             hint: "Or the best one below it, when a video doesn’t have it. 4K also needs Screen & touch › Picture mode: 4K.",
             type: "choice",
-            choices: [["max", "Highest available"], ["auto", "Automatic (YouTube picks)"], ["4320", "8K (4320p)"], ["2160", "4K (2160p)"], ["1440", "1440p"], ["1080", "1080p"], ["720", "720p"], ["480", "480p"], ["360", "360p"]]
+            choices: [["max", "Highest the TV plays smoothly"], ["auto", "Automatic (YouTube picks)"], ["4320", "8K (4320p)"], ["2160", "4K (2160p)"], ["1440", "1440p"], ["1080", "1080p"], ["720", "720p"], ["480", "480p"], ["360", "360p"]]
           },
-          { key: "forceQuality", label: "Force this resolution", hint: "YouTube may not lower it, even when the connection gets slow", type: "toggle" },
-          { key: "preferredCodec", label: "Video format", hint: "Only if your TV struggles with one", type: "choice", choices: [["any", "Any (recommended)"], ["vp9", "VP9"], ["av01", "AV1"], ["avc1", "H.264"]] },
+          { key: "forceQuality", label: "Force this resolution", hint: "YouTube may not lower it, even when the connection gets slow (can stutter)", type: "toggle" },
+          {
+            key: "preferredCodec",
+            label: "Video format",
+            hint: "What the TV plays: only formats its video chip decodes, up to the screen’s resolution, so videos don’t stutter",
+            type: "choice",
+            choices: [["hw", "What the TV plays (recommended)"], ["any", "Any (YouTube picks)"], ["vp9", "VP9"], ["av01", "AV1"], ["avc1", "H.264"]]
+          },
           { key: "seekStep", label: "◀ ▶ jump", hint: "How far the arrows and the jump buttons go", type: "choice", choices: [5, 10, 15, 30, 60].map((v) => [v, v + " seconds"]) },
           { key: "autoplayNext", label: "Play the next video by itself", type: "toggle" },
           { key: "autoplaySeconds", label: "Countdown before the next video", type: "choice", choices: [3, 5, 8, 10, 15, 20].map((v) => [v, v + " seconds"]) },
@@ -9444,7 +9544,7 @@
   (function loltube() {
     if (window.__loltube) return;
     if (!/(^|\.)youtube\.com$/.test(location.hostname) && !window.__LOLTUBE_TEST__) return;
-    const api = window.__loltube = { version: "1.0.23", started: false, auth: { signedIn, signOut } };
+    const api = window.__loltube = { version: "1.0.24", started: false, auth: { signedIn, signOut }, playableFormats };
     safely("viewport", spoofViewport);
     safely("hooks", installHooks);
     safely("auth", installAuthHeader);
@@ -9462,11 +9562,11 @@
         initSponsorBlock();
         initPlayer();
         api.app = app2;
-        send("ready", { version: "1.0.23" });
+        send("ready", { version: "1.0.24" });
       } catch (e) {
         console.error("[Loltube] failed to start", e);
         (api.errors = api.errors || []).push("start: " + String(e && e.message || e));
-        send("ready", { version: "1.0.23", error: String(e && e.message) });
+        send("ready", { version: "1.0.24", error: String(e && e.message) });
       }
     }
     if (document.body) start();
