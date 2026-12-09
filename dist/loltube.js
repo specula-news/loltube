@@ -1,4 +1,4 @@
-/*! Loltube 1.0.22 | GPL-3.0-only | https://github.com/specula-news/loltube
+/*! Loltube 1.0.23 | GPL-3.0-only | https://github.com/specula-news/loltube
  * Ad blocking, SponsorBlock and the YouTube TV hooks build on ideas from TizenTube (GPL-3.0, reisxd) and youtube-webos (MIT). */
 (() => {
   // userscript/src/hooks.js
@@ -7059,7 +7059,7 @@
   }
 
   // userscript/src/ui/settings.js
-  var VERSION = true ? "1.0.22" : "dev";
+  var VERSION = true ? "1.0.23" : "dev";
   var pct = (v) => v + "%";
   var range = (a, b, step2) => {
     const out = [];
@@ -9444,7 +9444,7 @@
   (function loltube() {
     if (window.__loltube) return;
     if (!/(^|\.)youtube\.com$/.test(location.hostname) && !window.__LOLTUBE_TEST__) return;
-    const api = window.__loltube = { version: "1.0.22", started: false, auth: { signedIn, signOut } };
+    const api = window.__loltube = { version: "1.0.23", started: false, auth: { signedIn, signOut } };
     safely("viewport", spoofViewport);
     safely("hooks", installHooks);
     safely("auth", installAuthHeader);
@@ -9462,11 +9462,11 @@
         initSponsorBlock();
         initPlayer();
         api.app = app2;
-        send("ready", { version: "1.0.22" });
+        send("ready", { version: "1.0.23" });
       } catch (e) {
         console.error("[Loltube] failed to start", e);
         (api.errors = api.errors || []).push("start: " + String(e && e.message || e));
-        send("ready", { version: "1.0.22", error: String(e && e.message) });
+        send("ready", { version: "1.0.23", error: String(e && e.message) });
       }
     }
     if (document.body) start();
