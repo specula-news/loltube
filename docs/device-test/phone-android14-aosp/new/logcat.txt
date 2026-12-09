@@ -1,23 +1,58 @@
 --------- beginning of system
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10059. pid: 2104
-I/ActivityManager(  504): Start proc 2141:app.loltube.tv/u0a141 for next-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
-I/ActivityManager(  504): Start proc 2146:com.android.localtransport/1000 for service {com.android.localtransport/com.android.localtransport.LocalTransportService}
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10141. pid: 2141
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2146
-I/ActivityManager(  504): Start proc 2182:com.android.carrierdefaultapp/u0a82 for broadcast {com.android.carrierdefaultapp/com.android.carrierdefaultapp.CarrierDefaultBroadcastReceiver}
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10082. pid: 2182
-I/ActivityManager(  504): Start proc 2203:com.android.webview:webview_service/u0a103 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+I/ActivityManager(  504): Start proc 2013:com.android.dynsystem/1000 for broadcast {com.android.dynsystem/com.android.dynsystem.BootCompletedReceiver}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10095. pid: 1992
+I/ActivityManager(  504): Start proc 2035:app.loltube.tv/u0a141 for next-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2013
+W/ActivityManager(  504): Slow operation: 71ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  504): Slow operation: 71ms so far, now at startProcess: building log message
+I/ActivityManager(  504): Start proc 2050:com.android.intentresolver/u0a61 for broadcast {com.android.intentresolver/com.android.intentresolver.ChooserActivityReEnabler}
+W/ActivityManager(  504): Slow operation: 71ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  504): Slow operation: 72ms so far, now at startProcess: done updating pids map
 --------- beginning of main
-W/chromium( 2141): [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
-W/ActivityManager(  504): Slow operation: 51ms so far, now at startProcess: done updating battery stats
-W/ActivityManager(  504): Slow operation: 51ms so far, now at startProcess: building log message
-I/ActivityManager(  504): Start proc 2231:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
-W/ActivityManager(  504): Slow operation: 51ms so far, now at startProcess: starting to update pids map
-W/ActivityManager(  504): Slow operation: 51ms so far, now at startProcess: done updating pids map
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 99000. pid: 2231
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10103. pid: 2203
+I/ActivityManager(  504): Broadcasting: Intent { act=com.android.emulator.multidisplay.START flg=0x400000 cmp=com.android.emulator.multidisplay/.MultiDisplayServiceReceiver }
+I/ActivityManager(  504): Start proc 2055:com.android.localtransport/1000 for service {com.android.localtransport/com.android.localtransport.LocalTransportService}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10141. pid: 2035
+I/ActivityManager(  504): Start proc 2074:com.android.dynsystem:dynsystem/1000 for service {com.android.dynsystem/com.android.dynsystem.DynamicSystemInstallationService}
+I/ActivityManager(  504): Enqueued broadcast Intent { act=com.android.emulator.multidisplay.START flg=0x400000 cmp=com.android.emulator.multidisplay/.MultiDisplayServiceReceiver }: 0
+I/ActivityManager(  504): Broadcast completed: result=0
+I/ActivityManager(  504): Start proc 2080:com.android.carrierdefaultapp/u0a83 for broadcast {com.android.carrierdefaultapp/com.android.carrierdefaultapp.CarrierDefaultBroadcastReceiver}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2055
+I/ActivityManager(  504): Start proc 2121:com.android.nfc/1027 for broadcast {com.android.nfc/com.android.nfc.NfcBootCompletedReceiver}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10083. pid: 2080
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10061. pid: 2050
+I/ActivityManager(  504): Killing 2050:com.android.intentresolver/u0a61 (adj 0): change com.android.intentresolver
+W/ActivityManager(  504): finishReceiver: no app for android.os.BinderProxy@e8232c4
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2074
+I/ActivityManager(  504): Start proc 2149:com.android.webview:webview_service/u0a103 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 1027. pid: 2121
+I/ActivityManager(  504): Killing 2121:com.android.nfc/1027 (adj 905): change com.android.nfc
+W/chromium( 2035): [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+W/ActivityManager(  504): Slow operation: 77ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  504): Slow operation: 77ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  504): Slow operation: 77ms so far, now at startProcess: building log message
+I/ActivityManager(  504): Start proc 2184:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
+W/ActivityManager(  504): Slow operation: 77ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  504): Slow operation: 77ms so far, now at startProcess: done updating pids map
+W/ActivityManager(  504): Slow operation: 69ms so far, now at startProcess: asking zygote to start proc
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10103. pid: 2149
+W/ActivityManager(  504): Slow operation: 84ms so far, now at startProcess: returned from zygote!
+W/ActivityManager(  504): Slow operation: 91ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  504): Slow operation: 91ms so far, now at startProcess: building log message
+I/ActivityManager(  504): Start proc 2196:com.android.rkpdapp/u0a138 for broadcast {com.android.rkpdapp/com.android.rkpdapp.BootReceiver}
+W/ActivityManager(  504): Slow operation: 91ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  504): Slow operation: 91ms so far, now at startProcess: done updating pids map
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 99000. pid: 2184
+I/ActivityManager(  504): com.android.shell is exempt from freezer
+I/ActivityManager(  504): Start proc 2229:com.android.shell/2000 for broadcast {com.android.shell/com.android.shell.HeapDumpReceiver}
+I/ActivityManager(  504): Start proc 2246:com.android.statementservice/u0a59 for broadcast {com.android.statementservice/com.android.statementservice.domain.BootCompletedReceiver}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10138. pid: 2196
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 2000. pid: 2229
+I/ActivityManager(  504): com.android.packageinstaller is exempt from freezer
+I/ActivityManager(  504): Start proc 2277:com.android.packageinstaller/u0a66 for broadcast {com.android.packageinstaller/com.android.packageinstaller.PackageInstalledReceiver}
+W/chromium( 2035): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10059. pid: 2246
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10066. pid: 2277
 I/ActivityManager(  504): Finished processing BOOT_COMPLETED for u0
-W/chromium( 2141): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
-I/ActivityManager(  504): Start proc 2328:com.android.webview:webview_apk/u0a103 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
-I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10103. pid: 2328
+I/ActivityManager(  504): Start proc 2335:com.android.webview:webview_apk/u0a103 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10103. pid: 2335
 I/ActivityManager(  504): reportOnUserCompletedEvent(0): stored=10, eligible=111
