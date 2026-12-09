@@ -1,4 +1,4 @@
-/*! Loltube 1.0.21 | GPL-3.0-only | https://github.com/specula-news/loltube
+/*! Loltube 1.0.22 | GPL-3.0-only | https://github.com/specula-news/loltube
  * Ad blocking, SponsorBlock and the YouTube TV hooks build on ideas from TizenTube (GPL-3.0, reisxd) and youtube-webos (MIT). */
 (() => {
   // userscript/src/hooks.js
@@ -7030,7 +7030,7 @@
     openDialog({
       title: "Update available",
       icon: "sync",
-      subtitle: "Loltube " + u.latest + " is ready (you have " + u.current + ")." + (u.size ? "  " + Math.round(u.size / 1048576) + " MB" : "") + (notes ? "\n\n" + notes : ""),
+      subtitle: "Loltube " + u.latest + " is ready (you have " + u.current + ")." + (u.size ? "  " + Math.round(u.size / 1048576) + " MB" : "") + (u.from ? ", from " + u.from : "") + (notes ? "\n\n" + notes : ""),
       buttons: [
         { label: "Update now", primary: true, onSelect: () => install3(u) },
         { label: "Later" },
@@ -7059,13 +7059,20 @@
   }
 
   // userscript/src/ui/settings.js
-  var VERSION = true ? "1.0.21" : "dev";
+  var VERSION = true ? "1.0.22" : "dev";
   var pct = (v) => v + "%";
   var range = (a, b, step2) => {
     const out = [];
     for (let v = a; v <= b + 1e-9; v += step2) out.push(Math.round(v * 100) / 100);
     return out;
   };
+  var updateServer = null;
+  function updateServerHint() {
+    const s = updateServer;
+    if (!s) return "Your Li’Server first, GitHub when it can’t be reached";
+    if (!s.host) return "GitHub · Lolflix shares your Li’Server here once it has one, or type its address";
+    return "Li’Server at " + s.host + (s.fromLolflix ? ", from Lolflix" : "") + " · GitHub as backup";
+  }
   var nativeLocal = Object.assign({}, nativeSettings.prefs || {});
   function nget(key, def) {
     return nativeLocal[key] !== void 0 ? nativeLocal[key] : def;
@@ -7353,6 +7360,8 @@
           { label: "Version", hint: () => "Loltube " + VERSION + (nativeSettings.appVersion ? " · app " + nativeSettings.appVersion : "") + " · " + platformName, type: "info" },
           isAndroid && { label: "Check for updates", type: "action", icon: "sync", run: () => checkForUpdates(true) },
           isAndroid && { native: "autoUpdate", def: true, label: "Check for updates automatically", type: "toggle" },
+          // Typed in the app's own dialog (not in this page); empty = the Li'Server that Lolflix uses.
+          isAndroid && { label: "Update server", hint: () => updateServerHint(), type: "action", icon: "link", run: () => send("editUpdateServer") },
           !isAndroid && { label: "Updates", hint: "TizenBrew updates Loltube by itself from GitHub", type: "info" },
           { label: "Lolish’s Manager", type: "heading" },
           ...APPS.map((app2) => ({ label: app2.name, hint: isAndroid ? "Install, update or open · " + app2.hint : app2.hint, type: "action", icon: app2.icon, run: () => openManagerApp(app2) })),
@@ -7595,9 +7604,18 @@
     }
     const unsubConfig = onChange2(() => renderBody());
     const unsubAuth = onChange(() => renderBody());
+    const serverShown = (s) => {
+      updateServer = s;
+      if (sectionId === "about") renderBody();
+    };
+    const unsubServer = isAndroid ? onEvent("updateServer", serverShown) : () => {
+    };
+    if (isAndroid) call("updateServer", {}, 1e4).then(serverShown, () => {
+    });
     const unsub = () => {
       unsubConfig();
       unsubAuth();
+      unsubServer();
     };
     renderSide();
     renderBody();
@@ -9426,7 +9444,7 @@
   (function loltube() {
     if (window.__loltube) return;
     if (!/(^|\.)youtube\.com$/.test(location.hostname) && !window.__LOLTUBE_TEST__) return;
-    const api = window.__loltube = { version: "1.0.21", started: false, auth: { signedIn, signOut } };
+    const api = window.__loltube = { version: "1.0.22", started: false, auth: { signedIn, signOut } };
     safely("viewport", spoofViewport);
     safely("hooks", installHooks);
     safely("auth", installAuthHeader);
@@ -9444,11 +9462,11 @@
         initSponsorBlock();
         initPlayer();
         api.app = app2;
-        send("ready", { version: "1.0.21" });
+        send("ready", { version: "1.0.22" });
       } catch (e) {
         console.error("[Loltube] failed to start", e);
         (api.errors = api.errors || []).push("start: " + String(e && e.message || e));
-        send("ready", { version: "1.0.21", error: String(e && e.message) });
+        send("ready", { version: "1.0.22", error: String(e && e.message) });
       }
     }
     if (document.body) start();
