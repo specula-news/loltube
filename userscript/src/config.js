@@ -105,9 +105,9 @@ export const DEFAULTS = {
 	rememberSpeed: false,
 	lastSpeed: 1,
 	preferredQuality: 'max', // max (highest the TV plays smoothly) | auto | 4320 | 2160 | 1440 | 1080 | 720 | 480 | 360
-	forceQuality: false, // keep that resolution (YouTube can't lower it, even when the connection slows down)
+	forceQuality: true, // keep that resolution (formats the TV's chip plays only, so it doesn't stutter)
 	preferredCodec: 'hw', // hw (what the TV's video chip plays) | any | vp9 | av01 | avc1
-	playV: 0, // 1 once the old "any format, forced" defaults were switched to smooth playback
+	playV: 0, // 2 once the defaults were switched to "what the TV plays, highest kept"
 	seekStep: 10, // seconds for ◀ ▶ in the player
 	autoplayNext: true, // play the next video when one ends
 	autoplaySeconds: 8, // countdown before the next video
@@ -174,12 +174,12 @@ function load() {
 		if (!raw) raw = keptGet(KEY); // the page lost its copy: the app's
 		else if (!keptGet(KEY)) keptSet(KEY, raw);
 		const d = merge(DEFAULTS, raw ? JSON.parse(raw) : null);
-		if (d.playV !== 1) {
-			// Videos stuttered: "any format" let the WebView take AV1 / 8K it decodes on the processor, and "force" kept
-			// YouTube from stepping down. Switched once to "what the TV plays"; choosing something else afterwards is kept.
+		if (d.playV !== 2) {
+			// Videos stuttered: "any format" let the WebView take AV1 / 8K it decodes on the processor. Now only formats the
+			// TV's chip plays, and the highest of them is kept (1.0.24 let YouTube go down to 1080p or lower). Once.
 			if (d.preferredCodec === 'any') d.preferredCodec = 'hw';
-			d.forceQuality = false;
-			d.playV = 1;
+			d.forceQuality = true;
+			d.playV = 2;
 		}
 		if (d.previewSoundV !== 1) {
 			// The old default was "no sound": switch it on once; turning it off afterwards is kept.

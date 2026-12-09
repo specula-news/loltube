@@ -122,6 +122,13 @@ class Bridge(private val activity: MainActivity) {
 				activity.runOnUiThread { editUpdateServer() }
 				null
 			}
+			// Settings › Send a report: what this TV sees, to Li'Server (its Claude folder)
+			"sendReport" -> {
+				refreshServer()
+				val report = a.optJSONObject("report") ?: JSONObject()
+				val body = JSONObject().put("app", "loltube").put("version", BuildConfig.VERSION_NAME).put("report", report)
+				JSONObject(Net.postReport(body.toString()))
+			}
 			"checkUpdate" -> checkUpdate()
 			"installUpdate" -> {
 				installUpdate()

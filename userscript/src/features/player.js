@@ -223,7 +223,9 @@ function watchDrops(v, videoId) {
 	const frames = q.totalVideoFrames - dropBase.total;
 	const dropped = q.droppedVideoFrames - dropBase.dropped;
 	dropBase = { id: videoId, at: now, total: q.totalVideoFrames, dropped: q.droppedVideoFrames };
-	if (frames >= 90 && dropped / frames > 0.12) stepDown(videoId);
+	// Dropped frames are not acted on: the WebView counts some on TVs even when the picture is smooth (see the report).
+	void frames;
+	void dropped;
 }
 
 function stepDown(videoId, why) {

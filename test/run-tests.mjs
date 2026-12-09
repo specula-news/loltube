@@ -718,7 +718,7 @@ try {
 	// ── 10. Resolution chosen in Settings, and forced ──
 	console.log('Resolution');
 	{
-		const { page, context, errors } = await newPage(browser, { config: { preferredQuality: '720', forceQuality: true, playV: 1 } });
+		const { page, context, errors } = await newPage(browser, { config: { preferredQuality: '720', forceQuality: true, playV: 2 } });
 		await wait(page, 2400);
 		await key(page, 'ArrowDown');
 		await wait(page, 300);
@@ -734,7 +734,7 @@ try {
 		await context.close();
 	}
 	{
-		// The default: the highest resolution the TV plays; not forced, so YouTube may step down when it must.
+		// The default: the highest resolution the TV plays, and kept there.
 		const { page, context, errors } = await newPage(browser, {});
 		await wait(page, 2400);
 		await key(page, 'ArrowDown');
@@ -746,7 +746,7 @@ try {
 		await page.evaluate(() => document.getElementById('mock-player').setPlaybackQualityRange('hd720')); // YouTube steps down
 		await wait(page, 4500);
 		const q2 = await page.evaluate(() => document.getElementById('mock-player').getPlaybackQuality());
-		check('not forced by default: YouTube may step down when the connection slows (no stutter)', q2 === 'hd720', q2);
+		check('and keeps it there', q2 === 'hd1080', q2);
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}
@@ -1175,7 +1175,7 @@ try {
 			return { tv: pf(all, tv).map(name), hd: pf(all, hd).map(name), none: pf(all, nothing).length, tizen: pf(all, undefined).length };
 		});
 		check('4K TV without an AV1 chip: no AV1, no 8K, no 4K at 60', r.tv.join() === 'vp09-2160p30,vp09-1080p60,avc1-1080p30,avc1-720p30,audio', r.tv.join());
-		check('1080p TV: nothing taller than the screen', r.hd.join() === 'vp09-1080p60,avc1-1080p30,avc1-720p30,audio', r.hd.join());
+		check('The screen size doesn\u2019t limit it (a 4K TV may draw its menus at 1080p)', r.hd.join() === r.tv.join(), r.hd.join());
 		check('A TV that reports no decoders keeps every stream (never left without a picture)', r.none === 9, r.none);
 		check('Samsung (Tizen, no app): every stream, as before', r.tizen === 9, r.tizen);
 		check('no page errors', errors.length === 0, errors.join(' | '));
@@ -1188,9 +1188,10 @@ try {
 		const pre = () => {
 			window.__calls = [];
 			window.LoltubeAndroid = {
-				call: (id, method) => {
+				call: (id, method, args) => {
 					window.__calls.push(method);
-					const answers = { updateServer: { own: '', host: 'server.example:5000', fromLolflix: true }, checkUpdate: { current: 'test', newer: false } };
+					if (method === 'sendReport') window.__report = JSON.parse(args).report;
+					const answers = { sendReport: { ok: true, saved: 'loltube-test.json' }, updateServer: { own: '', host: 'server.example:5000', fromLolflix: true }, checkUpdate: { current: 'test', newer: false } };
 					setTimeout(() => window.__loltubeBridge.resolve(id, true, JSON.stringify(method in answers ? answers[method] : {})), 5);
 				},
 			};
@@ -1220,6 +1221,14 @@ try {
 		const h2 = await hintOf();
 		check('after saving in the dialog, the row shows your own Li\u2019Server', /Li.Server at mine\.example \u00b7 GitHub as backup/.test(h2 || '') && !/Lolflix/.test(h2 || ''), h2);
 		await shot(page, '38-settings-update-server');
+		// Send a report: what the TV sees, gathered without errors
+		await page.evaluate(() => {
+			const row = Array.from(document.querySelectorAll('.lt-settings .lt-set-row')).find((r) => /Send a report/.test(r.textContent));
+			row.click();
+		});
+		for (let i = 0; i < 40 && !(await page.evaluate(() => !!window.__report)); i++) await wait(page, 250);
+		const rep = await page.evaluate(() => window.__report && { keys: Object.keys(window.__report), subs: Object.keys(window.__report.subscriptions || {}), scrollers: (window.__report.layout || {}).scrollers, inner: (window.__report.layout || {}).inner });
+		check('Send a report gathers sizes, scroll areas, subscriptions both ways, formats and settings', !!rep && ['layout', 'player', 'subscriptions', 'settings', 'native'].every((k) => rep.keys.includes(k)) && rep.subs.includes('straight') && rep.subs.includes('throughThePage') && Array.isArray(rep.scrollers), JSON.stringify(rep).slice(0, 300));
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}

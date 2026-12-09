@@ -19,6 +19,7 @@ import { CC_LANGS } from './player.js';
 import { accountDialog } from './signin.js';
 import { checkForUpdates } from './updates.js';
 import { openRowChooser, homeRowShown } from './rows.js';
+import { sendReport } from './report.js';
 
 /* global __LOLTUBE_VERSION__ */
 const VERSION = typeof __LOLTUBE_VERSION__ !== 'undefined' ? __LOLTUBE_VERSION__ : 'dev';
@@ -227,11 +228,11 @@ function sections() {
 					type: 'choice',
 					choices: [['max', 'Highest the TV plays smoothly'], ['auto', 'Automatic (YouTube picks)'], ['4320', '8K (4320p)'], ['2160', '4K (2160p)'], ['1440', '1440p'], ['1080', '1080p'], ['720', '720p'], ['480', '480p'], ['360', '360p']],
 				},
-				{ key: 'forceQuality', label: 'Force this resolution', hint: 'YouTube may not lower it, even when the connection gets slow (can stutter)', type: 'toggle' },
+				{ key: 'forceQuality', label: 'Keep this resolution', hint: 'YouTube may not lower it (only lowered when the video keeps stopping to load)', type: 'toggle' },
 				{
 					key: 'preferredCodec',
 					label: 'Video format',
-					hint: 'What the TV plays: only formats its video chip decodes, up to the screen’s resolution, so videos don’t stutter',
+					hint: 'What the TV plays: only formats its video chip decodes, so videos don’t stutter',
 					type: 'choice',
 					choices: [['hw', 'What the TV plays (recommended)'], ['any', 'Any (YouTube picks)'], ['vp9', 'VP9'], ['av01', 'AV1'], ['avc1', 'H.264']],
 				},
@@ -297,6 +298,7 @@ function sections() {
 				// Typed in the app's own dialog (not in this page); empty = the Li'Server that Lolflix uses.
 				isAndroid && { label: 'Update server', hint: () => updateServerHint(), type: 'action', icon: 'link', run: () => send('editUpdateServer') },
 				!isAndroid && { label: 'Updates', hint: 'TizenBrew updates Loltube by itself from GitHub', type: 'info' },
+				isAndroid && { label: 'Send a report to Li’Server', hint: 'What this TV sees (screen sizes, YouTube’s answers, video formats), so problems can be fixed. No passwords.', type: 'action', icon: 'description', run: () => sendReport() },
 				{ label: 'Lolish’s Manager', type: 'heading' },
 				...MANAGER_APPS.map((app) => ({ label: app.name, hint: isAndroid ? 'Install, update or open \u00b7 ' + app.hint : app.hint, type: 'action', icon: app.icon, run: () => openManagerApp(app) })),
 				{ label: 'More', type: 'heading' },

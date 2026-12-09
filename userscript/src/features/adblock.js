@@ -73,9 +73,15 @@ function codecOf(mime) {
  * the WebView would also take AV1 / 8K it can only decode on the processor, which stutters. A Samsung TV (Tizen) only
  * offers what its chip plays; this does the same. Audio stays; a video is never left without any picture stream.
  */
+let lastSeen = null;
+/** What YouTube offered for the last video and what was kept (Settings › Send a report). */
+export function lastFormats() {
+	return lastSeen;
+}
+const shortList = (fs) => (fs || []).filter((f) => f && f.mimeType && f.mimeType.indexOf('video/') === 0).map((f) => `${codecOf(f.mimeType)}-${Math.min(f.width || 0, f.height || 0) || f.height}p${f.fps || ''}`);
+
 export function playableFormats(formats, caps = nativeSettings.video) {
 	if (!caps || !caps.hw || !Array.isArray(formats)) return formats;
-	const screen = caps.screen || 0;
 	const ok = (f) => {
 		if (!f || !f.mimeType || f.mimeType.indexOf('video/') !== 0) return true;
 		const cap = caps.hw[codecOf(f.mimeType)];
@@ -84,10 +90,12 @@ export function playableFormats(formats, caps = nativeSettings.video) {
 		const size = w && hgt ? Math.min(w, hgt) : hgt; // upright videos (Shorts): their short side
 		const limit = (f.fps || 30) > 31 ? cap.h60 : cap.h30;
 		if (!limit) return false; // no hardware decoder for it
-		return size <= limit && (!screen || size <= screen);
+		return size <= limit;
 	};
 	const kept = formats.filter(ok);
-	return kept.some((f) => f && f.mimeType && f.mimeType.indexOf('video/') === 0) ? kept : formats;
+	const out = kept.some((f) => f && f.mimeType && f.mimeType.indexOf('video/') === 0) ? kept : formats;
+	lastSeen = { offered: shortList(formats), kept: shortList(out), caps };
+	return out;
 }
 
 function cleanPlayerResponse(r) {
@@ -108,6 +116,11 @@ function cleanPlayerResponse(r) {
 	const formats = r.streamingData && r.streamingData.adaptiveFormats;
 	if (codec === 'hw' && Array.isArray(formats)) {
 		r.streamingData.adaptiveFormats = playableFormats(formats);
+	} else if (Array.isArray(formats)) {
+		lastSeen = { offered: shortList(formats), kept: null, setting: codec };
+	}
+	if (codec === 'hw') {
+		/* done above */
 	} else if (codec && codec !== 'any' && Array.isArray(formats)) {
 		const has = formats.some((f) => f && f.mimeType && f.mimeType.indexOf('video/') === 0 && f.mimeType.indexOf(codec) >= 0);
 		if (has) {

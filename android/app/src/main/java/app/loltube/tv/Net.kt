@@ -40,6 +40,27 @@ object Net {
 		}
 	}
 
+	/** A report (Settings › Send a report) to the Li'Server updates come from: its answer as text. */
+	fun postReport(json: String): String {
+		val base = UpdateServer.base ?: throw IOException("No Li'Server known: set it in Lolflix, or Settings › Update server")
+		val c = URL("$base/api/reports").openConnection() as HttpURLConnection
+		c.connectTimeout = 10_000
+		c.readTimeout = 30_000
+		c.requestMethod = "POST"
+		c.doOutput = true
+		c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+		c.setRequestProperty("User-Agent", USER_AGENT)
+		try {
+			c.outputStream.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+			val code = c.responseCode
+			val body = (if (code in 200..299) c.inputStream else c.errorStream)?.bufferedReader()?.use { it.readText() } ?: ""
+			if (code !in 200..299) throw IOException("Li'Server answered HTTP $code ${body.take(200)}")
+			return body
+		} finally {
+			c.disconnect()
+		}
+	}
+
 	/** GET as text: returns (status, body). Bodies are capped at 4 MB. [update]: release info, Li'Server allowed too. */
 	fun get(url: String, accept: String? = null, update: Boolean = false): Pair<Int, String> {
 		if (!(if (update) isUpdateAllowed(url) else isAllowed(url))) throw IOException("Address not allowed: $url")
