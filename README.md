@@ -8,7 +8,7 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/02-home-rows.png" alt="Rows"><br><sub><b>Home:</b> Recently uploaded, Recommended, Shorts</sub></td>
+<td width="50%"><img src="docs/screenshots/02-home-rows.png" alt="Rows"><br><sub><b>Home:</b> Newest uploads, Recommended, Shorts</sub></td>
 <td width="50%"><img src="docs/screenshots/03-subscriptions.png" alt="Subscriptions"><br><sub><b>Subscriptions:</b> your channels and their newest videos</sub></td>
 </tr>
 <tr>
@@ -43,14 +43,15 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
   - hide it, or show hidden items again (YouTube's extra pages, such as Music and Gaming, start out hidden)
 - **Sizes you can change:** menu, menu icons, banner height, cards, row titles, text, and how much the selected card grows.
 - **Layout editor** (Settings › Layout editor, or hold OK on a menu item › Layout editor): move the clock, the notifications and the speed badge anywhere on the screen, resize them or hide them, and make the menu, banner, cards and titles bigger or smaller, all with the remote (or a finger). The logo stays in its place.
-- **Home in sections, each under its own heading:** *Recently uploaded* (the newest videos from your subscriptions), *Recommended* and *Shorts*, in that order. *Live*, *Watch later*, *Recently watched* and YouTube's own rows can be switched on too (Settings › Home & cards › Rows on Home). Hold OK on a card to move its row up or down.
+- **Home in sections, each under its own heading:** *Newest uploads* (the newest videos from your subscriptions, always first), *Recommended* and *Shorts*, in that order. *Live*, *Watch later*, *Recently watched* and YouTube's own rows can be switched on too (Settings › Home & cards › Rows on Home). Hold OK on a card to move its row up or down.
 - **Refresh** at the end of every row: seen them all? It gets new videos and takes you back to the start of the row.
-- **Previews:** stay on a card for a few seconds and the video starts playing, without sound, in a box next to the card, with its title. After 15 seconds it opens in the player from the same spot (or press OK). The wait, the time before it opens, and the sound are in Settings › Home & cards.
+- **Newest uploads page:** *Newest uploads* in the menu (after Subscriptions) shows every new video from your subscriptions in one grid, newest first; more load as you scroll down.
+- **Previews:** stay on a card for 5 seconds and the video starts playing, with sound, in a box under its row. It keeps playing while you move along the row looking for something else; nothing new starts until you stop it. **Down** selects the box and **OK** opens it full screen from the same spot; **Up** (or another row, or Back) stops it. The wait (1–15 s), the sound, and whether it should open in the player by itself after a while are in Settings › Home & cards.
 - Your YouTube picture sits at the end of the menu once you're signed in.
 
 ### Signing in
 
-Loltube signs in to YouTube by itself: Settings › Account & search › Sign in (or the *Sign in* card under *Recently uploaded*) shows a code and a QR code; enter the code at **youtube.com/activate** on your phone or computer and pick your account. Loltube keeps the sign-in on the TV and uses it for everything: Home, Subscriptions, likes, subscribing, Watch later and the player. YouTube's own TV sign-in screens ("Who's watching?") don't show up any more. Sign out from the same place.
+Loltube signs in to YouTube by itself: Settings › Account & search › Sign in (or the *Sign in* card under *Newest uploads*) shows a code and a QR code; enter the code at **youtube.com/activate** on your phone or computer and pick your account. Loltube keeps the sign-in on the TV and uses it for everything: Home, Subscriptions, likes, subscribing, Watch later and the player. YouTube's own TV sign-in screens ("Who's watching?") don't show up any more. Sign out from the same place.
 
 ### Ads & sponsors (one Settings section)
 
@@ -125,7 +126,7 @@ TizenBrew keeps Loltube up to date by itself.
 | Look | Theme, accent and background colors, font, italic titles, text size, rounded corners, artwork glow, blur, animations, clock |
 | Screen & touch | Interface size, screen edges (overscan), layout (automatic / TV / compact), touch buttons, picture mode (4K / Full HD / this screen), orientation, which TV to identify as |
 | Menu & icons | Menu on top or left, menu size, icon size, names next to icons, menu items, reset |
-| Home & cards | Banner (height, speed, how many videos), card size, selected card zoom, row title size, what cards show, rows on Home (Recently uploaded, Recommended, Shorts, Live, Watch later, Recently watched, YouTube's own rows), Refresh card, previews (on/off, wait, when they open, sound), row order |
+| Home & cards | Banner (height, speed, how many videos), card size, selected card zoom, row title size, what cards show, rows on Home (Newest uploads, Recommended, Shorts, Live, Watch later, Recently watched, YouTube's own rows), Refresh card, previews (on/off, wait, open by themselves or not, sound), row order |
 | Layout editor | Move & resize on screen, show or hide each widget, reset |
 | Ads & sponsors | Ads, paid promotion, shopping, sign-in reminders, end cards, "Are you still watching?", Shorts · SponsorBlock: on/off, notifications, timeline markers, each category: skip / only show / off · DeArrow: better titles and thumbnails |
 | Player | Speed, remember speed, resolution (Highest available, Automatic or a fixed one, and Force so YouTube can't lower it), video format, jump length, autoplay and its countdown, when the controls hide · button size, show hidden buttons · subtitles in every video, live translation, subtitle size · "Up next" row, clock |

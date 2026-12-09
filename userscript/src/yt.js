@@ -260,6 +260,13 @@ export function browseContinuation(token) {
 	return innertube('/youtubei/v1/browse', { continuation: token });
 }
 
+/** The next part of a page that came from browseSignedIn (asked the same way). */
+export async function browseContinuationSignedIn(token) {
+	const bearer = await freshToken();
+	if (!bearer) throw new Error('signin-expired');
+	return direct('/youtubei/v1/browse', { continuation: token }, 20000, bearer);
+}
+
 export function search(query) {
 	return innertube('/youtubei/v1/search', { query });
 }

@@ -46,6 +46,7 @@ export function createHome(ctl) {
 	const history = []; // pages opened from cards (channels…), for Back
 	let pendingContentFocus = false;
 	let pvBox = null; // the preview box (see previewBox)
+	let pvRowKey = null; // the row the preview plays under: Down from it selects the box
 	let pvBar = null;
 	let pvLeft = null;
 
@@ -304,7 +305,8 @@ export function createHome(ctl) {
 		if (order.length) {
 			const rank = (r) => {
 				const i = order.indexOf(r.title);
-				return i < 0 ? 1000 : i;
+				// Newest uploads stays first unless you moved it yourself.
+				return i < 0 ? (r.section === 'recent' ? -1 : 1000) : i;
 			};
 			rows = rows.map((r, i) => ({ r, i })).sort((a, b) => rank(a.r) - rank(b.r) || a.i - b.i).map((x) => x.r);
 		}
@@ -353,7 +355,7 @@ export function createHome(ctl) {
 		restartHeroTimer();
 	}
 
-	/** Why Recently uploaded is empty although you are signed in, in plain words (and the details for a photo). */
+	/** Why Newest uploads is empty although you are signed in, in plain words (and the details for a photo). */
 	function whyText(why) {
 		why = why || {};
 		const d = why.direct || {};
@@ -367,7 +369,7 @@ export function createHome(ctl) {
 		return { reason, details };
 	}
 
-	/** Recently uploaded, signed in, but empty: why, with Try again / Sign in again. */
+	/** Newest uploads, signed in, but empty: why, with Try again / Sign in again. */
 	function problemCardEl(r, ri) {
 		const p = r.problem;
 		const el = h(
@@ -377,7 +379,7 @@ export function createHome(ctl) {
 		);
 		onActivate(el, () =>
 			openDialog({
-				title: 'Recently uploaded',
+				title: 'Newest uploads',
 				subtitle: p.reason,
 				icon: 'info',
 				body: h('div', { class: 'lt-jf-status' }, p.details),
@@ -391,7 +393,7 @@ export function createHome(ctl) {
 		return el;
 	}
 
-	/** Recently uploaded without an account: a card that signs you in. */
+	/** Newest uploads without an account: a card that signs you in. */
 	function signInCardEl(ri) {
 		const el = h(
 			'div',
@@ -515,7 +517,7 @@ export function createHome(ctl) {
 		return out;
 	}
 
-	/** The sections that come from YouTube pages of their own (Recently uploaded, Watch later…). */
+	/** The sections that come from YouTube pages of their own (Newest uploads, Watch later…). */
 	async function loadSectionPages() {
 		const out = { __why: {} };
 		if (!signedInNow()) return out;
@@ -638,16 +640,26 @@ export function createHome(ctl) {
 			const key = home ? sectionsKey() : '';
 			const resp = pageDef.search ? await yt.search(pageDef.search) : await yt.browse(pageDef.browseId, pageDef.params);
 			let data = extractPage(resp);
-			if (!home && !pageDef.search && signedInNow() && !data.rows.some((r) => r.cards.length)) {
+			let direct = false;
+			// Nothing (or for Newest uploads: no videos) through YouTube's TV page: ask YouTube straight, signed in.
+			const empty = (d) => (pageDef.newest ? !newestRow(d.rows).cards.length : !d.rows.some((r) => r.cards.length));
+			if (!home && !pageDef.search && signedInNow() && empty(data)) {
 				try {
 					const again = extractPage(await yt.browseSignedIn(pageDef.browseId, pageDef.params));
-					if (again.rows.some((r) => r.cards.length)) data = again;
+					if (!empty(again)) {
+						data = again;
+						direct = true;
+					}
 				} catch (e) {
 					/* keep what the TV page gave */
 				}
 			}
 			let rows = data.rows;
 			let continuation = data.continuation;
+			if (pageDef.newest) {
+				const grid = newestRow(rows);
+				rows = grid.cards.length ? [grid] : [];
+			}
 			if (home) {
 				// One more page of YouTube's Home, so Recommended and Shorts have enough to show.
 				let feedRows = data.rows;
@@ -664,7 +676,7 @@ export function createHome(ctl) {
 				rows = buildHome(feedRows, await sectionPages, continuation);
 				if (!config.get('youtubeRows')) continuation = null;
 			}
-			next = { status: 'ready', rows, tabs: data.tabs, continuation, loadedAt: Date.now(), def: pageDef, title, sections: key };
+			next = { status: 'ready', rows, tabs: pageDef.newest ? [] : data.tabs, continuation, loadedAt: Date.now(), def: pageDef, title, sections: key, direct };
 		} catch (e) {
 			next = { status: 'error', rows: [], tabs: [], continuation: null, loadedAt: 0, error: e && e.message, def: pageDef, title };
 		}
@@ -699,6 +711,7 @@ export function createHome(ctl) {
 
 	async function loadMore() {
 		const page = pages[currentId];
+		if (page && page.def && page.def.newest) return loadMoreNewest(page);
 		if (!page || !page.continuation || page.loadingMore) return;
 		page.loadingMore = true;
 		const id = currentId;
@@ -721,10 +734,71 @@ export function createHome(ctl) {
 		if (page.continuation) scroll.appendChild(h('div', { class: 'lt-more' }, h('div', { class: 'lt-spinner' })));
 	}
 
+	/** Newest uploads (menu page): every video from your subscriptions in one grid, newest first. */
+	function newestRow(rows) {
+		const cards = cardsOf(rows, (c, r) => !r.shorts && isVideo(c), {});
+		const more = rows.find((r) => r.grid && r.continuation) || rows.find((r) => r.continuation && !r.shorts);
+		return { title: '', cards, grid: true, continuation: more ? more.continuation : null, newest: true };
+	}
+
+	/** More of Newest uploads: added to the same grid; its last, unfinished line is drawn again. */
+	async function loadMoreNewest(page) {
+		const grid = page.rows[0];
+		if (!grid || page.loadingMore || !(grid.continuation || page.continuation)) return;
+		page.loadingMore = true;
+		const id = currentId;
+		const next = page.direct ? yt.browseContinuationSignedIn : yt.browseContinuation;
+		let cards = [];
+		try {
+			if (grid.continuation) {
+				const more = extractRowContinuation(await next(grid.continuation));
+				grid.continuation = more.continuation;
+				cards = more.cards;
+			} else {
+				const data = extractPage(await next(page.continuation));
+				page.continuation = data.continuation;
+				const r = newestRow(data.rows);
+				cards = r.cards;
+				if (r.continuation) grid.continuation = r.continuation;
+			}
+		} catch (e) {
+			grid.continuation = null;
+			page.continuation = null;
+		}
+		const have = {};
+		for (const c of grid.cards) have[c.key] = 1;
+		const add = cards.filter((c) => isVideo(c) && !have[c.key] && (have[c.key] = 1));
+		for (const c of add) grid.cards.push(c);
+		page.loadingMore = false;
+		const spinner = scroll.querySelector('.lt-more');
+		if (id !== currentId || pages[id] !== page) return;
+		if (!(grid.continuation || page.continuation) && spinner) spinner.remove();
+		if (!add.length) return;
+		const drawn = Array.prototype.slice.call(scroll.querySelectorAll('.lt-row[data-row]'));
+		const last = drawn[drawn.length - 1];
+		const rows = visibleRows(page);
+		let from = drawn.length;
+		if (last && last.__row && last.__row.cards.length < columns()) from = drawn.length - 1;
+		const f = currentFocus(app);
+		const refocus = f && last && last.contains(f) && f.__card ? f.__card.key : null;
+		for (let i = from; i < drawn.length; i++) drawn[i].remove();
+		for (let i = from; i < rows.length; i++) {
+			const el = rowEl(rows[i], i);
+			if (spinner && spinner.isConnected) scroll.insertBefore(el, spinner);
+			else scroll.appendChild(el);
+		}
+		if (refocus) {
+			const again = findCard({ key: refocus });
+			if (again) focusContent(again);
+		}
+	}
+
 	async function loadMoreInRow(rowNode) {
 		const r = rowNode.__row;
-		if (!r || !(r.continuation || r.feedMore) || r.loadingMore) return;
+		if (!r || r.newest || !(r.continuation || r.feedMore) || r.loadingMore) return;
 		r.loadingMore = true;
+		const endCard = rowNode.querySelector('.lt-track > .lt-card-refresh');
+		if (endCard) endCard.classList.add('lt-loading');
 		try {
 			let cards;
 			if (r.feedMore) cards = await moreFeed(r);
@@ -746,6 +820,21 @@ export function createHome(ctl) {
 			r.feedMore = null;
 		}
 		r.loadingMore = false;
+		if (endCard && endCard.isConnected) endCard.classList.remove('lt-loading');
+	}
+
+	/** Takes the preview box away; if it was selected, back to the card it was opened from. */
+	function dropPreviewBox() {
+		app.classList.remove('lt-pv-on');
+		pvRowKey = null;
+		if (!pvBox) return;
+		const had = pvBox.classList.contains('lt-focus');
+		pvBox.remove();
+		pvBox = null;
+		if (had && visible && lastContentFocus && lastContentFocus.isConnected) {
+			setFocus(app, lastContentFocus);
+			markHero();
+		}
 	}
 
 	// ── Focus & scrolling ────────────────────────────────────────────────────────
@@ -768,13 +857,18 @@ export function createHome(ctl) {
 		heroEl.classList.toggle('lt-active', !!(f && heroEl.contains(f)));
 	}
 
+	/** Which row this is, on which page (a playing preview keeps going while you stay in its row). */
+	function rowKeyOf(row) {
+		return row && row.classList.contains('lt-row') && row.hasAttribute('data-row') ? currentId + ':' + row.getAttribute('data-row') : null;
+	}
+
 	function focusContent(el) {
 		setFocus(app, el);
 		lastContentFocus = el;
 		markHero();
-		// A card (or the banner) that stays selected plays a preview (Settings › Home & cards).
-		if (ctl.cardFocused) ctl.cardFocused(el.__card || (heroEl && heroEl.contains(el) ? heroCards[heroIndex] : null));
 		const row = rowOf(el);
+		// A card (or the banner) that stays selected plays a preview (Settings › Home & cards).
+		if (ctl.cardFocused) ctl.cardFocused(el.__card || (heroEl && heroEl.contains(el) ? heroCards[heroIndex] : null), rowKeyOf(row));
 		if (row && el.classList.contains('lt-card')) {
 			const ri = row.getAttribute('data-row');
 			rowFocus[ri] = Number(el.getAttribute('data-index'));
@@ -787,7 +881,7 @@ export function createHome(ctl) {
 		if (row && list.indexOf(row) >= list.length - 3) loadMore();
 		if (row && el.classList.contains('lt-card')) {
 			const cards = row.querySelectorAll('.lt-card');
-			if (Number(el.getAttribute('data-index')) >= cards.length - 4) loadMoreInRow(row);
+			if (Number(el.getAttribute('data-index')) >= cards.length - 8) loadMoreInRow(row);
 		}
 	}
 
@@ -856,10 +950,26 @@ export function createHome(ctl) {
 			}
 			return null;
 		}
+		// The preview box (Down from its row): Up goes back to the row, Down on to the next row.
+		if (pvBox && cur === pvBox) {
+			const back = lastContentFocus && lastContentFocus.isConnected && main.contains(lastContentFocus) ? lastContentFocus : null;
+			if (!back) return null;
+			if (dir === 'up') return back;
+			if (dir === 'down') return rowStep('down', back, rowOf(back));
+			return null;
+		}
 		// In the content.
 		const row = rowOf(cur);
+		if (dir === 'down' && pvBox && pvBox.isConnected && pvRowKey && rowKeyOf(row) === pvRowKey) return pvBox;
 		if (cur.classList.contains('lt-card') && (dir === 'left' || dir === 'right')) {
 			const sib = dir === 'right' ? cur.nextElementSibling : cur.previousElementSibling;
+			// The end of what has loaded while more is on its way (holding Right): stay on this card
+			// instead of landing on Refresh; the next Right goes on once the new videos are there.
+			const r = row && row.__row;
+			if (dir === 'right' && r && !r.grid && !r.newest && (r.loadingMore || r.continuation || r.feedMore) && (!sib || sib.classList.contains('lt-card-refresh'))) {
+				loadMoreInRow(row);
+				return null;
+			}
 			if (sib) return sib;
 			if (dir === 'left' && left) return navItemEl(currentId) || nav.querySelector('.lt-f');
 			return null;
@@ -875,33 +985,37 @@ export function createHome(ctl) {
 			stepHero(dir === 'right' ? 1 : -1);
 			return null;
 		}
-		if (dir === 'up' || dir === 'down') {
-			const rows = rowsList();
-			const i = rows.indexOf(row);
-			if (i < 0) {
-				// The error / empty box: its buttons sit side by side.
-				if (dir === 'up') return navItemEl(currentId) || nav.querySelector('.lt-f');
-				return null;
-			}
-			const target = rows[i + (dir === 'down' ? 1 : -1)];
-			if (!target) {
-				if (dir === 'up') return left ? null : navItemEl(currentId) || nav.querySelector('.lt-f');
-				return null;
-			}
-			if (target.classList.contains('lt-hero')) return target.querySelector('.lt-hero-play');
-			const cards = target.querySelectorAll('.lt-card.lt-f');
-			const ri = target.getAttribute('data-row');
-			const remembered = rowFocus[ri];
-			if (remembered !== undefined && cards[remembered]) return cards[remembered];
-			// Same column for grids, otherwise the first card in view.
-			const curIndex = Number(cur.getAttribute('data-index')) || 0;
-			if (target.classList.contains('lt-row-grid') && row && row.classList.contains('lt-row-grid')) return cards[Math.min(curIndex, cards.length - 1)];
-			const track = target.querySelector('.lt-track');
-			const x = (track && track.__x) || 0;
-			for (const c of cards) if (c.offsetLeft + c.offsetWidth / 2 >= x) return c;
-			return cards[0] || null;
-		}
+		if (dir === 'up' || dir === 'down') return rowStep(dir, cur, row);
 		return null;
+	}
+
+	/** Up or down from cur (in row) to the row above or below. */
+	function rowStep(dir, cur, row) {
+		const left = config.get('menuPosition') === 'left';
+		const rows = rowsList();
+		const i = rows.indexOf(row);
+		if (i < 0) {
+			// The error / empty box: its buttons sit side by side.
+			if (dir === 'up') return navItemEl(currentId) || nav.querySelector('.lt-f');
+			return null;
+		}
+		const target = rows[i + (dir === 'down' ? 1 : -1)];
+		if (!target) {
+			if (dir === 'up') return left ? null : navItemEl(currentId) || nav.querySelector('.lt-f');
+			return null;
+		}
+		if (target.classList.contains('lt-hero')) return target.querySelector('.lt-hero-play');
+		const cards = target.querySelectorAll('.lt-card.lt-f');
+		const ri = target.getAttribute('data-row');
+		const remembered = rowFocus[ri];
+		if (remembered !== undefined && cards[remembered]) return cards[remembered];
+		// Same column for grids, otherwise the first card in view.
+		const curIndex = Number(cur.getAttribute('data-index')) || 0;
+		if (target.classList.contains('lt-row-grid') && row && row.classList.contains('lt-row-grid')) return cards[Math.min(curIndex, cards.length - 1)];
+		const track = target.querySelector('.lt-track');
+		const x = (track && track.__x) || 0;
+		for (const c of cards) if (c.offsetLeft + c.offsetWidth / 2 >= x) return c;
+		return cards[0] || null;
 	}
 
 	function nearestInLine(cur, list, dir) {
@@ -1011,11 +1125,20 @@ export function createHome(ctl) {
 						focusContent(to);
 						return false;
 					}
+					if (pvBox && to === pvBox) {
+						// Down to the preview box: it keeps playing; OK opens it full screen.
+						setTimeout(markHero, 0);
+						return true;
+					}
 					setTimeout(markHero, 0);
 					if (ctl.cardFocused) ctl.cardFocused(null);
 					return true;
 				},
-				onBack: () => ctl.homeBack(),
+				onBack: () => {
+					// On the preview box: back to its row (the preview keeps playing).
+					if (pvBox && currentFocus(app) === pvBox && lastContentFocus && lastContentFocus.isConnected) return focusContent(lastContentFocus);
+					ctl.homeBack();
+				},
 				onKey: (key) => {
 					if (key === 'red' || key === 'menu') {
 						ctl.openSettings();
@@ -1045,10 +1168,8 @@ export function createHome(ctl) {
 		 * The preview box next to the card you're on (or in the banner). Returns where the video
 		 * goes, in screen pixels; null takes the box away.
 		 */
-		previewBox(card) {
-			if (pvBox) pvBox.remove();
-			pvBox = null;
-			app.classList.remove('lt-pv-on');
+		previewBox(card, rowKey) {
+			dropPreviewBox();
 			const f = card && currentFocus(app);
 			if (!f) return null;
 			const m = getMetrics();
@@ -1091,7 +1212,7 @@ export function createHome(ctl) {
 			pvLeft = h('span', { class: 'lt-pvbox-left' });
 			pvBox = h(
 				'div',
-				{ class: 'lt-pvbox', style: { left: x + 'px', top: y + 'px', width: bw + 'px' } },
+				{ class: 'lt-f lt-pvbox', style: { left: x + 'px', top: y + 'px', width: bw + 'px' } },
 				frame,
 				h(
 					'div',
@@ -1101,6 +1222,14 @@ export function createHome(ctl) {
 					pvBar
 				)
 			);
+			// Plays on while you browse its row (unless it opens by itself, Settings › Home & cards):
+			// Down selects the box, OK opens it full screen; Up stops it.
+			if (!(Number(config.get('previewOpen')) > 0)) {
+				pvBar.style.display = 'none';
+				pvLeft.textContent = inHero ? 'OK: watch' : 'Down, OK: full screen  ·  Up: stop';
+			}
+			onActivate(pvBox, () => ctl.openPreview && ctl.openPreview());
+			pvRowKey = inHero ? null : rowKey || null;
 			app.appendChild(pvBox);
 			app.classList.add('lt-pv-on');
 			const fr2 = frame.getBoundingClientRect();
@@ -1115,9 +1244,7 @@ export function createHome(ctl) {
 		hide() {
 			if (!visible) return;
 			visible = false;
-			app.classList.remove('lt-pv-on');
-			if (pvBox) pvBox.remove();
-			pvBox = null;
+			dropPreviewBox();
 			if (ctl.cardFocused) ctl.cardFocused(null);
 			app.classList.remove('lt-visible');
 			clearInterval(heroTimer);

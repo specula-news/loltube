@@ -277,7 +277,7 @@
 						if (window.__mockFail) return fail && fail(new Error('mock failure'));
 						// Through JSON.parse, like real network answers, so Loltube's hooks see them.
 						ok(JSON.parse(JSON.stringify(answer(req))));
-					}, window.__mockDelay || 250);
+					}, (req.payload && req.payload.continuation && window.__mockContDelay) || window.__mockDelay || 250);
 				},
 			};
 		},

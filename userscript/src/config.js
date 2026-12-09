@@ -54,11 +54,12 @@ export const DEFAULTS = {
 	newRows: true, // Home: show rows YouTube adds that aren't in rowChoice yet
 	knownHomeRows: [], // row titles seen on Home (for the chooser)
 	rowRefresh: true, // a Refresh card at the end of each row
-	previews: true, // a card that stays selected plays a preview behind Home
-	previewDelay: 3, // seconds
-	previewOpen: 15, // seconds of preview before it opens in the player (0 = stays a preview)
+	previews: true, // a card that stays selected plays a preview in a box under its row
+	previewDelay: 5, // seconds on a card before its preview starts
+	previewOpen: 0, // seconds of preview before it opens in the player (0 = keeps playing while you browse)
 	previewSound: true, // previews play with sound (Settings › Home & cards › Sound in previews)
 	previewSoundV: 0, // 1 once sound was switched on for everyone who had it off from the old default
+	homeV: 0, // 1 once the December changes were made for everyone (see load: Newest uploads, previews)
 	rowOrder: [], // row titles moved up/down by the user
 
 	// ── Floating widgets (Layout editor) ──
@@ -176,6 +177,21 @@ function load() {
 			// The old default was "no sound": switch it on once; turning it off afterwards is kept.
 			d.previewSound = true;
 			d.previewSoundV = 1;
+		}
+		if (d.homeV !== 1) {
+			// "Recently uploaded" is now "Newest uploads": switched on again and back in first place.
+			const old = (t) => t === 'Recently uploaded' || t === 'Newest uploads';
+			const choice = Object.assign({}, d.rowChoice || {});
+			delete choice['Recently uploaded'];
+			delete choice['Newest uploads'];
+			d.rowChoice = choice;
+			d.rowOrder = (d.rowOrder || []).filter((t) => !old(t));
+			d.hiddenRows = (d.hiddenRows || []).filter((t) => !old(t));
+			// Previews start after 5 s and keep playing while you browse, unless you chose otherwise.
+			if (d.previewDelay === 3) d.previewDelay = 5;
+			if (d.previewOpen === 15) d.previewOpen = 0;
+			d.homeV = 1;
+			setTimeout(save, 0); // kept at once, not only at the next change
 		}
 		if (d.screenEdges === 'auto') d.screenEdges = 0; // "Automatic" (4% on TVs) is gone: none unless you choose
 		if (d.widgets && d.widgets.logo) d.widgets.logo = { x: null, y: null, scale: 100, hidden: false }; // the logo can't be moved any more

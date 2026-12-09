@@ -3022,6 +3022,14 @@ html.lt-own-cc [data-lt-show] {
 	align-items: center;
 	justify-content: center;
 }
+/* Selected (Down from its row): OK opens it full screen. */
+.lt-pvbox.lt-focus .lt-pvbox-frame {
+	box-shadow: 0 0 0 6px #fff, 0 0 0 10px var(--accent), 0 0 60px var(--accent), 0 24px 70px rgba(0, 0, 0, 0.7);
+}
+.lt-pvbox.lt-focus .lt-pvbox-info {
+	border-color: var(--accent);
+	background: rgba(24, 20, 16, 0.96);
+}
 .lt-pvbox-info {
 	margin-top: 12px;
 	padding: 14px 20px 16px;

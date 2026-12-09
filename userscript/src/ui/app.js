@@ -102,8 +102,9 @@ function play(cmd, info, opts) {
 	if (!yt.resolve(cmd)) yt.go('/watch?v=' + encodeURIComponent(id) + (cmd.watchEndpoint.startTimeSeconds ? '&t=' + cmd.watchEndpoint.startTimeSeconds : ''));
 }
 
-// ── Previews: a card that stays selected plays (with sound, unless switched off) in a box on Home, then opens ──
-let preview = null; // { videoId, at, playing, lastT, card, playAt }
+// ── Previews: a card that stays selected plays (with sound, unless switched off) in a box under its row.
+// It keeps playing while you move along that row; Down selects the box (OK: full screen), Up stops it.
+let preview = null; // { videoId, at, playing, lastT, card, playAt, rowKey }
 let previewTimer = null;
 let previewOff = false; // YouTube asked something during a preview: no more previews this time
 let previewDetach = null;
@@ -113,20 +114,25 @@ function homeScopeOf() {
 	return t && t.name === 'home' ? t : null;
 }
 
-function cardFocused(card) {
+/** card: the card now selected (null: none); rowKey: its row, when it is in one of Home's rows. */
+function cardFocused(card, rowKey) {
 	clearTimeout(previewTimer);
-	if (preview && (!card || card.videoId !== preview.videoId)) stopPreview();
+	if (preview) {
+		// Back on its card, or along the same row: the preview keeps playing and nothing new starts.
+		if (card && card.key === preview.card.key && (rowKey || null) === preview.rowKey) return;
+		if (card && rowKey && rowKey === preview.rowKey) return;
+		stopPreview(); // up, another row, the menu…
+	}
 	if (!card || !card.videoId || card.kind === 'channel' || card.kind === 'playlist' || card.kind === 'short') return;
 	if (!config.get('previews') || previewOff || !own() || mode !== 'home') return;
-	if (preview && preview.videoId === card.videoId) return;
-	previewTimer = setTimeout(() => startPreview(card), Math.max(1, Number(config.get('previewDelay')) || 3) * 1000);
+	previewTimer = setTimeout(() => startPreview(card, rowKey || null), Math.max(1, Number(config.get('previewDelay')) || 5) * 1000);
 }
 
-function startPreview(card) {
+function startPreview(card, rowKey) {
 	if (mode !== 'home' || !home.isVisible() || !homeScopeOf()) return;
 	const cmd = card.command && card.command.watchEndpoint ? card.command : { watchEndpoint: { videoId: card.videoId } };
 	clearTimeout(previewDetach);
-	preview = { videoId: card.videoId, at: Date.now(), playing: false, lastT: null, card, playAt: 0 };
+	preview = { videoId: card.videoId, at: Date.now(), playing: false, lastT: null, card, playAt: 0, rowKey: rowKey || null };
 	document.documentElement.classList.add('lt-previewing');
 	if (!yt.resolve(cmd)) stopPreview();
 }
@@ -214,7 +220,7 @@ function watchPreview() {
 	if (v && !v.paused && preview.lastT != null && v.currentTime !== preview.lastT && r.videoId === preview.videoId && !preview.playing) {
 		preview.playing = true;
 		preview.playAt = Date.now();
-		const rect = home.previewBox(preview.card);
+		const rect = home.previewBox(preview.card, preview.rowKey);
 		if (rect) fitVideo(rect);
 	}
 	if (v) preview.lastT = v.currentTime;
@@ -229,7 +235,8 @@ function watchPreview() {
 			return;
 		}
 	}
-	if ((v && v.ended) || Date.now() - preview.at > 90000) stopPreview();
+	// It plays on (to the end of the video) until you leave its row, press Up or open it.
+	if (v && v.ended && preview.playing) stopPreview();
 	else if (!preview.playing && Date.now() - preview.at > 15000) stopPreview(); // it never started
 }
 
@@ -442,7 +449,13 @@ const ctl = {
 
 	signIn: () => signIn(),
 
-	cardFocused: (card) => cardFocused(card),
+	cardFocused: (card, rowKey) => cardFocused(card, rowKey),
+	/** OK on the preview box: full screen, carrying on from where the preview is. */
+	openPreview() {
+		if (!preview) return;
+		const c = preview.card;
+		play(c.command && c.command.watchEndpoint ? c.command : { watchEndpoint: { videoId: c.videoId } }, cardInfo(c));
+	},
 
 	openCard(card, opts) {
 		const cmd = card.command || {};
@@ -507,6 +520,11 @@ const ctl = {
 	},
 
 	homeBack() {
+		// A preview playing: Back stops it first.
+		if (preview) {
+			stopPreview();
+			return;
+		}
 		if (home.inSubPage()) {
 			home.back();
 			return;
@@ -794,7 +812,7 @@ function offerSignIn() {
 		title: 'Sign in to YouTube?',
 		icon: 'account',
 		subtitle:
-			'Recently uploaded from your subscriptions, your recommendations, likes and Watch later. You sign in with a code on your phone; YouTube may also ask less often whether you are a bot.',
+			'Newest uploads from your subscriptions, your recommendations, likes and Watch later. You sign in with a code on your phone; YouTube may also ask less often whether you are a bot.',
 		buttons: [
 			{ label: 'Sign in', primary: true, onSelect: () => signIn() },
 			{ label: 'Not now' },

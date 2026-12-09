@@ -1,4 +1,4 @@
-// What Loltube Home shows: its own sections, each under its own heading (Recently uploaded,
+// What Loltube Home shows: its own sections, each under its own heading (Newest uploads,
 // Recommended, Shorts…), and if you like YouTube's own rows as well. Every section can be
 // switched on or off (Settings › Home & cards › Rows on Home); hold OK on a card to move its row.
 import * as config from '../config.js';
@@ -12,7 +12,7 @@ const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
  * (the others come from YouTube's Home); account: needs you to be signed in.
  */
 export const SECTIONS = [
-	{ id: 'recent', title: 'Recently uploaded', hint: 'The newest videos from the channels you subscribe to', browseId: 'FEsubscriptions', account: true, on: true },
+	{ id: 'recent', title: 'Newest uploads', hint: 'The newest videos from the channels you subscribe to, newest first', browseId: 'FEsubscriptions', account: true, on: true },
 	{ id: 'recommended', title: 'Recommended', hint: 'YouTube’s picks for you', on: true },
 	{ id: 'shorts', title: 'Shorts', hint: 'Shorts from your YouTube Home', on: true },
 	{ id: 'live', title: 'Live', hint: 'Live streams from your YouTube Home', on: false },
@@ -105,7 +105,7 @@ export function openRowChooser(current, onClose) {
 		list.push({
 			label: 'Start over',
 			icon: 'reset',
-			hint: 'Recently uploaded, Recommended and Shorts, in that order',
+			hint: 'Newest uploads, Recommended and Shorts, in that order',
 			keep: true,
 			onSelect: () => {
 				config.set('rowChoice', {});

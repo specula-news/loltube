@@ -9,6 +9,8 @@ export const BUILTIN = [
 	{ id: 'search', label: 'Search', icon: 'search', iconOnly: true, action: 'search' },
 	{ id: 'home', label: 'Home', icon: 'home', page: { browseId: 'default' } },
 	{ id: 'subs', label: 'Subscriptions', icon: 'subscriptions', page: { browseId: 'FEsubscriptions' } },
+	// Every new video from your subscriptions in one grid, newest first (see home.js newestRow).
+	{ id: 'newest', label: 'Newest uploads', icon: 'cat_sparkle', page: { browseId: 'FEsubscriptions', newest: true }, after: 'subs' },
 	{ id: 'library', label: 'Library', icon: 'library', page: { browseId: 'FEmy_youtube' } },
 	{ id: 'history', label: 'History', icon: 'history', page: { browseId: 'FEhistory' }, hiddenByDefault: true },
 	{ id: 'classic', label: 'Classic YouTube', icon: 'youtube', action: 'classic', iconOnly: true },
@@ -102,10 +104,14 @@ export function menuItems() {
 			iconOnly: s.iconOnly !== undefined ? s.iconOnly : !!it.iconOnly,
 		}));
 	}
-	// New items (or a fresh start) go after the saved ones, in their default order.
+	// New items (or a fresh start) go after the saved ones, in their default order; a new built-in
+	// page with a place of its own (Newest uploads after Subscriptions) goes there instead.
 	for (const it of items) {
 		if (used[it.id]) continue;
-		out.push(Object.assign({}, it, { defaultLabel: it.label, defaultIcon: it.icon, defaultIconOnly: !!it.iconOnly, hidden: !!it.hiddenByDefault, iconOnly: !!it.iconOnly }));
+		const item = Object.assign({}, it, { defaultLabel: it.label, defaultIcon: it.icon, defaultIconOnly: !!it.iconOnly, hidden: !!it.hiddenByDefault, iconOnly: !!it.iconOnly });
+		const at = saved.length && it.after ? out.findIndex((m) => m.id === it.after) : -1;
+		if (at >= 0) out.splice(at + 1, 0, item);
+		else out.push(item);
 	}
 	return out;
 }

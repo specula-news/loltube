@@ -177,7 +177,7 @@ try {
 		}));
 		check('Loltube Home is visible', info.visible);
 		check('banner rendered', info.hero);
-		check('Home has its own sections: Recently uploaded, Recommended, Shorts', info.rows.join('|') === 'Recently uploaded|Recommended|Shorts', info.rows.join(', '));
+		check('Home has its own sections: Newest uploads, Recommended, Shorts', info.rows.join('|') === 'Newest uploads|Recommended|Shorts', info.rows.join(', '));
 		check('cards rendered', info.cards > 20, String(info.cards));
 		check('focus starts on the banner', /lt-hero-play/.test((await focused(page)) || ''), await focused(page));
 		await shot(page, '01-home-amber');
@@ -684,7 +684,7 @@ try {
 		await key(page, 'Escape');
 		await wait(page, 500);
 		const kept = await rowTitles();
-		check('Home keeps only the sections picked (Recently uploaded, Recommended)', kept.join('|') === 'Recently uploaded|Recommended' && titles.join('|') === 'Recently uploaded|Recommended|Shorts', kept.join(', ') + ' / ' + titles.join(', '));
+		check('Home keeps only the sections picked (Newest uploads, Recommended)', kept.join('|') === 'Newest uploads|Recommended' && titles.join('|') === 'Newest uploads|Recommended|Shorts', kept.join(', ') + ' / ' + titles.join(', '));
 		const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('loltube-config')).rowChoice);
 		check('the choice is saved', saved && saved.Shorts === false, JSON.stringify(saved));
 		await shot(page, '25-home-two-rows');
@@ -802,6 +802,159 @@ try {
 		await context.close();
 	}
 
+	// ── 11b. A preview keeps playing while you move along its row; Down + OK: full screen; Up stops it ──
+	console.log('Previews while browsing');
+	{
+		const { page, context, errors } = await newPage(browser, { scale: SHOT_SCALE, config: { previewDelay: 2 } });
+		await wait(page, 2400);
+		await key(page, 'ArrowDown'); // Newest uploads
+		await key(page, 'ArrowRight');
+		await wait(page, 3600);
+		const state = () => page.evaluate(() => {
+			const v = document.querySelector('#mock-player video');
+			const f = document.querySelector('#loltube-stage .lt-focus');
+			return {
+				box: !!document.querySelector('.lt-pvbox'),
+				previewing: document.documentElement.classList.contains('lt-previewing'),
+				playing: !!(v && !v.paused),
+				hash: location.hash,
+				hint: (document.querySelector('.lt-pvbox-left') || {}).textContent || '',
+				onBox: !!(f && f.classList.contains('lt-pvbox')),
+				index: f ? Number(f.getAttribute('data-index')) : null,
+				player: !!document.querySelector('.lt-player.lt-visible'),
+				muted: !!(v && v.muted),
+				t: v ? v.currentTime : 0,
+				resolves: window.__mockLog.filter((l) => l.resolve && l.resolve.watchEndpoint).length,
+			};
+		});
+		const s0 = await state();
+		check('the preview starts in its box after the preview time', s0.box && s0.playing && /watch/.test(s0.hash), JSON.stringify(s0));
+		await key(page, 'ArrowRight');
+		await wait(page, 150);
+		await key(page, 'ArrowRight');
+		await wait(page, 2800); // longer than the preview time on another card
+		const s1 = await state();
+		check('it keeps playing while you move along its row, and nothing new starts', s1.box && s1.playing && s1.hash === s0.hash && s1.index === 3 && s1.resolves === s0.resolves, JSON.stringify({ s0, s1 }));
+		check('no countdown: the box says Down, OK opens it and Up stops it', /Down, OK: full screen/.test(s1.hint) && /Up: stop/.test(s1.hint), s1.hint);
+		await key(page, 'ArrowDown');
+		await wait(page, 300);
+		const s2 = await state();
+		check('Down from its row selects the preview box (it keeps playing)', s2.onBox && s2.playing && s2.box, JSON.stringify(s2));
+		await shot(page, '27b-preview-selected');
+		await key(page, 'ArrowUp');
+		await wait(page, 200);
+		const s3 = await state();
+		check('Up from the box goes back to the row, still playing', !s3.onBox && s3.index === 3 && s3.playing && s3.box, JSON.stringify(s3));
+		await key(page, 'ArrowDown');
+		await wait(page, 200);
+		await key(page, 'Enter');
+		await wait(page, 900);
+		const s4 = await state();
+		check('OK on the box: full screen, carrying on from the preview with sound', s4.player && !s4.box && !s4.muted && s4.t >= s1.t && s4.resolves === s0.resolves, JSON.stringify(s4));
+		await key(page, 'Escape');
+		await wait(page, 300);
+		await key(page, 'Escape');
+		await wait(page, 1200);
+		// Back on Home: a new preview, then Up stops it.
+		await wait(page, 3000);
+		const s5 = await state();
+		await key(page, 'ArrowUp');
+		await wait(page, 600);
+		const s6 = await state();
+		check('Up from its row stops the preview', s5.box && s5.playing && !s6.box && !s6.previewing, JSON.stringify({ s5, s6 }));
+		await key(page, 'ArrowDown');
+		await wait(page, 3600);
+		const s7 = await state();
+		await key(page, 'Escape');
+		await wait(page, 600);
+		const s8 = await state();
+		check('Back stops a preview too, and stays on the card', s7.box && !s8.box && !s8.previewing && s8.index !== null, JSON.stringify({ s7, s8 }));
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 11c. Holding Right while a row is still loading more: the focus waits on the last card ──
+	console.log('Holding Right at the end of a row');
+	{
+		const { page, context, errors } = await newPage(browser, { scale: SHOT_SCALE, config: { previews: false } });
+		await wait(page, 2400);
+		await key(page, 'ArrowDown');
+		await key(page, 'ArrowDown'); // Recommended
+		await wait(page, 300);
+		const where = () => page.evaluate(() => {
+			const f = document.querySelector('#loltube-stage .lt-focus');
+			const row = f && f.closest('.lt-row');
+			const wrap = row && row.querySelector('.lt-track-wrap').getBoundingClientRect();
+			const r = f && f.getBoundingClientRect();
+			return {
+				title: row ? row.querySelector('.lt-row-title span').textContent : null,
+				index: f ? Number(f.getAttribute('data-index')) : null,
+				refresh: !!(f && f.classList.contains('lt-card-refresh')),
+				cards: row ? row.querySelectorAll('.lt-card.lt-f:not(.lt-card-refresh)').length : 0,
+				onScreen: !!(r && wrap && r.left >= wrap.left - 2 && r.right <= wrap.right + 2),
+			};
+		});
+		const w0 = await where();
+		await page.evaluate(() => {
+			window.__mockContDelay = 3000;
+		});
+		for (let i = 0; i < w0.cards + 6; i++) {
+			await key(page, 'ArrowRight');
+			await wait(page, 30);
+		}
+		const w1 = await where();
+		check('holding Right past what has loaded: the focus waits on the last card (not Refresh, not elsewhere)', w0.title === 'Recommended' && w1.title === 'Recommended' && w1.index === w0.cards - 1 && !w1.refresh && w1.onScreen, JSON.stringify({ w0, w1 }));
+		await wait(page, 3200);
+		await key(page, 'ArrowRight');
+		await wait(page, 300);
+		const w2 = await where();
+		check('once the new videos are there, Right goes on to them, on screen', w2.title === 'Recommended' && w2.index === w0.cards && w2.cards > w0.cards && !w2.refresh && w2.onScreen, JSON.stringify(w2));
+		await shot(page, '36-hold-right');
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 11d. Newest uploads: first on Home (even if it was switched off before), and a page in the menu ──
+	console.log('Newest uploads');
+	{
+		const { page, context, errors } = await newPage(browser, {
+			scale: SHOT_SCALE,
+			config: { previews: false, previewDelay: 3, previewOpen: 15, rowChoice: { 'Recently uploaded': false }, rowOrder: ['Recommended', 'Recently uploaded'], menu: [{ id: 'settings' }, { id: 'search' }, { id: 'home' }, { id: 'subs' }, { id: 'library' }] },
+		});
+		await wait(page, 2400);
+		const h0 = await page.evaluate(() => ({
+			rows: Array.from(document.querySelectorAll('.lt-app .lt-row-title span:first-child')).map((e) => e.textContent),
+			menu: Array.from(document.querySelectorAll('.lt-nav-item')).map((e) => e.getAttribute('data-id')),
+		}));
+		check('Newest uploads is back on Home, first, for people who had switched “Recently uploaded” off or moved it', h0.rows[0] === 'Newest uploads' && h0.rows[1] === 'Recommended', JSON.stringify(h0.rows));
+		check('the menu gets Newest uploads right after Subscriptions (a saved menu too)', h0.menu.join(',').indexOf('home,subs,newest,library') >= 0, h0.menu.join(','));
+		await key(page, 'ArrowUp'); // the menu (Home)
+		await wait(page, 200);
+		await key(page, 'ArrowRight');
+		await key(page, 'ArrowRight');
+		await key(page, 'Enter');
+		await wait(page, 1400);
+		const n = await page.evaluate(() => ({
+			head: (document.querySelector('.lt-pagehead') || {}).textContent,
+			rows: document.querySelectorAll('.lt-app .lt-row').length,
+			titled: Array.from(document.querySelectorAll('.lt-app .lt-row-title span:first-child')).map((e) => e.textContent).filter(Boolean),
+			cards: document.querySelectorAll('.lt-app .lt-card.lt-f:not(.lt-card-refresh)').length,
+			channels: document.querySelectorAll('.lt-app .lt-card-channel').length,
+			grid: document.querySelectorAll('.lt-app .lt-row-grid').length,
+		}));
+		check('Newest uploads page: one grid of the videos from your subscriptions, no channels row', n.head === 'Newest uploads' && n.cards >= 14 && n.channels === 0 && n.grid >= 2 && n.titled.length === 0, JSON.stringify(n));
+		await key(page, 'ArrowDown');
+		await wait(page, 300);
+		await shot(page, '37-newest-uploads');
+		const cfg = await page.evaluate(() => {
+			const c = JSON.parse(localStorage.getItem('loltube-config') || '{}');
+			return { delay: c.previewDelay, open: c.previewOpen, v: c.homeV };
+		});
+		check('previews now start after 5 s and stay previews (old defaults changed once)', cfg.delay === 5 && cfg.open === 0 && cfg.v === 1, JSON.stringify(cfg));
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
 	// ── 12. TVs cut the edges off: Loltube keeps clear of them ──
 	console.log('Screen edges');
 	{
@@ -837,23 +990,23 @@ try {
 		const rowTitles = () => page.evaluate(() => Array.from(document.querySelectorAll('.lt-app .lt-row-title span:first-child')).map((e) => e.textContent));
 		const t1 = await rowTitles();
 		const firstRow = await page.evaluate(() => Array.from(document.querySelectorAll('.lt-app .lt-row[data-row] .lt-card:not(.lt-card-refresh)')).filter((c) => c.closest('.lt-row') === document.querySelector('.lt-app .lt-row[data-row]')).length);
-		check('Home starts with “Recently uploaded” from your subscriptions', t1[0] === 'Recently uploaded' && firstRow >= 10, JSON.stringify({ t1, firstRow }));
+		check('Home starts with “Newest uploads” from your subscriptions', t1[0] === 'Newest uploads' && firstRow >= 10, JSON.stringify({ t1, firstRow }));
 		await page.evaluate(() => window.__loltube.app.ctl.chooseRows());
 		await wait(page, 300);
 		const labels = await page.evaluate(() => Array.from(document.querySelectorAll('.lt-dialog .lt-item-label')).map((e) => e.textContent));
-		check('the row chooser offers Loltube’s sections', ['Recently uploaded', 'Recommended', 'Shorts', 'Live', 'Watch later', 'Recently watched', 'YouTube’s own rows too'].every((l) => labels.indexOf(l) >= 0), JSON.stringify(labels));
+		check('the row chooser offers Loltube’s sections', ['Newest uploads', 'Recommended', 'Shorts', 'Live', 'Watch later', 'Recently watched', 'YouTube’s own rows too'].every((l) => labels.indexOf(l) >= 0), JSON.stringify(labels));
 		const press = (label) =>
 			page.evaluate((l) => {
 				const it = Array.from(document.querySelectorAll('.lt-dialog .lt-item')).find((e) => e.querySelector('.lt-item-label').textContent === l);
 				it.__ltActivate(it);
 			}, label);
 		await press('Watch later');
-		await press('Recently uploaded');
+		await press('Newest uploads');
 		await press('YouTube’s own rows too');
 		await key(page, 'Escape');
 		await wait(page, 1500);
 		const t2 = await rowTitles();
-		check('sections switched on and off follow on Home, YouTube’s rows after them', t2.slice(0, 3).join('|') === 'Recommended|Shorts|Watch later' && t2.indexOf('Recently uploaded') < 0 && t2.indexOf('Continue watching') > 2, JSON.stringify(t2));
+		check('sections switched on and off follow on Home, YouTube’s rows after them', t2.slice(0, 3).join('|') === 'Recommended|Shorts|Watch later' && t2.indexOf('Newest uploads') < 0 && t2.indexOf('Continue watching') > 2, JSON.stringify(t2));
 		await shot(page, '29-home-watch-later');
 		// Shorts play in Loltube's normal player (like TizenTube), not YouTube's Shorts screen.
 		const short = await page.evaluate(() => {
@@ -903,7 +1056,7 @@ try {
 			signInCard: !!document.querySelector('.lt-card-signin'),
 		}));
 		check('YouTube’s “Who’s watching” goes by itself (no YouTube login screens)', !s1.screen && !s1.selector && s1.pressed.indexOf('Watch as guest/key') >= 0, JSON.stringify(s1));
-		check('signed out: “Recently uploaded” offers to sign in', s1.rows[0] === 'Recently uploaded' && s1.signInCard, JSON.stringify(s1));
+		check('signed out: “Newest uploads” offers to sign in', s1.rows[0] === 'Newest uploads' && s1.signInCard, JSON.stringify(s1));
 		await page.evaluate(() => window.__loltube.app.ctl.signIn());
 		await wait(page, 900);
 		const s2 = await page.evaluate(() => ({
@@ -922,7 +1075,7 @@ try {
 			recent: document.querySelectorAll('.lt-app .lt-row[data-row="0"] .lt-card:not(.lt-card-refresh)').length,
 		}));
 		check('approved on the phone: signed in, with the account picture in the menu', !s3.dialog && s3.stored && s3.stored.access === 'tok-abc' && s3.stored.account && s3.stored.account.name === 'Ermin Test' && s3.avatar, JSON.stringify(s3));
-		check('signed in: “Recently uploaded” shows the subscriptions', !s3.signInCard && s3.recent >= 10, JSON.stringify(s3));
+		check('signed in: “Newest uploads” shows the subscriptions', !s3.signInCard && s3.recent >= 10, JSON.stringify(s3));
 		await page.evaluate(() => fetch('/youtubei/v1/ping?key=x', { method: 'POST', body: '{}' }).catch(() => null));
 		await page.evaluate(() => {
 			const x = new XMLHttpRequest();
@@ -1021,7 +1174,7 @@ try {
 		});
 		await wait(page, 4500);
 		const s = await page.evaluate(() => {
-			const row = Array.from(document.querySelectorAll('.lt-app .lt-row')).find((r) => /Recently uploaded/.test((r.querySelector('.lt-row-title') || {}).textContent || ''));
+			const row = Array.from(document.querySelectorAll('.lt-app .lt-row')).find((r) => /Newest uploads/.test((r.querySelector('.lt-row-title') || {}).textContent || ''));
 			return {
 				row: !!row,
 				cards: row ? row.querySelectorAll('.lt-card:not(.lt-card-refresh)').length : 0,
@@ -1030,7 +1183,7 @@ try {
 			};
 		});
 		if (variant === 'direct works') {
-			check('signed in, the TV page answers as a guest: Recently uploaded comes straight from YouTube', s.row && s.cards >= 10 && /Straight from YouTube/.test(s.first), JSON.stringify(s));
+			check('signed in, the TV page answers as a guest: Newest uploads comes straight from YouTube', s.row && s.cards >= 10 && /Straight from YouTube/.test(s.first), JSON.stringify(s));
 			check('that request carries Loltube’s sign-in, without the page’s cookies', asked && asked.auth === 'Bearer tok-direct' && asked.body.browseId === 'FEsubscriptions', JSON.stringify(asked));
 		} else {
 			check('nothing anywhere: the row stays and says why (no silent empty Home)', s.row && s.cards === 0 && /Couldn.t load/.test(s.problem) && /signed out/.test(s.problem), JSON.stringify(s));
