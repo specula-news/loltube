@@ -1,0 +1,320 @@
+{
+ "url": "https://www.youtube.com/tv#/",
+ "ua": "Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/79.0.3945.79 Safari/537.36 WebAppManager",
+ "first": {
+  "paused": true,
+  "time": 0,
+  "readyState": 0,
+  "network": 0,
+  "error": null,
+  "size": "0x0",
+  "src": ""
+ },
+ "second": {
+  "paused": true,
+  "time": 0,
+  "readyState": 0,
+  "network": 0,
+  "error": null,
+  "size": "0x0",
+  "src": ""
+ },
+ "playing": false,
+ "playerState": -1,
+ "videoData": {
+  "title": "",
+  "errorCode": null
+ },
+ "mse": {
+  "vp9": true,
+  "vp9_4k": true,
+  "h264": true,
+  "av1": true,
+  "opus": true,
+  "aac": true
+ },
+ "loltubeHomeVisible": false,
+ "ltStartedOk": true,
+ "ltErrors": [],
+ "ltOwn": true,
+ "ltPressLog": [],
+ "ltCommands": [
+  {
+   "text": "Get started",
+   "tag": "yt-button-container",
+   "command": "{\"startWelcomeCommand\":{\"welcomeVersion\":\"WELCOME_VERSION_UNIVERSAL_SIGNIN\",\"identityActionContext\":{\"eventTrigger\":\"ACCOUNT_EVENT_TRIGGER_APP_WELCOME\",\"nextEnd",
+   "props": [
+    "__incrementalDOMData",
+    "__instance",
+    "oka",
+    "idomKey"
+   ]
+  },
+  {
+   "text": "Terms & Privacy",
+   "tag": "yt-button-container",
+   "command": null,
+   "props": [
+    "__incrementalDOMData",
+    "__instance",
+    "oka",
+    "idomKey"
+   ]
+  }
+ ],
+ "ltPlayer": true,
+ "ltStarted": false,
+ "ltScreen": true,
+ "ltScreenText": "YOUTUBE\nWatch the latest videos, just for you\nAnyone can add an account to get their YouTube favorites\nGet started\nTerms & Privacy\nAnswer on YouTube\u2019s screen\nBack to Home",
+ "ltRead": {
+  "title": "Watch the latest videos, just for you",
+  "lines": [
+   "Anyone can add an account to get their YouTube favorites"
+  ],
+  "code": null,
+  "qr": null,
+  "root": "YTLR-WELCOME",
+  "buttons": [
+   "Get started",
+   "Terms & Privacy"
+  ],
+  "key": "Watch the latest videos, just for you##Anyone can add an account to get their YouTube favorites#Get started|Terms & Privacy"
+ },
+ "bodyText": "Watch the latest videos, just for you\nAnyone can add an account to get their YouTube favorites\nGet started\nTerms & Privacy\nBig Buck Bunny (2008) [60fps 4K]\n05:36\n0:00\nBlender\nSubscribe\n10\n10\n110,732\nUp next\n2:01:08\nStargate\n5:54\nFishing With Sam - Animated Short Film\n23:57\nThe Good Dinosaur - Best Scenes\n1:24:37\nAll Dogs Go To Heaven\n44:04\nSausage Predator | Minuscule | 55' Compilation\n1:31:58\nMaya the Bee \ud83d\udc1d The Ants Take Over! | Full Episodes | Kids Cartoons\n22:59\nThe Lion and the Mouse | 3D Cartoon 4K \ud83e\udd81\ud83d\udc2d | Fairy Tales for Kids | Bedtime Story\n31:57\n\ud83c\udfdc\ufe0fOscar \u00c7\u00f6llerde |\ud83c\udf35Oscar'\u0131n En Komik Halleri\ud83d\ude02\n1:14:40\nLEO THE LION \ud83e\udd81 The Vegetarian King of the Jungle (4K Ultra HD) | Full Animation Mo",
+ "dom": [
+  [
+   3,
+   "ytlr-player-container",
+   "",
+   "F7NZWe Gy3ftf",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "0,0,980,1960",
+   ""
+  ],
+  [
+   4,
+   "ytlr-welcome",
+   "",
+   "QggU4 zylon-focus",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "0,704,980,551",
+   ""
+  ],
+  [
+   5,
+   "ytlr-welcome-immersive-value-prop",
+   "",
+   "XKuRac zylon-focus",
+   ",",
+   "-1",
+   "",
+   "",
+   "",
+   "0,704,980,551",
+   ""
+  ],
+  [
+   6,
+   "ytlr-thumbnail-details",
+   "",
+   "cFXl0 XVmJGe nx23ib cFrowd uHEBCb",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "74,778,92,31",
+   ""
+  ],
+  [
+   6,
+   "yt-focus-container",
+   "",
+   "MFDzfe zylon-focus",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "0,704,980,551",
+   ""
+  ],
+  [
+   7,
+   "ytlr-two-column-renderer",
+   "XKuRac:r",
+   "ZvGUxe udAube zylon-focus",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "0,704,980,551",
+   ""
+  ],
+  [
+   8,
+   "yt-focus-container",
+   "",
+   "MFDzfe zylon-focus",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "74,704,833,14",
+   ""
+  ],
+  [
+   9,
+   "yt-focusable-container",
+   "",
+   "emA4hb zylon-focus ke3nI",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "74,704,331,551",
+   ""
+  ],
+  [
+   10,
+   "ytlr-entity-metadata-renderer",
+   "ytlr-two-column-renderer__primary_column__aria-id:s",
+   "ThaDoe MwWVRc GHMqYc eVVHfe zylon-focus rHhQP",
+   "",
+   "-1",
+   ",",
+   "",
+   "",
+   "74,867,380,227",
+   ""
+  ],
+  [
+   13,
+   "yt-formatted-string",
+   "",
+   "XGffTd c1zkxe",
+   "",
+   "-1",
+   "",
+   "Watch the latest videos, just for you",
+   "",
+   "74,867,380,110",
+   ""
+  ],
+  [
+   12,
+   "yt-formatted-string",
+   "",
+   "XGffTd ey6Nbb",
+   "",
+   "-1",
+   "",
+   "Anyone can add an account to get their YouTube favorites",
+   "",
+   "74,995,380,43",
+   ""
+  ],
+  [
+   11,
+   "yt-focus-container",
+   "",
+   "MFDzfe zylon-focus lmyPT",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "74,1050,110,14",
+   ""
+  ],
+  [
+   12,
+   "ytlr-button-renderer",
+   "",
+   "vlElK zylon-focus KgFcjc zylon-ve",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "74,1057,98,37",
+   ""
+  ],
+  [
+   13,
+   "yt-button-container",
+   "",
+   "lu66D UMztjd uK31Af JhbRId DVVOjd i87KWb GmzS r9zwG lu66D zy",
+   "button",
+   "-1",
+   "",
+   "",
+   "",
+   "74,1057,98,37",
+   "FOCUS"
+  ],
+  [
+   15,
+   "yt-formatted-string",
+   "",
+   "XGffTd OqGroe",
+   "",
+   "-1",
+   "",
+   "Get started",
+   "",
+   "92,1067,61,14",
+   ""
+  ],
+  [
+   9,
+   "yt-focusable-container",
+   "",
+   "emA4hb kTC5Je",
+   "",
+   "-1",
+   "",
+   "",
+   "",
+   "478,704,429,551",
+   ""
+  ],
+  [
+   7,
+   "yt-button-container",
+   "",
+   "CgA6bd gQMnc c6Edgc uK31Af JhbRId DVVOjd i87KWb GmzS r9zwG c",
+   "button",
+   "-1",
+   "Terms & Privacy",
+   "",
+   "",
+   "55,1182,126,37",
+   ""
+  ],
+  [
+   9,
+   "yt-formatted-string",
+   "",
+   "XGffTd OqGroe",
+   "",
+   "-1",
+   "",
+   "Terms & Privacy",
+   "",
+   "74,1193,89,14",
+   ""
+  ]
+ ]
+}

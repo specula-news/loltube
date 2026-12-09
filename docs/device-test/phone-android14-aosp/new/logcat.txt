@@ -1,28 +1,23 @@
 --------- beginning of system
-I/ActivityManager(  502): Start proc 2177:app.loltube.tv/u0a141 for next-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
-I/ActivityManager(  502): Flag disabled. Ignoring finishAttachApplication from uid: 10141. pid: 2177
-I/ActivityManager(  502): Finished processing BOOT_COMPLETED for u0
-I/ActivityManager(  502): Start proc 2221:com.android.webview:webview_service/u0a104 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
-I/ActivityManager(  502): Start proc 2224:com.android.carrierdefaultapp/u0a82 for broadcast {com.android.carrierdefaultapp/com.android.carrierdefaultapp.CarrierDefaultBroadcastReceiver}
-I/ActivityManager(  502): Start proc 2240:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
-I/ActivityManager(  502): Flag disabled. Ignoring finishAttachApplication from uid: 99000. pid: 2240
-I/ActivityManager(  502): Flag disabled. Ignoring finishAttachApplication from uid: 10082. pid: 2224
-I/ActivityManager(  502): Flag disabled. Ignoring finishAttachApplication from uid: 10104. pid: 2221
-I/ActivityManager(  502): Start proc 2303:com.android.webview:webview_apk/u0a104 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
-I/ActivityManager(  502): Flag disabled. Ignoring finishAttachApplication from uid: 10104. pid: 2303
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10059. pid: 2104
+I/ActivityManager(  504): Start proc 2141:app.loltube.tv/u0a141 for next-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
+I/ActivityManager(  504): Start proc 2146:com.android.localtransport/1000 for service {com.android.localtransport/com.android.localtransport.LocalTransportService}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10141. pid: 2141
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2146
+I/ActivityManager(  504): Start proc 2182:com.android.carrierdefaultapp/u0a82 for broadcast {com.android.carrierdefaultapp/com.android.carrierdefaultapp.CarrierDefaultBroadcastReceiver}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10082. pid: 2182
+I/ActivityManager(  504): Start proc 2203:com.android.webview:webview_service/u0a103 for service {com.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
 --------- beginning of main
-W/chromium( 2177): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
-I/ActivityManager(  502): Start proc 2365:com.android.localtransport/1000 for service {com.android.localtransport/com.android.localtransport.LocalTransportService}
-I/ActivityManager(  502): Flag disabled. Ignoring finishAttachApplication from uid: 1000. pid: 2365
-I/chromium( 2177): [INFO:CONSOLE(0)] "Error with Permissions-Policy header: Unrecognized feature: 'ch-ua-form-factors'.", source:  (0)
-I/chromium( 2177): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-private-range''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 2177): [INFO:CONSOLE(0)] "The source list for the Content Security Policy directive 'connect-src' contains an invalid source: ''cobalt-insecure-local-network''. It will be ignored.", source: https://www.youtube.com/tv (0)
-I/chromium( 2177): [INFO:CONSOLE(0)] "The Content-Security-Policy directive name 'h5vcc-location-src' contains one or more invalid characters. Only ASCII alphanumeric characters or dashes '-' are allowed in directive names.", source: https://www.youtube.com/tv (0)
-I/ActivityManager(  502): Broadcasting: Intent { act=com.android.emulator.multidisplay.START flg=0x400000 cmp=com.android.emulator.multidisplay/.MultiDisplayServiceReceiver }
-I/ActivityManager(  502): Enqueued broadcast Intent { act=com.android.emulator.multidisplay.START flg=0x400000 cmp=com.android.emulator.multidisplay/.MultiDisplayServiceReceiver }: 0
-I/ActivityManager(  502): Broadcast completed: result=0
-I/chromium( 2240): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
-I/chromium( 2177): [INFO:CONSOLE(261)] "Refused to set unsafe header "Connection"", source:  (261)
-I/ActivityManager(  502): reportOnUserCompletedEvent(0): stored=10, eligible=111
-I/chromium( 2177): [INFO:CONSOLE(261)] "Refused to set unsafe header "Connection"", source:  (261)
-I/chromium( 2177): [INFO:CONSOLE(1)] "Failed to create WebGPU Context Provider", source:  (1)
+W/chromium( 2141): [WARNING:dns_config_service_android.cc(115)] Failed to read DnsConfig.
+W/ActivityManager(  504): Slow operation: 51ms so far, now at startProcess: done updating battery stats
+W/ActivityManager(  504): Slow operation: 51ms so far, now at startProcess: building log message
+I/ActivityManager(  504): Start proc 2231:com.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
+W/ActivityManager(  504): Slow operation: 51ms so far, now at startProcess: starting to update pids map
+W/ActivityManager(  504): Slow operation: 51ms so far, now at startProcess: done updating pids map
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 99000. pid: 2231
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10103. pid: 2203
+I/ActivityManager(  504): Finished processing BOOT_COMPLETED for u0
+W/chromium( 2141): [WARNING:display_webview.cc(32)] WebView overlays are enabled!
+I/ActivityManager(  504): Start proc 2328:com.android.webview:webview_apk/u0a103 for service {com.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+I/ActivityManager(  504): Flag disabled. Ignoring finishAttachApplication from uid: 10103. pid: 2328
+I/ActivityManager(  504): reportOnUserCompletedEvent(0): stored=10, eligible=111
