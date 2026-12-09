@@ -13,6 +13,7 @@ import { visibleItems } from './menu.js';
 import { clockEl, logoEl, widgetConf, updateFloating } from './widgets.js';
 import { homeRowShown, rememberHomeRows, wantedSections, sectionOf } from './rows.js';
 import * as auth from '../auth.js';
+import { openDialog } from './dialog.js';
 
 const PAGE_TTL = 5 * 60 * 1000;
 
@@ -352,6 +353,44 @@ export function createHome(ctl) {
 		restartHeroTimer();
 	}
 
+	/** Why Recently uploaded is empty although you are signed in, in plain words (and the details for a photo). */
+	function whyText(why) {
+		why = why || {};
+		const d = why.direct || {};
+		let reason;
+		if (d.error === 'signin-expired') reason = 'Your sign-in ran out and could not be renewed. Sign in again.';
+		else if (why.signedIn === 'no' && d.signedIn === 'no') reason = 'YouTube answered as if you were signed out. Sign in again.';
+		else if (why.error && d.error) reason = 'YouTube did not answer (' + why.error + ').';
+		else reason = 'YouTube sent no videos from your subscriptions.';
+		const details = ['page: ' + (why.signedIn || '?') + (why.shapes ? ' · ' + why.shapes : '') + (why.error ? ' · ' + why.error : ''),
+			'direct: ' + (d.signedIn || '?') + (d.shapes ? ' · ' + d.shapes : '') + (d.error ? ' · ' + d.error : '')].join('\n');
+		return { reason, details };
+	}
+
+	/** Recently uploaded, signed in, but empty: why, with Try again / Sign in again. */
+	function problemCardEl(r, ri) {
+		const p = r.problem;
+		const el = h(
+			'div',
+			{ class: 'lt-f lt-card lt-card-refresh lt-card-signin lt-card-problem', data: { row: ri, index: 0 } },
+			h('div', { class: 'lt-thumb lt-refresh-box' }, icon('info', 'lt-refresh-icon'), h('div', { class: 'lt-refresh-label' }, 'Couldn\u2019t load'), h('div', { class: 'lt-refresh-sub' }, p.reason))
+		);
+		onActivate(el, () =>
+			openDialog({
+				title: 'Recently uploaded',
+				subtitle: p.reason,
+				icon: 'info',
+				body: h('div', { class: 'lt-jf-status' }, p.details),
+				items: [
+					{ label: 'Try again', icon: 'refresh', onSelect: () => refreshRow(r, el) },
+					{ label: 'Sign in again', icon: 'account', hint: 'With a new code on your phone', onSelect: () => ctl.signIn() },
+				],
+				wide: true,
+			})
+		);
+		return el;
+	}
+
 	/** Recently uploaded without an account: a card that signs you in. */
 	function signInCardEl(ri) {
 		const el = h(
@@ -391,6 +430,7 @@ export function createHome(ctl) {
 		const track = h('div', { class: 'lt-track' });
 		r.cards.forEach((c, ci) => track.appendChild(cardEl(c, ri, ci)));
 		if (r.signIn) track.appendChild(signInCardEl(ri));
+		if (r.problem) track.appendChild(problemCardEl(r, ri));
 		const isLastPart = !r.grid || !r.source || r.source.cards.indexOf(r.cards[r.cards.length - 1]) === r.source.cards.length - 1;
 		if (config.get('rowRefresh') && ri !== 'tabs' && isLastPart && r.cards.length && r.cards[0].kind !== 'channel') track.appendChild(refreshEl(r, ri));
 		const wrap = h('div', { class: 'lt-track-wrap' }, track);
@@ -477,22 +517,40 @@ export function createHome(ctl) {
 
 	/** The sections that come from YouTube pages of their own (Recently uploaded, Watch later…). */
 	async function loadSectionPages() {
-		const out = {};
+		const out = { __why: {} };
 		if (!signedInNow()) return out;
 		const rowsOf = async (browseId, match) => {
 			const rows = extractPage(await yt.browse(browseId)).rows;
 			return match ? rows.filter((r) => match.test(r.title || '')) : rows;
 		};
+		const videos = (rows) => cardsOf(rows, (c, r) => !r.shorts, {}).length;
 		await Promise.all(
 			wantedSections()
 				.filter((x) => x.browseId)
 				.map(async (x) => {
 					let rows = [];
+					const why = { signedIn: null, shapes: '', error: '' };
 					try {
-						rows = await rowsOf(x.browseId);
+						const resp = await yt.browse(x.browseId);
+						rows = extractPage(resp).rows;
+						why.signedIn = yt.answeredSignedIn(resp);
+						why.shapes = yt.shapesOf(resp);
 					} catch (e) {
 						rows = [];
+						why.error = (e && e.message) || String(e);
 					}
+					// Empty through YouTube's TV page (it runs as a guest): ask YouTube straight, with Loltube's sign-in.
+					if (!videos(rows)) {
+						try {
+							const resp = await yt.browseSignedIn(x.browseId);
+							const direct = extractPage(resp).rows;
+							why.direct = { signedIn: yt.answeredSignedIn(resp), shapes: yt.shapesOf(resp) };
+							if (videos(direct)) rows = direct;
+						} catch (e) {
+							why.direct = { error: (e && e.message) || String(e) };
+						}
+					}
+					if (!videos(rows)) out.__why[x.id] = why;
 					if (!cardsOf(rows, (c, r) => !r.shorts, {}).length && x.fallback) {
 						try {
 							rows = await rowsOf(x.fallback.browseId, x.fallback.match);
@@ -522,6 +580,12 @@ export function createHome(ctl) {
 					continue;
 				}
 				cards = cardsOf([{ cards: pagesBySection[s.id] || [] }], () => true, seen);
+				// Signed in but nothing came: keep the row and say why, instead of hiding it.
+				if (!cards.length && s.id === 'recent') {
+					row.problem = whyText(pagesBySection.__why && pagesBySection.__why[s.id]);
+					out.push(row);
+					continue;
+				}
 			} else if (s.id === 'recommended') {
 				cards = cardsOf(feedRows, (c, r) => !r.shorts && c.kind === 'video', seen).slice(0, 40);
 				row.feedMore = feedMore;
@@ -573,7 +637,15 @@ export function createHome(ctl) {
 			const sectionPages = home ? loadSectionPages() : null;
 			const key = home ? sectionsKey() : '';
 			const resp = pageDef.search ? await yt.search(pageDef.search) : await yt.browse(pageDef.browseId, pageDef.params);
-			const data = extractPage(resp);
+			let data = extractPage(resp);
+			if (!home && !pageDef.search && signedInNow() && !data.rows.some((r) => r.cards.length)) {
+				try {
+					const again = extractPage(await yt.browseSignedIn(pageDef.browseId, pageDef.params));
+					if (again.rows.some((r) => r.cards.length)) data = again;
+				} catch (e) {
+					/* keep what the TV page gave */
+				}
+			}
 			let rows = data.rows;
 			let continuation = data.continuation;
 			if (home) {
@@ -709,7 +781,7 @@ export function createHome(ctl) {
 			scrollRowTo(row, el);
 			setBackground(el.__card);
 		}
-		scrollToRow(row || el);
+		scrollToRow(row || el, el);
 		// Near the end: fetch more.
 		const list = rowsList();
 		if (row && list.indexOf(row) >= list.length - 3) loadMore();
@@ -736,13 +808,33 @@ export function createHome(ctl) {
 		track.style.transform = 'translateX(' + -x + 'px)';
 	}
 
-	function scrollToRow(row) {
+	/** Top of el inside the scrolling page (offsets added up, so it works whatever sits in between). */
+	function topInScroll(el) {
+		let y = 0;
+		for (let n = el; n && n !== scroll; n = n.offsetParent) {
+			if (!scroll.contains(n)) return null;
+			y += n.offsetTop;
+		}
+		return y;
+	}
+
+	/** The row's title at the top; and whatever happens, the selected card itself fully on screen. */
+	function scrollToRow(row, el) {
 		if (!row || !main.contains(row)) return;
 		let y;
 		if (row.classList.contains('lt-hero') || row === scroll.firstChild || (row.previousSibling && row.previousSibling.classList.contains('lt-pagehead') && !row.previousSibling.previousSibling)) y = 0;
-		else y = Math.max(0, row.offsetTop - 28);
-		const maxY = Math.max(0, scroll.scrollHeight - main.offsetHeight + 60);
-		scrollY = Math.min(y, maxY);
+		else y = Math.max(0, (topInScroll(row) ?? row.offsetTop) - 28);
+		const viewH = main.offsetHeight;
+		let maxY = Math.max(0, scroll.scrollHeight - viewH + 60);
+		const top = el && el !== row ? topInScroll(el) : null;
+		if (top != null && viewH > 0) {
+			const margin = 48; // room for the selected card's zoom and its glow
+			const bottom = top + el.offsetHeight;
+			if (bottom + margin > y + viewH) y = bottom + margin - viewH;
+			if (top - margin < y) y = Math.max(0, top - margin);
+			maxY = Math.max(maxY, bottom + margin - viewH); // never stop short of the selected card
+		}
+		scrollY = Math.max(0, Math.min(y, maxY));
 		scroll.style.transform = 'translateY(' + -scrollY + 'px)';
 	}
 

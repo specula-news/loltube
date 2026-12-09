@@ -1001,6 +1001,45 @@ try {
 		await context.close();
 	}
 
+	// ── 14c. Signed in, but YouTube's TV page answers Subscriptions as a guest: Loltube asks YouTube straight ──
+	console.log('Subscriptions straight from YouTube');
+	for (const variant of ['direct works', 'nothing anywhere']) {
+		const pre = `localStorage.setItem('loltube-auth', JSON.stringify({ access: 'tok-direct', refresh: 'ref-direct', expires: Date.now() + 3600000, account: { name: 'Ermin Test', handle: '@ermin', photo: null } })); window.__mockSubsEmpty = true;`;
+		const { page, context, errors } = await newPage(browser, { pre, config: { previews: false } });
+		let asked = null;
+		await context.route('https://www.youtube.com/youtubei/v1/browse**', (route) => {
+			const req = route.request();
+			asked = { auth: req.headers().authorization || null, body: JSON.parse(req.postData() || '{}') };
+			const tile = (i) => ({ tileRenderer: { contentId: 'dir' + i + 'xxxxxxx', contentType: 'TILE_CONTENT_TYPE_VIDEO',
+				header: { tileHeaderRenderer: { thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/dir' + i + '/hqdefault.jpg', width: 480, height: 360 }] } } },
+				metadata: { tileMetadataRenderer: { title: { simpleText: 'Straight from YouTube ' + i }, lines: [{ lineRenderer: { items: [{ lineItemRenderer: { text: { simpleText: 'Pixel Kitchen' } } }] } }] } },
+				onSelectCommand: { watchEndpoint: { videoId: 'dir' + i + 'xxxxxxx' } } } });
+			const ok = variant === 'direct works' && asked.auth === 'Bearer tok-direct';
+			route.fulfill({ contentType: 'application/json', body: JSON.stringify(ok
+				? { responseContext: { serviceTrackingParams: [{ service: 'GFEEDBACK', params: [{ key: 'logged_in', value: '1' }] }] }, contents: { sectionListRenderer: { contents: [{ shelfRenderer: { title: { simpleText: 'Today' }, content: { horizontalListRenderer: { items: Array.from({ length: 12 }, (_, i) => tile(i)) } } } }] } } }
+				: { responseContext: { serviceTrackingParams: [{ service: 'GFEEDBACK', params: [{ key: 'logged_in', value: '0' }] }] }, contents: { sectionListRenderer: { contents: [] } } }) });
+		});
+		await wait(page, 4500);
+		const s = await page.evaluate(() => {
+			const row = Array.from(document.querySelectorAll('.lt-app .lt-row')).find((r) => /Recently uploaded/.test((r.querySelector('.lt-row-title') || {}).textContent || ''));
+			return {
+				row: !!row,
+				cards: row ? row.querySelectorAll('.lt-card:not(.lt-card-refresh)').length : 0,
+				first: row ? ((row.querySelector('.lt-card:not(.lt-card-refresh) .lt-card-title, .lt-card:not(.lt-card-refresh)') || {}).textContent || '').slice(0, 40) : '',
+				problem: row ? ((row.querySelector('.lt-card-problem') || {}).textContent || '') : '',
+			};
+		});
+		if (variant === 'direct works') {
+			check('signed in, the TV page answers as a guest: Recently uploaded comes straight from YouTube', s.row && s.cards >= 10 && /Straight from YouTube/.test(s.first), JSON.stringify(s));
+			check('that request carries Loltube’s sign-in, without the page’s cookies', asked && asked.auth === 'Bearer tok-direct' && asked.body.browseId === 'FEsubscriptions', JSON.stringify(asked));
+		} else {
+			check('nothing anywhere: the row stays and says why (no silent empty Home)', s.row && s.cards === 0 && /Couldn.t load/.test(s.problem) && /signed out/.test(s.problem), JSON.stringify(s));
+			await shot(page, '32-subscriptions-problem');
+		}
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
 	// ── 15. The player: channel, subscribe + bell, likes, Watch later, description, comments, subtitles, buttons ──
 	console.log('Player: YouTube things');
 	{

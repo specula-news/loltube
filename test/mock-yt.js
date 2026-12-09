@@ -227,6 +227,9 @@
 		}
 		if (p.continuation) return moreResponse();
 		if (p.browseId === 'default') return homeResponse();
+		// Like a real TV in guest mode: YouTube's own page gets a signed-out, empty Subscriptions answer.
+		if (p.browseId === 'FEsubscriptions' && window.__mockSubsEmpty)
+			return { responseContext: { serviceTrackingParams: [{ service: 'GFEEDBACK', params: [{ key: 'logged_in', value: '0' }] }] }, contents: { tvBrowseRenderer: { content: { tvSurfaceContentRenderer: { content: { sectionListRenderer: { contents: [] } } } } } } };
 		if (p.browseId === 'FEsubscriptions') return subsResponse();
 		if (p.browseId === 'FEmy_youtube') return gridResponse('Watch later', 11);
 		if (/^UC/.test(p.browseId || '')) return channelResponse(p.browseId);
@@ -564,7 +567,7 @@
 			b2: { mappings: registry },
 		};
 		// Signed in to YouTube's own screens unless the test says otherwise.
-		if (!window.ytcfg) window.ytcfg = { get: (k) => (k === 'LOGGED_IN' ? !window.__mockLoggedOut : undefined) };
+		if (!window.ytcfg) window.ytcfg = { get: (k) => (k === 'LOGGED_IN' ? !window.__mockLoggedOut : k === 'INNERTUBE_CONTEXT' && window.__mockSubsEmpty ? { client: { clientName: 'TVHTML5', clientVersion: '7.20261201' } } : undefined) };
 		// YouTube loads its menu at startup.
 		JSON.parse(JSON.stringify(guideResponse()));
 	}, window.__mockBoot || 400);

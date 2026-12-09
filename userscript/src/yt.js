@@ -1,7 +1,7 @@
 // Small window into the YouTube TV app's own machinery (the same parts TizenTube uses):
 //  • window._yttv … instance.resolveCommand(cmd) runs any YouTube command (play a video, open a page)
 //  • window._yttv … mappings.get('KabukiInnerTubeClient') talks to YouTube's servers as the signed-in user
-import { signedIn as ownSignedIn } from './auth.js';
+import { signedIn as ownSignedIn, freshToken } from './auth.js';
 
 function yttv() {
 	return window._yttv || null;
@@ -176,12 +176,13 @@ function cfg(name) {
 }
 
 /** Without the app's client: the public InnerTube endpoint with the page's own settings (and cookies). */
-function direct(path, payload, timeoutMs) {
+function direct(path, payload, timeoutMs, bearer) {
 	const context = cfg('INNERTUBE_CONTEXT');
 	if (!context) return Promise.reject(new Error('YouTube is not ready yet'));
 	const key = cfg('INNERTUBE_API_KEY');
 	const url = 'https://www.youtube.com' + path + '?prettyPrint=false' + (key ? '&key=' + encodeURIComponent(key) : '');
 	const headers = { 'Content-Type': 'application/json' };
+	if (bearer) headers.Authorization = 'Bearer ' + bearer;
 	const name = cfg('INNERTUBE_CONTEXT_CLIENT_NAME');
 	const version = cfg('INNERTUBE_CONTEXT_CLIENT_VERSION');
 	if (name) headers['X-Youtube-Client-Name'] = String(name);
@@ -190,7 +191,7 @@ function direct(path, payload, timeoutMs) {
 	const timer = setTimeout(() => ctrl && ctrl.abort(), timeoutMs || 20000);
 	return fetch(url, {
 		method: 'POST',
-		credentials: 'include',
+		credentials: bearer ? 'omit' : 'include', // signed in by the token alone, not the TV page's guest cookies
 		headers,
 		body: JSON.stringify(Object.assign({ context }, payload || {})),
 		signal: ctrl ? ctrl.signal : undefined,
@@ -211,6 +212,48 @@ export function browse(browseId, params) {
 	const payload = { browseId };
 	if (params) payload.params = params;
 	return innertube('/youtubei/v1/browse', payload);
+}
+
+/**
+ * The same browse, sent straight to YouTube with Loltube's own sign-in (the way SmartTube asks), for when the
+ * answer through YouTube's TV page comes back as signed out. Rejects when there is no usable sign-in.
+ */
+export async function browseSignedIn(browseId, params) {
+	const bearer = await freshToken();
+	if (!bearer) throw new Error('signin-expired');
+	const payload = { browseId };
+	if (params) payload.params = params;
+	return direct('/youtubei/v1/browse', payload, 20000, bearer);
+}
+
+/** 'yes' / 'no' when YouTube says whether the answer was for a signed-in viewer, else null. */
+export function answeredSignedIn(resp) {
+	try {
+		for (const s of (resp && resp.responseContext && resp.responseContext.serviceTrackingParams) || []) {
+			for (const p of s.params || []) if (p.key === 'logged_in') return p.value === '1' ? 'yes' : 'no';
+		}
+	} catch (e) {
+		/* no such field */
+	}
+	return null;
+}
+
+/** The kinds of things in an answer (for the "couldn't load" card), e.g. "tvSecondaryNavRenderer, gridRenderer". */
+export function shapesOf(resp) {
+	const out = [];
+	(function walk(n, depth) {
+		if (!n || typeof n !== 'object' || depth > 9 || out.length >= 6) return;
+		if (Array.isArray(n)) {
+			for (let i = 0; i < n.length && i < 3; i++) walk(n[i], depth + 1);
+			return;
+		}
+		for (const k in n) {
+			if (k === 'responseContext' || k === 'frameworkUpdates') continue;
+			if (/(Renderer|ViewModel)$/.test(k) && out.indexOf(k) < 0) out.push(k);
+			walk(n[k], depth + 1);
+		}
+	})(resp && resp.contents ? resp.contents : resp, 0);
+	return out.join(', ');
 }
 
 export function browseContinuation(token) {

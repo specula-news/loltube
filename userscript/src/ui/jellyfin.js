@@ -17,13 +17,13 @@ function mb(bytes) {
 export function openJellyfin() {
 	if (!isAndroid) {
 		message(
-			"Lolish's Project",
-			"Lolish's Project is the Jellyfin app for Android TV (your Lolish server, ExoPlayer + VLC, Li'Server downloads).\n\n" +
+			'Lolflix',
+			"Lolflix is the Jellyfin app for Android TV (your Lolish server, ExoPlayer + VLC, Li'Server downloads).\n\n" +
 				'Get it on your Android TV from:\n' + REPO_URL
 		);
 		return;
 	}
-	const wait = openDialog({ title: "Lolish's Manager", subtitle: 'Looking for the newest Lolish’s Project…', icon: 'movie', buttons: [{ label: 'Cancel' }] });
+	const wait = openDialog({ title: "Lolish's Manager", subtitle: 'Looking for the newest Lolflix…', icon: 'movie', buttons: [{ label: 'Cancel' }] });
 	call('lolishStatus', {}, 25000).then(
 		(st) => {
 			wait.close();
@@ -47,7 +47,7 @@ function show(st) {
 
 	const items = [];
 	for (const i of installed) {
-		items.push({ label: 'Open ' + (FLAVORS[i.flavor] ? FLAVORS[i.flavor].name : "Lolish's Project"), icon: 'play', hint: 'Version ' + i.versionName, onSelect: () => send('lolishOpen', { pkg: i.pkg }) });
+		items.push({ label: 'Open ' + (FLAVORS[i.flavor] ? FLAVORS[i.flavor].name : 'Lolflix'), icon: 'play', hint: 'Version ' + i.versionName, onSelect: () => send('lolishOpen', { pkg: i.pkg }) });
 	}
 	if (latest) {
 		for (const a of latest.assets || []) {
@@ -62,7 +62,7 @@ function show(st) {
 		}
 		if (latest.notes) items.push({ label: "What's new in " + latest.version, icon: 'info', onSelect: () => message(latest.version, latest.notes.slice(0, 1200)) });
 	}
-	openDialog({ title: "Lolish's Project", icon: 'movie', subtitle: 'Lolish’s Manager · Jellyfin for Android TV', body: h('div', { class: 'lt-jf-status' }, lines.join('\n')), items, wide: true });
+	openDialog({ title: 'Lolflix', icon: 'movie', subtitle: 'Lolish’s Manager · Jellyfin for Android TV', body: h('div', { class: 'lt-jf-status' }, lines.join('\n')), items, wide: true });
 }
 
 function install(asset, version) {

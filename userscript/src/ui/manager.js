@@ -7,7 +7,7 @@ import { openDialog, progress, message } from './dialog.js';
 import { openJellyfin, failed } from './jellyfin.js';
 
 export const APPS = [
-	{ id: 'lolish', name: "Lolish's Project", hint: 'Jellyfin for Android TV: your Lolish server, Live TV, Li’Server downloads', icon: 'movie', open: () => openJellyfin() },
+	{ id: 'lolish', name: 'Lolflix', hint: 'Jellyfin for Android TV: your Lolish server, Live TV, Li’Server downloads', icon: 'movie', open: () => openJellyfin() },
 	{ id: 'loltab', name: 'Loltab', hint: 'Web browser for Android TV, in the Lolish look', icon: 'link', repo: 'specula-news/loltab', packages: ['app.loltab.browser'], apk: '^loltab.*\\.apk$' },
 ];
 

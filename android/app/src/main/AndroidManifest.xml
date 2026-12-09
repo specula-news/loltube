@@ -18,6 +18,7 @@
 	<queries>
 		<package android:name="is.xyz.mpv" />
 		<package android:name="app.lumen.player" />
+		<package android:name="app.loltab.browser" />
 	</queries>
 
 	<application

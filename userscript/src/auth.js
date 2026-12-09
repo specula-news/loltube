@@ -98,6 +98,13 @@ function token() {
 	return state.access;
 }
 
+/** The token now, renewed first when it is (nearly) out of date. null = not signed in, or renewing failed. */
+export async function freshToken() {
+	if (!state || !state.refresh) return null;
+	if (!state.expires || Date.now() > state.expires - 60000) await renew();
+	return state && state.access && Date.now() < (state.expires || 0) ? state.access : null;
+}
+
 // ── Requests to YouTube carry the token ────────────────────────────────────────────
 function wantsToken(url) {
 	if (typeof url !== 'string') url = url && url.url ? url.url : String(url || '');
