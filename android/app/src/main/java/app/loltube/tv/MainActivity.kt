@@ -269,6 +269,7 @@ class MainActivity : ComponentActivity() {
 			.put("screenInches", (inches * 10).roundToInt() / 10.0)
 			.put("viewport", prefs.viewport)
 			.put("keys", true)
+			.put("video", VideoCaps.get(this)) // what the TV's video chip plays: the page keeps only those streams
 			.put(
 				"prefs",
 				JSONObject()

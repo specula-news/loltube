@@ -2,7 +2,7 @@
 import * as config from '../config.js';
 import { keepScreenOn } from '../platform.js';
 import * as yt from '../yt.js';
-import { showSpeed } from '../ui/widgets.js';
+import { showSpeed, toast } from '../ui/widgets.js';
 
 let lastVideoId = null;
 let ourRateChange = false;
@@ -101,8 +101,8 @@ function applyQuality(videoId) {
 		}
 		return;
 	}
-	// "Highest available": YouTube may offer higher ones a moment after the video starts.
-	if (pref === 'max' && Date.now() - qualityChecked >= 3000) {
+	// "Highest available": YouTube may offer higher ones a moment after the video starts (not after a step down).
+	if (pref === 'max' && loweredFor !== videoId && Date.now() - qualityChecked >= 3000) {
 		const best = pickQuality(p, 'max');
 		if (best && best !== qualityTarget && HEIGHT_OF[best] > (HEIGHT_OF[qualityTarget] || 0) && setQuality(best)) {
 			qualityTarget = best;
@@ -148,9 +148,13 @@ function attach(v) {
 		attachedVideo.removeEventListener('play', onPlayState);
 		attachedVideo.removeEventListener('pause', onPlayState);
 		attachedVideo.removeEventListener('ended', onPlayState);
+		attachedVideo.removeEventListener('waiting', onWaiting);
+		attachedVideo.removeEventListener('seeking', onSeeking);
 	}
 	attachedVideo = v;
 	v.addEventListener('ratechange', onRateChange);
+	v.addEventListener('waiting', onWaiting);
+	v.addEventListener('seeking', onSeeking);
 	v.addEventListener('play', onPlayState);
 	v.addEventListener('pause', onPlayState);
 	v.addEventListener('ended', onPlayState);
@@ -174,6 +178,72 @@ export function initPlayer() {
 				if (!document.documentElement.classList.contains('lt-previewing')) showSpeed(rate);
 			}
 		}
-		if (!v.paused) applyQuality(r.videoId);
+		if (!v.paused) {
+			applyQuality(r.videoId);
+			watchDrops(v, r.videoId);
+		}
 	}, 600);
+}
+
+// ---- The TV can't keep up (it drops many frames): one step lower, and say so ----
+let dropBase = null;
+let loweredFor = null; // this video was stepped down: "Highest" must not raise it again
+let stalls = []; // when the video stopped to load (not right after a jump)
+let lastSeek = 0;
+
+function onSeeking() {
+	lastSeek = Date.now();
+}
+
+function onWaiting() {
+	const v = attachedVideo;
+	if (!v || v.paused || v.currentTime < 3 || Date.now() - lastSeek < 4000) return;
+	stalls.push(Date.now());
+}
+
+function watchDrops(v, videoId) {
+	// Stopped to load three times within a minute: the connection can't keep up with this resolution.
+	stalls = stalls.filter((t) => Date.now() - t < 60000);
+	if (stalls.length >= 3) {
+		stalls = [];
+		stepDown(videoId, 'connection');
+		return;
+	}
+	if (typeof v.getVideoPlaybackQuality !== 'function' || v.seeking || v.readyState < 3) {
+		dropBase = null;
+		return;
+	}
+	const q = v.getVideoPlaybackQuality();
+	const now = Date.now();
+	if (!dropBase || dropBase.id !== videoId || q.totalVideoFrames < dropBase.total) {
+		dropBase = { id: videoId, at: now, total: q.totalVideoFrames, dropped: q.droppedVideoFrames };
+		return;
+	}
+	if (now - dropBase.at < 8000) return;
+	const frames = q.totalVideoFrames - dropBase.total;
+	const dropped = q.droppedVideoFrames - dropBase.dropped;
+	dropBase = { id: videoId, at: now, total: q.totalVideoFrames, dropped: q.droppedVideoFrames };
+	if (frames >= 90 && dropped / frames > 0.12) stepDown(videoId);
+}
+
+function stepDown(videoId, why) {
+	const p = yt.player();
+	if (!p) return;
+	try {
+		const now = p.getPlaybackQuality && p.getPlaybackQuality();
+		const levels = ((p.getAvailableQualityLevels && p.getAvailableQualityLevels()) || [])
+			.filter((q) => HEIGHT_OF[q])
+			.sort((a, b) => HEIGHT_OF[b] - HEIGHT_OF[a]);
+		const lower = levels.find((q) => HEIGHT_OF[q] < (HEIGHT_OF[now] || 0));
+		if (!lower || HEIGHT_OF[lower] < 480) return;
+		if (setQuality(lower)) {
+			qualityApplied = videoId;
+			qualityTarget = lower;
+			qualityChecked = Date.now();
+			loweredFor = videoId;
+			toast(why === 'connection' ? `The connection couldn’t keep up with ${HEIGHT_OF[now]}p: playing ${HEIGHT_OF[lower]}p` : `The TV couldn’t keep up with ${HEIGHT_OF[now]}p: playing ${HEIGHT_OF[lower]}p`);
+		}
+	} catch (e) {
+		/* the player API changed */
+	}
 }

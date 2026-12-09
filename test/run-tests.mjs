@@ -718,7 +718,7 @@ try {
 	// ── 10. Resolution chosen in Settings, and forced ──
 	console.log('Resolution');
 	{
-		const { page, context, errors } = await newPage(browser, { config: { preferredQuality: '720', forceQuality: true } });
+		const { page, context, errors } = await newPage(browser, { config: { preferredQuality: '720', forceQuality: true, playV: 1 } });
 		await wait(page, 2400);
 		await key(page, 'ArrowDown');
 		await wait(page, 300);
@@ -734,7 +734,7 @@ try {
 		await context.close();
 	}
 	{
-		// The default: always the highest resolution the video has.
+		// The default: the highest resolution the TV plays; not forced, so YouTube may step down when it must.
 		const { page, context, errors } = await newPage(browser, {});
 		await wait(page, 2400);
 		await key(page, 'ArrowDown');
@@ -746,7 +746,7 @@ try {
 		await page.evaluate(() => document.getElementById('mock-player').setPlaybackQualityRange('hd720')); // YouTube steps down
 		await wait(page, 4500);
 		const q2 = await page.evaluate(() => document.getElementById('mock-player').getPlaybackQuality());
-		check('and keeps it there', q2 === 'hd1080', q2);
+		check('not forced by default: YouTube may step down when the connection slows (no stutter)', q2 === 'hd720', q2);
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}
@@ -1150,6 +1150,34 @@ try {
 			return { before, after: window.__loltube.auth.signedIn(), kept: JSON.parse(sessionStorage.getItem('__kept') || '{}')['loltube-auth'] || null };
 		});
 		check('signing out also removes the app’s copy', k2.before && !k2.after && k2.kept === null, JSON.stringify(k2));
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
+	// ── 14b1. Smooth playback: only the streams the TV's video chip plays (like Tizen) ──
+	console.log('Streams the TV plays');
+	{
+		const { page, context, errors } = await newPage(browser, {});
+		await wait(page, 1500);
+		const r = await page.evaluate(() => {
+			const f = (codecs, w, hgt, fps) => ({ mimeType: `video/${codecs.startsWith('vp') ? 'webm' : 'mp4'}; codecs="${codecs}"`, width: w, height: hgt, fps });
+			const all = [
+				f('av01.0.16M.08', 7680, 4320, 30), f('av01.0.12M.08', 3840, 2160, 30), f('av01.0.08M.08', 1920, 1080, 30),
+				f('vp09.00.51.08', 3840, 2160, 30), f('vp09.00.51.08', 3840, 2160, 60), f('vp09.00.40.08', 1920, 1080, 60),
+				f('avc1.640028', 1920, 1080, 30), f('avc1.4d401f', 1280, 720, 30), { mimeType: 'audio/webm; codecs="opus"' },
+			];
+			const name = (x) => (x.mimeType.startsWith('audio') ? 'audio' : `${/codecs="([a-z0-9]{4})/.exec(x.mimeType)[1]}-${x.height}p${x.fps}`);
+			// A typical 4K Android TV: no AV1 chip, VP9 up to 4K at 30 (1080p at 60), H.264 up to 1080p, 4K screen.
+			const tv = { hw: { av01: { h30: 0, h60: 0 }, vp09: { h30: 2160, h60: 1080 }, avc1: { h30: 1080, h60: 1080 }, hev1: { h30: 2160, h60: 2160 } }, screen: 2160 };
+			const hd = { hw: tv.hw, screen: 1080 };
+			const nothing = { hw: { av01: { h30: 0, h60: 0 }, vp09: { h30: 0, h60: 0 }, avc1: { h30: 0, h60: 0 } }, screen: 2160 };
+			const pf = window.__loltube.playableFormats;
+			return { tv: pf(all, tv).map(name), hd: pf(all, hd).map(name), none: pf(all, nothing).length, tizen: pf(all, undefined).length };
+		});
+		check('4K TV without an AV1 chip: no AV1, no 8K, no 4K at 60', r.tv.join() === 'vp09-2160p30,vp09-1080p60,avc1-1080p30,avc1-720p30,audio', r.tv.join());
+		check('1080p TV: nothing taller than the screen', r.hd.join() === 'vp09-1080p60,avc1-1080p30,avc1-720p30,audio', r.hd.join());
+		check('A TV that reports no decoders keeps every stream (never left without a picture)', r.none === 9, r.none);
+		check('Samsung (Tizen, no app): every stream, as before', r.tizen === 9, r.tizen);
 		check('no page errors', errors.length === 0, errors.join(' | '));
 		await context.close();
 	}

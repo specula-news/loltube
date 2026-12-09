@@ -3,6 +3,7 @@
 // those is enough (the uBlock Origin rule TizenTube and youtube-webos use as well).
 import * as config from '../config.js';
 import { addProcessor } from '../hooks.js';
+import { nativeSettings } from '../platform.js';
 
 function isShortItem(item) {
 	if (!item) return false;
@@ -56,6 +57,39 @@ export function cleanShelves(contents) {
 	return out;
 }
 
+/** The codec of a stream's mimeType, as VideoCaps names it (av01, vp09, avc1, hev1), or ''. */
+function codecOf(mime) {
+	const m = /codecs="?([a-z0-9]+)/i.exec(mime || '');
+	const c = m ? m[1].toLowerCase() : '';
+	if (c === 'vp9' || c.indexOf('vp09') === 0) return 'vp09';
+	if (c.indexOf('av01') === 0) return 'av01';
+	if (c.indexOf('avc1') === 0 || c.indexOf('avc3') === 0) return 'avc1';
+	if (c.indexOf('hev1') === 0 || c.indexOf('hvc1') === 0) return 'hev1';
+	return '';
+}
+
+/**
+ * Only the video streams this TV's video chip plays (Android app: nativeSettings.video), up to the screen's height:
+ * the WebView would also take AV1 / 8K it can only decode on the processor, which stutters. A Samsung TV (Tizen) only
+ * offers what its chip plays; this does the same. Audio stays; a video is never left without any picture stream.
+ */
+export function playableFormats(formats, caps = nativeSettings.video) {
+	if (!caps || !caps.hw || !Array.isArray(formats)) return formats;
+	const screen = caps.screen || 0;
+	const ok = (f) => {
+		if (!f || !f.mimeType || f.mimeType.indexOf('video/') !== 0) return true;
+		const cap = caps.hw[codecOf(f.mimeType)];
+		if (!cap) return true; // a format the app didn't ask about: leave it to YouTube
+		const w = f.width || 0, hgt = f.height || 0;
+		const size = w && hgt ? Math.min(w, hgt) : hgt; // upright videos (Shorts): their short side
+		const limit = (f.fps || 30) > 31 ? cap.h60 : cap.h30;
+		if (!limit) return false; // no hardware decoder for it
+		return size <= limit && (!screen || size <= screen);
+	};
+	const kept = formats.filter(ok);
+	return kept.some((f) => f && f.mimeType && f.mimeType.indexOf('video/') === 0) ? kept : formats;
+}
+
 function cleanPlayerResponse(r) {
 	if (!r || typeof r !== 'object') return;
 	if (config.get('adblock')) {
@@ -72,7 +106,9 @@ function cleanPlayerResponse(r) {
 	// Preferred video codec: keep only that codec's video streams when the video has them.
 	const codec = config.get('preferredCodec');
 	const formats = r.streamingData && r.streamingData.adaptiveFormats;
-	if (codec && codec !== 'any' && Array.isArray(formats)) {
+	if (codec === 'hw' && Array.isArray(formats)) {
+		r.streamingData.adaptiveFormats = playableFormats(formats);
+	} else if (codec && codec !== 'any' && Array.isArray(formats)) {
 		const has = formats.some((f) => f && f.mimeType && f.mimeType.indexOf('video/') === 0 && f.mimeType.indexOf(codec) >= 0);
 		if (has) {
 			r.streamingData.adaptiveFormats = formats.filter(
