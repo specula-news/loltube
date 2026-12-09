@@ -1,4 +1,4 @@
-/*! Loltube 1.0.24 | GPL-3.0-only | https://github.com/specula-news/loltube
+/*! Loltube 1.0.25 | GPL-3.0-only | https://github.com/specula-news/loltube
  * Ad blocking, SponsorBlock and the YouTube TV hooks build on ideas from TizenTube (GPL-3.0, reisxd) and youtube-webos (MIT). */
 (() => {
   // userscript/src/hooks.js
@@ -592,12 +592,12 @@
     lastSpeed: 1,
     preferredQuality: "max",
     // max (highest the TV plays smoothly) | auto | 4320 | 2160 | 1440 | 1080 | 720 | 480 | 360
-    forceQuality: false,
-    // keep that resolution (YouTube can't lower it, even when the connection slows down)
+    forceQuality: true,
+    // keep that resolution (formats the TV's chip plays only, so it doesn't stutter)
     preferredCodec: "hw",
     // hw (what the TV's video chip plays) | any | vp9 | av01 | avc1
     playV: 0,
-    // 1 once the old "any format, forced" defaults were switched to smooth playback
+    // 2 once the defaults were switched to "what the TV plays, highest kept"
     seekStep: 10,
     // seconds for ◀ ▶ in the player
     autoplayNext: true,
@@ -675,10 +675,10 @@
       if (!raw) raw = keptGet(KEY2);
       else if (!keptGet(KEY2)) keptSet(KEY2, raw);
       const d = merge(DEFAULTS, raw ? JSON.parse(raw) : null);
-      if (d.playV !== 1) {
+      if (d.playV !== 2) {
         if (d.preferredCodec === "any") d.preferredCodec = "hw";
-        d.forceQuality = false;
-        d.playV = 1;
+        d.forceQuality = true;
+        d.playV = 2;
       }
       if (d.previewSoundV !== 1) {
         d.previewSound = true;
@@ -830,6 +830,9 @@
       }
     }
   }
+  function all() {
+    return clone(data);
+  }
 
   // userscript/src/features/adblock.js
   function isShortItem(item) {
@@ -888,9 +891,13 @@
     if (c.indexOf("hev1") === 0 || c.indexOf("hvc1") === 0) return "hev1";
     return "";
   }
+  var lastSeen = null;
+  function lastFormats() {
+    return lastSeen;
+  }
+  var shortList = (fs) => (fs || []).filter((f) => f && f.mimeType && f.mimeType.indexOf("video/") === 0).map((f) => "".concat(codecOf(f.mimeType), "-").concat(Math.min(f.width || 0, f.height || 0) || f.height, "p").concat(f.fps || ""));
   function playableFormats(formats, caps = nativeSettings.video) {
     if (!caps || !caps.hw || !Array.isArray(formats)) return formats;
-    const screen2 = caps.screen || 0;
     const ok = (f) => {
       if (!f || !f.mimeType || f.mimeType.indexOf("video/") !== 0) return true;
       const cap = caps.hw[codecOf(f.mimeType)];
@@ -899,10 +906,12 @@
       const size = w && hgt ? Math.min(w, hgt) : hgt;
       const limit = (f.fps || 30) > 31 ? cap.h60 : cap.h30;
       if (!limit) return false;
-      return size <= limit && (!screen2 || size <= screen2);
+      return size <= limit;
     };
     const kept = formats.filter(ok);
-    return kept.some((f) => f && f.mimeType && f.mimeType.indexOf("video/") === 0) ? kept : formats;
+    const out = kept.some((f) => f && f.mimeType && f.mimeType.indexOf("video/") === 0) ? kept : formats;
+    lastSeen = { offered: shortList(formats), kept: shortList(out), caps };
+    return out;
   }
   function cleanPlayerResponse(r) {
     if (!r || typeof r !== "object") return;
@@ -921,6 +930,10 @@
     const formats = r.streamingData && r.streamingData.adaptiveFormats;
     if (codec === "hw" && Array.isArray(formats)) {
       r.streamingData.adaptiveFormats = playableFormats(formats);
+    } else if (Array.isArray(formats)) {
+      lastSeen = { offered: shortList(formats), kept: null, setting: codec };
+    }
+    if (codec === "hw") {
     } else if (codec && codec !== "any" && Array.isArray(formats)) {
       const has = formats.some((f) => f && f.mimeType && f.mimeType.indexOf("video/") === 0 && f.mimeType.indexOf(codec) >= 0);
       if (has) {
@@ -1622,9 +1635,9 @@
     const designHeight = BASE_HEIGHT / ui;
     const scale = vh / designHeight;
     const width = vw / scale;
-    const layout = get("layoutMode");
+    const layout2 = get("layoutMode");
     const portrait = vh > vw;
-    const compact = layout === "compact" || layout !== "tv" && (width < 1500 || portrait);
+    const compact = layout2 === "compact" || layout2 !== "tv" && (width < 1500 || portrait);
     const edge = edgePercent();
     metrics = {
       width: Math.round(width),
@@ -1697,8 +1710,8 @@
     speed: { name: "Speed badge", icon: "speed" }
   };
   function widgetConf(id) {
-    const all = get("widgets") || {};
-    return Object.assign({ x: null, y: null, scale: 100, hidden: false }, all[id] || {});
+    const all2 = get("widgets") || {};
+    return Object.assign({ x: null, y: null, scale: 100, hidden: false }, all2[id] || {});
   }
   function placeStyle(el, id, fallback, edgeAnchored) {
     const c = widgetConf(id);
@@ -2119,7 +2132,8 @@
     const frames = q.totalVideoFrames - dropBase.total;
     const dropped = q.droppedVideoFrames - dropBase.dropped;
     dropBase = { id: videoId, at: now, total: q.totalVideoFrames, dropped: q.droppedVideoFrames };
-    if (frames >= 90 && dropped / frames > 0.12) stepDown(videoId);
+    void frames;
+    void dropped;
   }
   function stepDown(videoId, why) {
     const p = player();
@@ -2440,8 +2454,8 @@
     if (document.hidden) return;
     const stage2 = stageEl2();
     if (stage2) {
-      const all = stage2.querySelectorAll(".lt-scrolly");
-      for (let i = 0; i < all.length; i++) updateScrollbar(all[i]);
+      const all2 = stage2.querySelectorAll(".lt-scrolly");
+      for (let i = 0; i < all2.length; i++) updateScrollbar(all2[i]);
     }
     for (let i = boxes.length - 1; i >= 0; i--) {
       const b = boxes[i];
@@ -3735,8 +3749,8 @@
     };
     function redraw() {
       const cur = d.el.querySelector(".lt-item.lt-focus");
-      const all = Array.prototype.slice.call(d.el.querySelectorAll(".lt-item"));
-      d.setItems(items(), Math.max(0, all.indexOf(cur)));
+      const all2 = Array.prototype.slice.call(d.el.querySelectorAll(".lt-item"));
+      d.setItems(items(), Math.max(0, all2.indexOf(cur)));
     }
     d = openDialog({
       title: "Rows on Home",
@@ -3995,8 +4009,8 @@
       return m && m.label || pages[id] && pages[id].title || "";
     }
     function findCard(card) {
-      const all = scroll.querySelectorAll(".lt-card.lt-f");
-      for (const el of all) if (el.__card && el.__card.key === card.key) return el;
+      const all2 = scroll.querySelectorAll(".lt-card.lt-f");
+      for (const el of all2) if (el.__card && el.__card.key === card.key) return el;
       return null;
     }
     function columns() {
@@ -6228,8 +6242,8 @@
           for (const c of comments) {
             const el = commentEl(c);
             el.__ltOnFocus = () => {
-              const all = list.querySelectorAll(".lt-pl-cm");
-              if (next2 && !busy && Array.prototype.indexOf.call(all, el) >= all.length - 4) more();
+              const all2 = list.querySelectorAll(".lt-pl-cm");
+              if (next2 && !busy && Array.prototype.indexOf.call(all2, el) >= all2.length - 4) more();
             };
             list.insertBefore(el, wait);
           }
@@ -7152,8 +7166,115 @@
     });
   }
 
+  // userscript/src/ui/report.js
+  function trim(node, depth = 0) {
+    if (depth > 16) return "…";
+    if (Array.isArray(node)) return node.slice(0, 6).map((x) => trim(x, depth + 1)).concat(node.length > 6 ? ["… ".concat(node.length - 6, " more")] : []);
+    if (node && typeof node === "object") {
+      const o = {};
+      for (const k of Object.keys(node).slice(0, 50)) {
+        o[k] = /token|trackingParams|serializedShareEntity|loggingDirectives|visitorData/i.test(k) ? "…" : trim(node[k], depth + 1);
+      }
+      return o;
+    }
+    if (typeof node === "string") return node.length > 160 ? node.slice(0, 160) + "…" : node;
+    return node;
+  }
+  function layout() {
+    const vv = window.visualViewport;
+    const out = {
+      inner: [innerWidth, innerHeight],
+      outer: [outerWidth, outerHeight],
+      screen: [screen.width, screen.height],
+      dpr: devicePixelRatio,
+      visual: vv ? { w: vv.width, h: vv.height, scale: vv.scale, top: vv.offsetTop, left: vv.offsetLeft } : null,
+      doc: [document.documentElement.clientWidth, document.documentElement.clientHeight],
+      viewportMeta: (document.querySelector("meta[name=viewport]") || {}).content || null
+    };
+    out.scrollers = Array.from(document.querySelectorAll(".lt-app *, .lt-dialog *, .lt-settings *")).filter((el) => el.scrollHeight > el.clientHeight + 4 && /(auto|scroll)/.test(getComputedStyle(el).overflowY)).slice(0, 15).map((el) => {
+      const r = el.getBoundingClientRect();
+      const f2 = el.querySelector(".lt-focus, .lt-set-focus, :focus");
+      const fr = f2 && f2.getBoundingClientRect();
+      return {
+        cls: String(el.className).slice(0, 60),
+        box: [r.top, r.bottom, r.height].map(Math.round),
+        scrollTop: Math.round(el.scrollTop),
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        selected: fr ? [Math.round(fr.top), Math.round(fr.bottom)] : null
+      };
+    });
+    const f = document.querySelector(".lt-focus");
+    if (f) {
+      const r = f.getBoundingClientRect();
+      out.selected = { cls: String(f.className).slice(0, 60), top: Math.round(r.top), bottom: Math.round(r.bottom) };
+    }
+    return out;
+  }
+  function within(p, ms) {
+    return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("no answer in " + ms / 1e3 + " s")), ms))]);
+  }
+  async function subscriptions() {
+    const out = { signedIn: signedIn() };
+    const ways = [["throughThePage", () => browse("FEsubscriptions")], ["straight", () => browseSignedIn("FEsubscriptions")]];
+    for (const [name, ask] of ways) {
+      try {
+        const r = await within(ask(), 15e3);
+        out[name] = { answeredSignedIn: answeredSignedIn(r), shapes: shapesOf(r), answer: trim(r) };
+      } catch (e) {
+        out[name] = { error: String(e && e.message || e) };
+      }
+    }
+    return out;
+  }
+  function player2() {
+    const p = player();
+    const v = video();
+    const out = { formats: lastFormats() };
+    try {
+      out.quality = p && p.getPlaybackQuality && p.getPlaybackQuality();
+      out.levels = p && p.getAvailableQualityLevels && p.getAvailableQualityLevels();
+    } catch (e) {
+    }
+    if (v) {
+      out.video = { picture: [v.videoWidth, v.videoHeight], element: [v.clientWidth, v.clientHeight] };
+      try {
+        const q = v.getVideoPlaybackQuality();
+        out.video.frames = q.totalVideoFrames;
+        out.video.dropped = q.droppedVideoFrames;
+      } catch (e) {
+      }
+    }
+    return out;
+  }
+  async function sendReport() {
+    if (!isAndroid) {
+      toast("Reports are sent by the Android app");
+      return;
+    }
+    toast("Collecting what the TV sees…");
+    const report = {
+      app: "loltube",
+      version: nativeSettings.appVersion,
+      platform: platformName,
+      at: (/* @__PURE__ */ new Date()).toISOString(),
+      route: route(),
+      native: nativeSettings,
+      layout: layout(),
+      player: player2(),
+      subscriptions: await subscriptions(),
+      settings: all()
+    };
+    try {
+      const r = await call("sendReport", { report }, 4e4);
+      toast(r && r.saved ? "Report sent to Li’Server" : "Report sent");
+    } catch (e) {
+      toast("Couldn’t send it: " + (e && e.message || e));
+    }
+  }
+
   // userscript/src/ui/settings.js
-  var VERSION = true ? "1.0.24" : "dev";
+  var VERSION = true ? "1.0.25" : "dev";
   var pct = (v) => v + "%";
   var range = (a, b, step2) => {
     const out = [];
@@ -7383,11 +7504,11 @@
             type: "choice",
             choices: [["max", "Highest the TV plays smoothly"], ["auto", "Automatic (YouTube picks)"], ["4320", "8K (4320p)"], ["2160", "4K (2160p)"], ["1440", "1440p"], ["1080", "1080p"], ["720", "720p"], ["480", "480p"], ["360", "360p"]]
           },
-          { key: "forceQuality", label: "Force this resolution", hint: "YouTube may not lower it, even when the connection gets slow (can stutter)", type: "toggle" },
+          { key: "forceQuality", label: "Keep this resolution", hint: "YouTube may not lower it (only lowered when the video keeps stopping to load)", type: "toggle" },
           {
             key: "preferredCodec",
             label: "Video format",
-            hint: "What the TV plays: only formats its video chip decodes, up to the screen’s resolution, so videos don’t stutter",
+            hint: "What the TV plays: only formats its video chip decodes, so videos don’t stutter",
             type: "choice",
             choices: [["hw", "What the TV plays (recommended)"], ["any", "Any (YouTube picks)"], ["vp9", "VP9"], ["av01", "AV1"], ["avc1", "H.264"]]
           },
@@ -7463,6 +7584,7 @@
           // Typed in the app's own dialog (not in this page); empty = the Li'Server that Lolflix uses.
           isAndroid && { label: "Update server", hint: () => updateServerHint(), type: "action", icon: "link", run: () => send("editUpdateServer") },
           !isAndroid && { label: "Updates", hint: "TizenBrew updates Loltube by itself from GitHub", type: "info" },
+          isAndroid && { label: "Send a report to Li’Server", hint: "What this TV sees (screen sizes, YouTube’s answers, video formats), so problems can be fixed. No passwords.", type: "action", icon: "description", run: () => sendReport() },
           { label: "Lolish’s Manager", type: "heading" },
           ...APPS.map((app2) => ({ label: app2.name, hint: isAndroid ? "Install, update or open · " + app2.hint : app2.hint, type: "action", icon: app2.icon, run: () => openManagerApp(app2) })),
           { label: "More", type: "heading" },
@@ -8634,8 +8756,8 @@
       else ctx.openCard(c);
     }
     function keyEl(k) {
-      const all = root.querySelectorAll(".lt-f");
-      for (let i = 0; i < all.length; i++) if (all[i].getAttribute("data-key") === k) return all[i];
+      const all2 = root.querySelectorAll(".lt-f");
+      for (let i = 0; i < all2.length; i++) if (all2[i].getAttribute("data-key") === k) return all2[i];
       return null;
     }
     const sc = openScope(root, {
@@ -8688,8 +8810,8 @@
 
   // userscript/src/ui/app.js
   var home = null;
-  var player2 = null;
-  var screen = null;
+  var player3 = null;
+  var screen2 = null;
   var mode = "home";
   var handoff = null;
   var dismissed = /* @__PURE__ */ new WeakSet();
@@ -8704,12 +8826,12 @@
       onYouTube = null;
       applyOwn();
     }
-    const fromPlayer = mode === "player" || player2 && player2.isOpen();
+    const fromPlayer = mode === "player" || player3 && player3.isOpen();
     mode = "home";
     handoff = null;
-    if (player2) player2.close();
+    if (player3) player3.close();
     if (fromPlayer) detachYouTube();
-    if (screen && !(opts && opts.keepScreen)) screen.hide();
+    if (screen2 && !(opts && opts.keepScreen)) screen2.hide();
     home.show(opts);
     pauseStrayVideo();
     if (fromPlayer && afterPlayer) {
@@ -8737,8 +8859,8 @@
     mode = "player";
     handoff = null;
     home.hide();
-    screen.hide();
-    player2.open(Object.assign({ videoId: id }, info || {}));
+    screen2.hide();
+    player3.open(Object.assign({ videoId: id }, info || {}));
     if (fromPreview) {
       const v = video();
       if (v) v.muted = false;
@@ -8875,10 +8997,10 @@
     return card ? { title: card.title || "", channel: card.line1 || "", thumb: card.thumb || null } : {};
   }
   function showQuestion(context, extra) {
-    if (!own2() || screen.isOpen()) return screen.isOpen();
-    const info = player2.isOpen() ? player2.info() : null;
+    if (!own2() || screen2.isOpen()) return screen2.isOpen();
+    const info = player3.isOpen() ? player3.info() : null;
     const inPlayer = mode === "player";
-    return screen.show(
+    return screen2.show(
       Object.assign(
         {
           reason: context,
@@ -8887,9 +9009,9 @@
           icon: "youtube",
           ignoreTexts: info ? [info.title, info.channel].filter(Boolean) : [],
           onDone: () => {
-            if (!player2.isOpen()) return home.reload();
-            player2.retry();
-            const pi = player2.info();
+            if (!player3.isOpen()) return home.reload();
+            player3.retry();
+            const pi = player3.info();
             if (pi && pi.videoId && route().kind !== "watch" && retried !== pi.videoId) {
               retried = pi.videoId;
               resolve({ watchEndpoint: { videoId: pi.videoId } });
@@ -8908,8 +9030,8 @@
   }
   var onYouTube = null;
   function answerOnYouTube(o) {
-    const video2 = player2.isOpen() ? player2.info() : null;
-    if (player2.isOpen()) player2.close();
+    const video2 = player3.isOpen() ? player3.info() : null;
+    if (player3.isOpen()) player3.close();
     home.hide();
     mode = "youtube";
     handoff = null;
@@ -8923,13 +9045,13 @@
     applyOwn();
     if (o && o.video && route().kind === "watch") {
       mode = "player";
-      player2.open(o.video);
+      player3.open(o.video);
     } else showHome();
   }
   function signIn() {
     if (get("signInWith") !== "youtube") {
       if (mode === "player") showHome();
-      screen.hide();
+      screen2.hide();
       openSignIn(() => {
         home.renderNav();
         home.reload();
@@ -8942,9 +9064,9 @@
       return;
     }
     if (mode === "player") showHome();
-    screen.hide();
+    screen2.hide();
     resolve(SIGN_IN_COMMAND);
-    screen.show({
+    screen2.show({
       reason: "signin",
       context: "signin",
       force: true,
@@ -9333,8 +9455,8 @@
     setInterval(() => {
       if (!own2() || mode === "youtube" || preview) return;
       if (mode === "home") pauseStrayVideo();
-      if (screen.isOpen()) return;
-      if (mode === "player" && !player2.started()) return;
+      if (screen2.isOpen()) return;
+      if (mode === "player" && !player3.started()) return;
       const ctx = mode === "player" ? "player" : "start";
       const q = findInterrupt(ctx);
       if (!q || dismissed.has(q)) return;
@@ -9361,7 +9483,7 @@
     });
   }
   function offerSignIn() {
-    if (screen.isOpen() || mode !== "home" || signedIn2() === true) return;
+    if (screen2.isOpen() || mode !== "home" || signedIn2() === true) return;
     const top = topScope();
     if (top && top.name !== "home") return;
     const last = get("signInOffered") || 0;
@@ -9421,13 +9543,13 @@
     installDragScroll();
     installScrollbars();
     home = createHome(ctl);
-    player2 = createPlayer({
+    player3 = createPlayer({
       play: (card) => ctl.openCard(card),
       exit: () => showHome(),
       openSettings: (section) => ctl.openSettings(section),
       detach: () => detachYouTube(),
       playing: () => {
-        if (screen.isOpen() && screen.reason() === "player") screen.hide();
+        if (screen2.isOpen() && screen2.reason() === "player") screen2.hide();
       },
       interrupt: () => showQuestion("player"),
       failed: (info) => videoFailed(info),
@@ -9437,7 +9559,7 @@
         home.openBrowse(name, { browseId: id });
       }
     });
-    screen = createScreen({ home: () => showHome(), answerOnYouTube: (o) => answerOnYouTube(o) });
+    screen2 = createScreen({ home: () => showHome(), answerOnYouTube: (o) => answerOnYouTube(o) });
     applyOwn();
     installHide(own2);
     onChange2((key) => {
@@ -9481,7 +9603,7 @@
     else if (route().kind === "watch") {
       if (own2()) {
         mode = "player";
-        player2.open({ videoId: route().videoId });
+        player3.open({ videoId: route().videoId });
       } else showYouTube(true);
     } else {
       showHome();
@@ -9494,7 +9616,7 @@
       }, 4e3);
     }
     if (isAndroid) setTimeout(checkUpdatesOnStart, 8e3);
-    return { home, showHome, ctl, player: player2, screen, play };
+    return { home, showHome, ctl, player: player3, screen: screen2, play };
   }
 
   // userscript/src/css/loltube.css
@@ -9544,7 +9666,7 @@
   (function loltube() {
     if (window.__loltube) return;
     if (!/(^|\.)youtube\.com$/.test(location.hostname) && !window.__LOLTUBE_TEST__) return;
-    const api = window.__loltube = { version: "1.0.24", started: false, auth: { signedIn, signOut }, playableFormats };
+    const api = window.__loltube = { version: "1.0.25", started: false, auth: { signedIn, signOut }, playableFormats };
     safely("viewport", spoofViewport);
     safely("hooks", installHooks);
     safely("auth", installAuthHeader);
@@ -9562,11 +9684,11 @@
         initSponsorBlock();
         initPlayer();
         api.app = app2;
-        send("ready", { version: "1.0.24" });
+        send("ready", { version: "1.0.25" });
       } catch (e) {
         console.error("[Loltube] failed to start", e);
         (api.errors = api.errors || []).push("start: " + String(e && e.message || e));
-        send("ready", { version: "1.0.24", error: String(e && e.message) });
+        send("ready", { version: "1.0.25", error: String(e && e.message) });
       }
     }
     if (document.body) start();
