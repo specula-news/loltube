@@ -1154,6 +1154,48 @@ try {
 		await context.close();
 	}
 
+	// ── 14b2. Settings › Update server (Android app): the Li'Server that Lolflix uses, changed only in the app's dialog ──
+	console.log('Update server');
+	{
+		const pre = () => {
+			window.__calls = [];
+			window.LoltubeAndroid = {
+				call: (id, method) => {
+					window.__calls.push(method);
+					const answers = { updateServer: { own: '', host: 'server.example:5000', fromLolflix: true }, checkUpdate: { current: 'test', newer: false } };
+					setTimeout(() => window.__loltubeBridge.resolve(id, true, JSON.stringify(method in answers ? answers[method] : {})), 5);
+				},
+			};
+		};
+		const native = { appVersion: 'test', tv: true, touch: false, car: false, screenInches: 0, viewport: 'device', keys: true, prefs: { autoUpdate: false } };
+		const { page, context, errors } = await newPage(browser, { pre, native });
+		await wait(page, 2200);
+		await key(page, 'F1');
+		await wait(page, 400);
+		for (let i = 0; i < 16; i++) await key(page, 'ArrowDown');
+		await wait(page, 400);
+		const hintOf = () => page.evaluate(() => {
+			const row = Array.from(document.querySelectorAll('.lt-settings .lt-set-row')).find((r) => /Update server/.test(r.textContent));
+			return row ? row.querySelector('.lt-set-hint').textContent : null;
+		});
+		const h1 = await hintOf();
+		check('Settings › Updates & about shows the Li\u2019Server that Lolflix shares', /server\.example:5000, from Lolflix/.test(h1 || ''), h1);
+		await page.evaluate(() => {
+			const row = Array.from(document.querySelectorAll('.lt-settings .lt-set-row')).find((r) => /Update server/.test(r.textContent));
+			row.click();
+		});
+		await wait(page, 200);
+		const calls = await page.evaluate(() => window.__calls.slice());
+		check('Update server opens the app\u2019s own dialog (the page can\u2019t set it)', calls.includes('editUpdateServer') && !calls.includes('setUpdateServer'), calls.join(','));
+		await page.evaluate(() => window.__loltubeBridge.event('updateServer', JSON.stringify({ own: 'mine.example', host: 'mine.example', fromLolflix: false })));
+		await wait(page, 200);
+		const h2 = await hintOf();
+		check('after saving in the dialog, the row shows your own Li\u2019Server', /Li.Server at mine\.example \u00b7 GitHub as backup/.test(h2 || '') && !/Lolflix/.test(h2 || ''), h2);
+		await shot(page, '38-settings-update-server');
+		check('no page errors', errors.length === 0, errors.join(' | '));
+		await context.close();
+	}
+
 	// ── 14c. Signed in, but YouTube's TV page answers Subscriptions as a guest: Loltube asks YouTube straight ──
 	console.log('Subscriptions straight from YouTube');
 	for (const variant of ['direct works', 'nothing anywhere']) {

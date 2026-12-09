@@ -40,6 +40,14 @@ class Prefs(context: Context, private val isTv: Boolean) {
 		get() = sp.getBoolean(KEY_AUTO_UPDATE, true)
 		set(v) = sp.edit().putBoolean(KEY_AUTO_UPDATE, v).apply()
 
+	/**
+	 * Your Li'Server's address for updates ("" = the one Lolflix uses, see [UpdateServer]). Only the app's own
+	 * dialog changes it (Bridge.editUpdateServer), never the page: it is not one of the keys [set] takes.
+	 */
+	var updateServer: String
+		get() = sp.getString(KEY_UPDATE_SERVER, null) ?: ""
+		set(v) = sp.edit().putString(KEY_UPDATE_SERVER, v.trim()).apply()
+
 	/** Sets one value coming from the page; false when the key is unknown. */
 	fun set(key: String, value: Any?): Boolean {
 		when (key) {
@@ -74,5 +82,6 @@ class Prefs(context: Context, private val isTv: Boolean) {
 		const val KEY_UA = "userAgent"
 		const val KEY_ORIENTATION = "orientation"
 		const val KEY_AUTO_UPDATE = "autoUpdate"
+		const val KEY_UPDATE_SERVER = "updateServer"
 	}
 }

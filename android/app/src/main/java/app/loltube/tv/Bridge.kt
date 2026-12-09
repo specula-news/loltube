@@ -1,14 +1,19 @@
 package app.loltube.tv
 
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.text.InputType
 import android.view.KeyEvent
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -111,6 +116,12 @@ class Bridge(private val activity: MainActivity) {
 				if (key == Prefs.KEY_ORIENTATION) activity.runOnUiThread { activity.applyOrientation() }
 				null
 			}
+			// Settings › Update server: where updates come from (shown in the page, changed only in the app's dialog)
+			"updateServer" -> UpdateServer.status(activity, activity.prefs.updateServer)
+			"editUpdateServer" -> {
+				activity.runOnUiThread { editUpdateServer() }
+				null
+			}
 			"checkUpdate" -> checkUpdate()
 			"installUpdate" -> {
 				installUpdate()
@@ -148,11 +159,62 @@ class Bridge(private val activity: MainActivity) {
 		}
 	}
 
+	// ── Where updates come from: Li'Server first, GitHub as its backup ──────────────
+	/** Looks up the Li'Server again (yours, or the one Lolflix uses) before release info is asked. */
+	private fun refreshServer() {
+		UpdateServer.refresh(activity, activity.prefs.updateServer)
+	}
+
+	/** The address is typed in the app's own dialog, not in the page, so nothing in YouTube's page can change it. */
+	private fun editUpdateServer() {
+		val input = EditText(activity).apply {
+			setText(activity.prefs.updateServer)
+			hint = "https://your-server:5000"
+			inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+			setSingleLine()
+		}
+		val pad = (20 * activity.resources.displayMetrics.density).toInt()
+		val box = FrameLayout(activity).apply {
+			setPadding(pad, pad / 2, pad, 0)
+			addView(input)
+		}
+		AlertDialog.Builder(activity, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+			.setTitle("Update server")
+			.setMessage("Your Li'Server's address. Leave it empty to use the one Lolflix uses. GitHub is used when Li'Server can't be reached.")
+			.setView(box)
+			.setPositiveButton("Save") { _, _ ->
+				val typed = input.text.toString().trim()
+				if (typed.isNotEmpty() && UpdateServer.httpsBase(typed) == null) {
+					Toast.makeText(activity, "Use an https address, like https://example.com:5000", Toast.LENGTH_LONG).show()
+				} else {
+					activity.prefs.updateServer = typed
+					sendServerStatus()
+				}
+			}
+			.setNeutralButton("Use Lolflix's") { _, _ ->
+				activity.prefs.updateServer = ""
+				sendServerStatus()
+			}
+			.setNegativeButton("Cancel", null)
+			.show()
+	}
+
+	private fun sendServerStatus() {
+		pool.execute {
+			try {
+				event("updateServer", UpdateServer.status(activity, activity.prefs.updateServer))
+			} catch (e: Exception) {
+				// the page asks again when Settings opens
+			}
+		}
+	}
+
 	// ── Loltube updates ──────────────────────────────────────────────────────────
 	private fun loltubeApk(r: Release): Asset? = r.assets.firstOrNull { it.name.endsWith(".apk") && it.name.startsWith("loltube") }
 
 	private fun checkUpdate(): JSONObject {
 		val current = BuildConfig.VERSION_NAME
+		refreshServer()
 		val r = Net.latestRelease(UPDATE_REPO)
 		val apk = r?.let { loltubeApk(it) }
 		val out = JSONObject().put("current", current)
@@ -162,9 +224,11 @@ class Bridge(private val activity: MainActivity) {
 			.put("newer", Net.isNewer(r.tag, current))
 			.put("notes", r.notes)
 			.put("size", apk.size)
+			.put("from", r.from)
 	}
 
 	private fun installUpdate() {
+		refreshServer()
 		val r = Net.latestRelease(UPDATE_REPO) ?: throw IllegalStateException("No release found")
 		val apk = loltubeApk(r) ?: throw IllegalStateException("The release has no APK")
 		downloadAndInstall("loltube", apk.url, apk.size, ownPackage = true)
@@ -187,6 +251,7 @@ class Bridge(private val activity: MainActivity) {
 		}
 		val out = JSONObject().put("installed", installed)
 		try {
+			refreshServer()
 			val r = Net.latestRelease(LOLISH_REPO)
 			if (r != null) {
 				val assets = JSONArray()
@@ -224,6 +289,7 @@ class Bridge(private val activity: MainActivity) {
 			Regex("\\.apk$")
 		}
 		try {
+			refreshServer()
 			val r = Net.latestRelease(repo)
 			if (r != null) {
 				val assets = JSONArray()
@@ -232,7 +298,7 @@ class Bridge(private val activity: MainActivity) {
 						assets.put(JSONObject().put("name", x.name).put("url", x.url).put("size", x.size))
 					}
 				}
-				out.put("latest", JSONObject().put("version", r.version).put("notes", r.notes).put("assets", assets))
+				out.put("latest", JSONObject().put("version", r.version).put("notes", r.notes).put("assets", assets).put("from", r.from))
 			}
 		} catch (e: Exception) {
 			out.put("error", e.message ?: "network error")
@@ -247,6 +313,7 @@ class Bridge(private val activity: MainActivity) {
 	private fun downloadAndInstall(id: String, url: String, size: Long, ownPackage: Boolean) {
 		if (!Installer.canInstall(activity)) throw IllegalStateException("permission")
 		try {
+			if (UpdateServer.base == null) refreshServer() // the file may be on Li'Server
 			val file = Installer.download(activity, id, url, size) { percent, done, total ->
 				event("download", JSONObject().put("id", id).put("state", "downloading").put("percent", percent).put("done", done).put("total", total))
 			}

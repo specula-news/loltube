@@ -10,7 +10,7 @@ import java.net.URL
 data class Asset(val name: String, val url: String, val size: Long)
 
 /** The newest GitHub release of a repository. */
-data class Release(val tag: String, val version: String, val notes: String, val assets: List<Asset>)
+data class Release(val tag: String, val version: String, val notes: String, val assets: List<Asset>, val from: String = "GitHub")
 
 /**
  * Network requests made for the page (YouTube's security policy blocks them inside it) and
@@ -28,6 +28,9 @@ object Net {
 		"raw.githubusercontent.com",
 	)
 
+	/** Release files and release info: the hosts above, or the Li'Server that updates come from. */
+	fun isUpdateAllowed(url: String): Boolean = isAllowed(url) || UpdateServer.isServerUrl(url)
+
 	fun isAllowed(url: String): Boolean {
 		return try {
 			val u = URL(url)
@@ -37,9 +40,9 @@ object Net {
 		}
 	}
 
-	/** GET as text: returns (status, body). Bodies are capped at 4 MB. */
-	fun get(url: String, accept: String? = null): Pair<Int, String> {
-		if (!isAllowed(url)) throw IOException("Address not allowed: $url")
+	/** GET as text: returns (status, body). Bodies are capped at 4 MB. [update]: release info, Li'Server allowed too. */
+	fun get(url: String, accept: String? = null, update: Boolean = false): Pair<Int, String> {
+		if (!(if (update) isUpdateAllowed(url) else isAllowed(url))) throw IOException("Address not allowed: $url")
 		val c = URL(url).openConnection() as HttpURLConnection
 		c.connectTimeout = 10_000
 		c.readTimeout = 15_000
@@ -68,11 +71,26 @@ object Net {
 		}
 	}
 
-	/** The newest release of [repo] ("owner/name"), or null when there is none yet. */
+	/**
+	 * The newest release of [repo] ("owner/name"), or null when there is none yet: from Li'Server first
+	 * ([UpdateServer]), from GitHub (its backup) when Li'Server has none or can't be reached.
+	 */
 	fun latestRelease(repo: String): Release? {
+		UpdateServer.base?.let { server ->
+			try {
+				val (code, body) = get("$server/gh/repos/$repo/releases/latest", "application/vnd.github+json", update = true)
+				if (code in 200..299) parseRelease(body, "Li'Server").takeIf { it.assets.isNotEmpty() }?.let { return it }
+			} catch (e: Exception) {
+				// Li'Server not reachable from here: GitHub has the same releases
+			}
+		}
 		val (code, body) = get("https://api.github.com/repos/$repo/releases/latest", "application/vnd.github+json")
 		if (code == 404) return null
 		if (code !in 200..299) throw IOException("GitHub answered HTTP $code")
+		return parseRelease(body, "GitHub")
+	}
+
+	private fun parseRelease(body: String, from: String): Release {
 		val json = JSONObject(body)
 		val tag = json.optString("tag_name")
 		val list = ArrayList<Asset>()
@@ -84,7 +102,7 @@ object Net {
 			}
 		}
 		val notes = json.optString("body").takeIf { it != "null" }.orEmpty()
-		return Release(tag, tag.trimStart('v', 'V'), cleanNotes(notes), list)
+		return Release(tag, tag.trimStart('v', 'V'), cleanNotes(notes), list, from)
 	}
 
 	/** Release notes without commit trailer lines. */

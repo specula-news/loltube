@@ -46,7 +46,7 @@ function offer(u) {
 	openDialog({
 		title: 'Update available',
 		icon: 'sync',
-		subtitle: 'Loltube ' + u.latest + ' is ready (you have ' + u.current + ').' + (u.size ? '  ' + Math.round(u.size / 1048576) + ' MB' : '') + (notes ? '\n\n' + notes : ''),
+		subtitle: 'Loltube ' + u.latest + ' is ready (you have ' + u.current + ').' + (u.size ? '  ' + Math.round(u.size / 1048576) + ' MB' : '') + (u.from ? ', from ' + u.from : '') + (notes ? '\n\n' + notes : ''),
 		buttons: [
 			{ label: 'Update now', primary: true, onSelect: () => install(u) },
 			{ label: 'Later' },

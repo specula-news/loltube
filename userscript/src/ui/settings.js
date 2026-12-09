@@ -1,7 +1,7 @@
 // Settings: sections on the left, options on the right (like Lolish's Project).
 // ◀ ▶ change a value, OK toggles or opens, Back returns to the sections / closes.
 import * as config from '../config.js';
-import { isAndroid, platformName, nativeSettings, send } from '../platform.js';
+import { isAndroid, platformName, nativeSettings, send, call, onEvent } from '../platform.js';
 import { THEMES } from '../theme.js';
 import { CATEGORIES } from '../features/sponsorblock.js';
 import { guideEntries } from '../features/guide.js';
@@ -29,6 +29,15 @@ const range = (a, b, step) => {
 	for (let v = a; v <= b + 1e-9; v += step) out.push(Math.round(v * 100) / 100);
 	return out;
 };
+
+// Where updates come from (the app looks it up: your Li'Server, the one Lolflix uses, or GitHub only).
+let updateServer = null;
+function updateServerHint() {
+	const s = updateServer;
+	if (!s) return 'Your Li\u2019Server first, GitHub when it can\u2019t be reached';
+	if (!s.host) return 'GitHub \u00b7 Lolflix shares your Li\u2019Server here once it has one, or type its address';
+	return 'Li\u2019Server at ' + s.host + (s.fromLolflix ? ', from Lolflix' : '') + ' \u00b7 GitHub as backup';
+}
 
 // Native (Android app) settings: kept by the app, applied after a restart.
 const nativeLocal = Object.assign({}, nativeSettings.prefs || {});
@@ -279,6 +288,8 @@ function sections() {
 				{ label: 'Version', hint: () => 'Loltube ' + VERSION + (nativeSettings.appVersion ? ' · app ' + nativeSettings.appVersion : '') + ' · ' + platformName, type: 'info' },
 				isAndroid && { label: 'Check for updates', type: 'action', icon: 'sync', run: () => checkForUpdates(true) },
 				isAndroid && { native: 'autoUpdate', def: true, label: 'Check for updates automatically', type: 'toggle' },
+				// Typed in the app's own dialog (not in this page); empty = the Li'Server that Lolflix uses.
+				isAndroid && { label: 'Update server', hint: () => updateServerHint(), type: 'action', icon: 'link', run: () => send('editUpdateServer') },
 				!isAndroid && { label: 'Updates', hint: 'TizenBrew updates Loltube by itself from GitHub', type: 'info' },
 				{ label: 'Lolish’s Manager', type: 'heading' },
 				...MANAGER_APPS.map((app) => ({ label: app.name, hint: isAndroid ? 'Install, update or open \u00b7 ' + app.hint : app.hint, type: 'action', icon: app.icon, run: () => openManagerApp(app) })),
@@ -539,9 +550,16 @@ export function openSettings(ctx) {
 
 	const unsubConfig = config.onChange(() => renderBody());
 	const unsubAuth = auth.onChange(() => renderBody());
+	const serverShown = (s) => {
+		updateServer = s;
+		if (sectionId === 'about') renderBody();
+	};
+	const unsubServer = isAndroid ? onEvent('updateServer', serverShown) : () => {};
+	if (isAndroid) call('updateServer', {}, 10000).then(serverShown, () => {});
 	const unsub = () => {
 		unsubConfig();
 		unsubAuth();
+		unsubServer();
 	};
 
 	renderSide();
