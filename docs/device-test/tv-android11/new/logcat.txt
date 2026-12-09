@@ -1,86 +1,56 @@
 --------- beginning of main
 --------- beginning of system
-I/chromium( 2418): [2418:2469:INFO:structure_storage.cc(35)] Writing state to file: /data/user/0/com.google.android.apps.mediashell/cache/usonia_trusted_devices_fcm_connected_time
-I/chromium( 2418): [2418:2418:INFO:ccs_transport_gcm.cc(244)] Registered GCM handler
-W/chromium( 2418): [2418:2418:WARNING:ccs_manager_impl.cc(1522)] Device does not have a weave device id
-I/chromium( 2418): [2418:2418:INFO:ccs_transport_https.cc(1242)] No cloud settings for register request
-W/chromium( 2418): [2418:2418:WARNING:client_auth_signer.cc(168)] No private key, hence empty signature.
-I/chromium( 2418): [2418:2418:INFO:ccs_manager_impl.cc(1452)] Registering device with CCS: message_id = eab75663-19f0-478d-85a7-0363a4625301
-I/chromium( 2418): [2418:2418:INFO:application_identification_settings.cc(1442)] Missing signature, return empty JWT
-E/chromium( 2418): [2418:2418:ERROR:ccs_transport_https.cc(1198)] CreateAndSignJwtAsync() returned invalid JWT. Not attaching to headers.
-E/chromium( 2418): [2418:2418:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
-I/chromium( 2418): [2418:2418:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out
-I/chromium( 2418): [2418:2469:INFO:structure_storage.cc(35)] Writing state to file: /data/user/0/com.google.android.apps.mediashell/cache/usonia_fetch_in_progress
-I/chromium( 2418): [2418:2469:INFO:crl_downloader.cc(155)] CRL processed.
-I/chromium( 2418): [2418:2469:INFO:metrics_recorder.cc(188)] cast event: Cast.CRL.DownloadSuccess
-E/chromium( 2418): [2418:2469:ERROR:cert_util.cc(174)] Certs missing,
-E/chromium( 2418): [2418:2469:ERROR:client_auth_signer.cc(205)] Cast certificate verification: CastCertError::ERR_CERTS_MISSING
-I/chromium( 2418): [2418:2469:INFO:metrics_recorder.cc(188)] cast event: Cast.Auth.Error.CertMissing
-I/chromium( 2418): [2418:2500:INFO:structure_info_from_trusted_devices.cc(311)] Getting trusted devices from HDS, num_in_flight_requests = 1
-I/chromium( 2418): [2418:2418:INFO:application_identification_settings.cc(1437)] CreateJwt completed; running all done signing callbacks.
-I/chromium( 2418): [2418:2418:INFO:application_identification_settings.cc(1442)] Missing signature, return empty JWT
-E/chromium( 2418): [2418:2418:ERROR:ccs_transport_https.cc(1198)] CreateAndSignJwtAsync() returned invalid JWT. Not attaching to headers.
-E/chromium( 2418): [2418:2418:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
-I/chromium( 2418): [2418:2418:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out
-E/chromium( 2418): [2418:2418:ERROR:ccs_transport_https.cc(1846)] Received response code 403 for message_id = eab75663-19f0-478d-85a7-0363a4625301 - 
-I/chromium( 2418): [2418:2418:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.Register.Out.Error
-I/chromium( 2418): [2418:2418:INFO:ccs_manager_impl.cc(2465)] Scheduling next register for device in time: 54.353 s
-I/chromium( 2418): [2418:2418:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
-E/chromium( 2418): [2418:2418:ERROR:ccs_transport_https.cc(1846)] Received response code 401 for message_id = 03e471cb-7539-41e1-8480-c3113831de86 - 
-I/chromium( 2418): [2418:2418:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
-E/chromium( 2418): [2418:2500:ERROR:structure_info_from_trusted_devices.cc(379)] Failed to get trusted devices from HDS.
-I/ActivityManager(  472): Start proc 3010:com.android.vending:quick_launch/u0a54 for service {com.android.vending/com.google.android.finsky.ipcservers.quicklaunch.QuickLaunchGrpcServerAndroidService}
-I/chromium( 2418): [2418:2418:INFO:lycra_gcm.cc(207)] Registered GCM handler
-I/chromium( 2418): [2418:2467:INFO:structure_storage.cc(35)] Writing state to file: /data/user/0/com.google.android.apps.mediashell/cache/usonia_trusted_devices_fcm_connected_time
-I/ActivityManager(  472): Start proc 3050:com.google.android.tv/u0a49 for broadcast {com.google.android.tv/com.google.android.tv.livechannels.tunerinputcontroller.TunerInputControllerImpl$IntentReceiver}
-I/ActivityManager(  472): Start proc 3080:com.android.tv.common/u0a49 for content provider {com.google.android.tv/com.android.tv.common.CommonPreferenceProvider}
+I/ActivityManager(  472): Start proc 2948:com.google.android.tv/u0a50 for broadcast {com.google.android.tv/com.google.android.tv.livechannels.tunerinputcontroller.TunerInputControllerImpl$IntentReceiver}
+I/ActivityManager(  472): Start proc 3006:com.android.tv.common/u0a50 for content provider {com.google.android.tv/com.android.tv.common.CommonPreferenceProvider}
+W/ActivityManager(  472): Foreground service started from background can not have location/camera/microphone access: service com.google.android.tv/com.android.tv.dvr.recorder.DvrRecordingService
 I/ActivityManager(  472): Finished processing BOOT_COMPLETED for u0
-I/ActivityManager(  472): Killing 3050:com.google.android.tv/u0a49 (adj 905): change com.google.android.tv
-I/ActivityManager(  472): Killing 3080:com.android.tv.common/u0a49 (adj 915): change com.google.android.tv
-I/ActivityManager(  472): Start proc 3168:app.loltube.tv/u0a76 for pre-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
-I/ActivityManager(  472): Start proc 3206:com.google.android.webview:webview_service/u0a64 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
-I/ActivityManager(  472): Start proc 3214:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
-I/chromium( 2418): [2418:2418:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
-I/chromium( 3214): [INFO:audio_latency.cc(167)] audioHardwareBufferSize = 2048
-I/ActivityManager(  472): Waited long enough for: ServiceRecord{f9bbf3 u0 com.google.android.apps.mediashell/.MediaShellCastReceiverService}
-I/chromium( 2418): [2418:2418:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
-I/chromium( 2418): [2418:2500:INFO:structure_info_from_trusted_devices.cc(311)] Getting trusted devices from HDS, num_in_flight_requests = 1
-W/chromium( 2418): [2418:2418:WARNING:client_auth_signer.cc(168)] No private key, hence empty signature.
-I/chromium( 2418): [2418:2418:INFO:application_identification_settings.cc(1437)] CreateJwt completed; running all done signing callbacks.
-I/chromium( 2418): [2418:2418:INFO:application_identification_settings.cc(1442)] Missing signature, return empty JWT
-E/chromium( 2418): [2418:2418:ERROR:ccs_transport_https.cc(1198)] CreateAndSignJwtAsync() returned invalid JWT. Not attaching to headers.
-E/chromium( 2418): [2418:2418:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
-I/chromium( 2418): [2418:2418:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out
-E/chromium( 2418): [2418:2418:ERROR:ccs_transport_https.cc(1846)] Received response code 401 for message_id = 1410afb5-ab1b-49ac-945d-fe01a019b4a7 - 
-I/chromium( 2418): [2418:2418:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
-E/chromium( 2418): [2418:2500:ERROR:structure_info_from_trusted_devices.cc(379)] Failed to get trusted devices from HDS.
+I/ActivityManager(  472): Killing 2948:com.google.android.tv/u0a50 (adj 800): change com.google.android.tv
+W/ActivityManager(  472): Scheduling restart of crashed service com.google.android.tv/com.android.tv.dvr.recorder.DvrRecordingService in 1000ms for start-requested
+I/ActivityManager(  472): Killing 3006:com.android.tv.common/u0a50 (adj 800): change com.google.android.tv
+I/ActivityManager(  472): Start proc 3087:app.loltube.tv/u0a76 for pre-top-activity {app.loltube.tv/app.loltube.tv.MainActivity}
+I/chromium( 2408): [2408:2408:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
+I/ActivityManager(  472): Start proc 3122:com.google.android.webview:webview_service/u0a63 for service {com.google.android.webview/org.chromium.android_webview.services.VariationsSeedServer}
+I/ActivityManager(  472): Start proc 3130:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {app.loltube.tv/org.chromium.content.app.SandboxedProcessService0:0}
+I/ActivityManager(  472): Start proc 3180:com.google.android.tv/u0a50 for service {com.google.android.tv/com.android.tv.dvr.recorder.DvrRecordingService}
+W/ActivityManager(  472): Stopping service due to app idle: u0a50 -1s590ms com.google.android.tv/com.android.tv.dvr.recorder.DvrRecordingService
+I/chromium( 3130): [INFO:audio_latency.cc(167)] audioHardwareBufferSize = 2048
+I/chromium( 2408): [2408:2494:INFO:structure_info_from_trusted_devices.cc(311)] Getting trusted devices from HDS, num_in_flight_requests = 1
+W/chromium( 2408): [2408:2408:WARNING:client_auth_signer.cc(168)] No private key, hence empty signature.
+I/chromium( 2408): [2408:2408:INFO:application_identification_settings.cc(1437)] CreateJwt completed; running all done signing callbacks.
+I/chromium( 2408): [2408:2408:INFO:application_identification_settings.cc(1442)] Missing signature, return empty JWT
+E/chromium( 2408): [2408:2408:ERROR:ccs_transport_https.cc(1198)] CreateAndSignJwtAsync() returned invalid JWT. Not attaching to headers.
+E/chromium( 2408): [2408:2408:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
+I/chromium( 2408): [2408:2408:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out
+E/chromium( 2408): [2408:2408:ERROR:ccs_transport_https.cc(1846)] Received response code 401 for message_id = 74abf437-2cc8-4b7a-a073-74510297b468 - 
+I/chromium( 2408): [2408:2408:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
+E/chromium( 2408): [2408:2494:ERROR:structure_info_from_trusted_devices.cc(379)] Failed to get trusted devices from HDS.
+I/ActivityManager(  472): Waited long enough for: ServiceRecord{acfdba2 u0 com.google.android.apps.mediashell/.MediaShellCastReceiverService}
+I/chromium( 2408): [2408:2408:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
+I/ActivityManager(  472): Start proc 3319:com.android.tv.common/u0a50 for content provider {com.google.android.tv/com.android.tv.common.CommonPreferenceProvider}
+I/ActivityManager(  472): Killing 1353:com.android.keychain/1000 (adj 985): empty #17
+I/ActivityManager(  472): Killing 1212:com.android.tv.provision/u0a51 (adj 985): empty #17
+I/ActivityManager(  472): Killing 1554:com.android.localtransport/1000 (adj 975): empty #17
+I/ActivityManager(  472): Killing 1711:com.android.externalstorage/u0a29 (adj 975): empty #17
+I/chromium( 2408): [2408:2408:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
 W/ActivityManager(  472): Unable to start service Intent { cmp=com.google.android.gms/.fido.authenticator.service.AuthenticatorService } U=0: not found
 W/ActivityManager(  472): Unable to start service Intent { act=com.google.android.gms.nearby.discovery:ACTION_INIT_MESSAGES_PATH cmp=com.google.android.gms/.nearby.discovery.service.DiscoveryService } U=0: not found
-I/ActivityManager(  472): Killing 1190:com.android.tv.provision/u0a52 (adj 985): empty #17
-I/ActivityManager(  472): Killing 1406:com.android.keychain/1000 (adj 985): empty #18
-I/ActivityManager(  472): Killing 1569:com.android.localtransport/1000 (adj 975): empty #17
-I/chromium( 2418): [2418:2418:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
-I/ActivityManager(  472): Killing 1755:com.android.externalstorage/u0a28 (adj 975): empty #17
+I/chromium( 2408): [2408:2494:INFO:structure_info_from_trusted_devices.cc(311)] Getting trusted devices from HDS, num_in_flight_requests = 1
+W/chromium( 2408): [2408:2408:WARNING:client_auth_signer.cc(168)] No private key, hence empty signature.
+I/chromium( 2408): [2408:2408:INFO:application_identification_settings.cc(1437)] CreateJwt completed; running all done signing callbacks.
+I/chromium( 2408): [2408:2408:INFO:application_identification_settings.cc(1442)] Missing signature, return empty JWT
+E/chromium( 2408): [2408:2408:ERROR:ccs_transport_https.cc(1198)] CreateAndSignJwtAsync() returned invalid JWT. Not attaching to headers.
+E/chromium( 2408): [2408:2408:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
+I/chromium( 2408): [2408:2408:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out
+E/chromium( 2408): [2408:2408:ERROR:ccs_transport_https.cc(1846)] Received response code 401 for message_id = 7e66e5a5-4011-4d54-8d1b-06c7c7e717c4 - 
+I/chromium( 2408): [2408:2408:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
+E/chromium( 2408): [2408:2494:ERROR:structure_info_from_trusted_devices.cc(379)] Failed to get trusted devices from HDS.
+W/chromium( 2408): [2408:2408:WARNING:debug_endpoint_manager_grpc_client.cc(393)] Giving up queueing debug endpoint manager gRPC client RPC requests, discarding 4 RPC calls.
+I/ActivityManager(  472): Killing 1295:com.android.printspooler/u0a42 (adj 975): empty #17
+I/ActivityManager(  472): Process com.google.android.gms (pid 2777) has died: fg  BTOP
+W/ActivityManager(  472): Scheduling restart of crashed service com.google.android.gms/.chimera.container.ExternalFileApkService in 1000ms for start-requested
+W/ActivityManager(  472): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsIntentOperationService in 44000ms for start-requested
+W/ActivityManager(  472): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsBoundBrokerService in 11000ms for connection
+I/ActivityManager(  472): Start proc 3601:com.google.android.gms/u0a52 for service {com.google.android.gms/com.google.android.gms.chimera.container.ExternalFileApkService}
+I/chromium( 2408): [2408:2408:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
 W/ActivityManager(  472): Unable to start service Intent { cmp=com.google.android.gms/.fido.fido2.pollux.CableAuthenticatorService } U=0: not found
-I/ActivityManager(  472): Process com.google.android.gms (pid 2764) has died: fg  BTOP
-W/ActivityManager(  472): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsIntentOperationService in 54440ms for start-requested
-W/ActivityManager(  472): Scheduling restart of crashed service com.google.android.gms/.chimera.GmsBoundBrokerService in 1000ms for connection
-W/ActivityManager(  472): Scheduling restart of crashed service com.google.android.gms/.icing.service.AppIndexingService in 204000ms for connection
-W/ActivityManager(  472): Scheduling restart of crashed service com.google.android.gms/.chimera.container.ExternalFileApkService in 11000ms for start-requested
-W/ActivityManager(  472): Scheduling restart of crashed service com.google.android.gms/.icing.service.IndexService in 324000ms for connection
-I/ActivityManager(  472): Start proc 3632:com.google.android.gms/u0a50 for service {com.google.android.gms/com.google.android.gms.chimera.GmsBoundBrokerService}
-W/chromium( 2418): [2418:2418:WARNING:debug_endpoint_manager_grpc_client.cc(393)] Giving up queueing debug endpoint manager gRPC client RPC requests, discarding 4 RPC calls.
-W/ActivityManager(  472): Unable to start service Intent { cmp=com.google.android.gms/.fido.fido2.pollux.CableAuthenticatorService } U=0: not found
-I/chromium( 2418): [2418:2418:INFO:debug_endpoint_manager_grpc_client.cc(365)] gRPC client channel state changed to GRPC_CHANNEL_TRANSIENT_FAILURE
-W/ActivityManager(  472): stopServiceToken startId 653 is last, but have 2 remaining args
-W/ActivityManager(  472): stopServiceToken startId 838 is last, but have 1 remaining args
-I/chromium( 2418): [2418:2500:INFO:structure_info_from_trusted_devices.cc(311)] Getting trusted devices from HDS, num_in_flight_requests = 1
-W/chromium( 2418): [2418:2418:WARNING:client_auth_signer.cc(168)] No private key, hence empty signature.
-I/chromium( 2418): [2418:2418:INFO:application_identification_settings.cc(1437)] CreateJwt completed; running all done signing callbacks.
-I/chromium( 2418): [2418:2418:INFO:application_identification_settings.cc(1442)] Missing signature, return empty JWT
-E/chromium( 2418): [2418:2418:ERROR:ccs_transport_https.cc(1198)] CreateAndSignJwtAsync() returned invalid JWT. Not attaching to headers.
-E/chromium( 2418): [2418:2418:ERROR:cast_auth_headers.cc(169)] Unable to update signature header
-I/chromium( 2418): [2418:2418:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out
-E/chromium( 2418): [2418:2418:ERROR:ccs_transport_https.cc(1846)] Received response code 401 for message_id = 01dcc63a-f701-4ee3-9ce0-8302dc3a5c35 - 
-I/chromium( 2418): [2418:2418:INFO:metrics_recorder.cc(188)] cast event: Cloud.Transport.Https.GetTrustedDevices.Out.Error
-E/chromium( 2418): [2418:2500:ERROR:structure_info_from_trusted_devices.cc(379)] Failed to get trusted devices from HDS.
+I/ActivityManager(  472): Killing 2138:com.android.dynsystem/1000 (adj 985): empty #17
