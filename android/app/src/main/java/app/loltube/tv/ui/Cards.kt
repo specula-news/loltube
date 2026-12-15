@@ -162,15 +162,16 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 			h.image.clipToOutline = false
 		}
 		h.image.layoutParams = imageParams
-		Images.load(h.image, item.picture()) { bmp ->
+		val w = (card.layoutParams?.width?.takeIf { it > 0 } ?: cardWidth).coerceAtLeast(160)
+		Images.load(h.image, item.picture(), maxWidth = w) { bmp ->
 			if (bmp != null || itemOf(card) !== item) return@load
 			val second = item.pictureFallback()
 			if (second != null && second != item.picture()) {
-				Images.load(h.image, second) { b2 ->
-					if (b2 == null && item.thumb != null && item.thumb != second && itemOf(card) === item) Images.load(h.image, item.thumb)
+				Images.load(h.image, second, maxWidth = w) { b2 ->
+					if (b2 == null && item.thumb != null && item.thumb != second && itemOf(card) === item) Images.load(h.image, item.thumb, maxWidth = w)
 				}
 			} else if (item.thumb != null && item.thumb != item.picture()) {
-				Images.load(h.image, item.thumb)
+				Images.load(h.image, item.thumb, maxWidth = w)
 			}
 		}
 

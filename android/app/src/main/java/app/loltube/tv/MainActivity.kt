@@ -115,8 +115,7 @@ class MainActivity : ComponentActivity() {
 		selectNav(if (navs.any { it.id == start }) start else navs.firstOrNull { it.id != "account" }?.id ?: "settings", focusPage = true)
 		updateAccountNav()
 		if (Auth.signedIn && Auth.name.isEmpty()) background({ Auth.loadAccount() }) {}
-		// YouTube's TV streams need the player's challenge answered: get that ready before the first video.
-		app.loltube.tv.yt.Ejs.warmUp(applicationContext)
+		// (The challenge solver only starts when a video needs it: the visionOS streams don't.)
 		LoltubeApp.takeLastCrash(this)?.let { crash -> root.post { showCrash(crash) } }
 		root.postDelayed({ checkUpdatesQuietly() }, 4000)
 		handleIntent(intent)

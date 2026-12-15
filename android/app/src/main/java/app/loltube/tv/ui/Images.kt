@@ -26,7 +26,7 @@ object Images {
 	private val main = Handler(Looper.getMainLooper())
 
 	private val memory = object : LruCache<String, Bitmap>(
-		(Runtime.getRuntime().maxMemory() / 1024 / 4).toInt().coerceAtLeast(24 * 1024)
+		(Runtime.getRuntime().maxMemory() / 1024 / 8).toInt().coerceAtLeast(16 * 1024)
 	) {
 		override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
 	}
@@ -48,14 +48,16 @@ object Images {
 	 * Loads [url] into [view]. The view's previous image is cleared immediately so recycled
 	 * cards never flash the wrong poster.
 	 */
-	fun load(view: ImageView, url: String?, fade: Boolean = true, onLoaded: ((Bitmap?) -> Unit)? = null) {
+	fun load(view: ImageView, url: String?, fade: Boolean = true, maxWidth: Int = 0, onLoaded: ((Bitmap?) -> Unit)? = null) {
 		view.setTag(R.id.tag_image_url, url)
 		if (url.isNullOrBlank()) {
 			view.setImageDrawable(null)
 			onLoaded?.invoke(null)
 			return
 		}
-		memory.get(url)?.let {
+		// A card's picture is kept at the card's size: big pictures for many cards would fill the TV's memory.
+		val key = if (maxWidth > 0) "$url#$maxWidth" else url
+		memory.get(key)?.let {
 			view.setImageBitmap(it)
 			view.alpha = 1f
 			onLoaded?.invoke(it)
@@ -63,10 +65,10 @@ object Images {
 		}
 		view.setImageDrawable(null)
 		executor.execute {
-			val bitmap = runCatching { fromDisk(url) ?: download(url) }
+			val bitmap = runCatching { fromDisk(url, maxWidth) ?: download(url, maxWidth) }
 				.onFailure { Log.d("Images", "Failed $url: ${it.message}") }
 				.getOrNull()
-			if (bitmap != null) memory.put(url, bitmap)
+			if (bitmap != null) memory.put(key, bitmap)
 			main.post {
 				if (view.getTag(R.id.tag_image_url) != url) return@post
 				view.setImageBitmap(bitmap)
@@ -133,14 +135,14 @@ object Images {
 		return File(cacheDir, digest.joinToString("") { "%02x".format(it) })
 	}
 
-	private fun fromDisk(url: String): Bitmap? {
+	private fun fromDisk(url: String, maxWidth: Int = 0): Bitmap? {
 		val file = fileFor(url)
 		if (!file.exists()) return null
 		file.setLastModified(System.currentTimeMillis())
-		return decode(file.readBytes())
+		return decode(file.readBytes(), maxWidth)
 	}
 
-	private fun download(url: String): Bitmap? {
+	private fun download(url: String, maxWidth: Int = 0): Bitmap? {
 		// Follows redirects, also from http to https (posters from other sites often move like that).
 		var address = url
 		repeat(4) {
@@ -160,7 +162,7 @@ object Images {
 				}
 				if (code !in 200..299) return null
 				val bytes = connection.inputStream.use { it.readBytes() }
-				val bitmap = decode(bytes) ?: return null
+				val bitmap = decode(bytes, maxWidth) ?: return null
 				runCatching { fileFor(url).writeBytes(bytes) }
 				return bitmap
 			} finally {
@@ -171,17 +173,25 @@ object Images {
 	}
 
 	/** Decodes, shrinking very large pictures (huge posters) so they can't run the memory out. */
-	private fun decode(bytes: ByteArray): Bitmap? {
+	private fun decode(bytes: ByteArray, maxWidth: Int = 0): Bitmap? {
 		val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
 		BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
 		var sample = 1
 		while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_SIDE) sample *= 2
+		if (maxWidth > 0) while (bounds.outWidth / (sample * 2) >= maxWidth) sample *= 2
 		// JPEGs have no transparency: 2 bytes a pixel instead of 4, so the 1280×720 card pictures fit in memory.
 		val jpeg = bounds.outMimeType == "image/jpeg"
-		return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
+		val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
 			inSampleSize = sample
 			if (jpeg) inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
-		})
+		}) ?: return null
+		// Exactly the card's width (a little bigger is fine), so a screen full of cards stays light.
+		if (maxWidth > 0 && bitmap.width > maxWidth * 5 / 4) {
+			val scaled = Bitmap.createScaledBitmap(bitmap, maxWidth, (bitmap.height.toLong() * maxWidth / bitmap.width).toInt().coerceAtLeast(1), true)
+			if (scaled !== bitmap) bitmap.recycle()
+			return scaled
+		}
+		return bitmap
 	}
 
 	/** Pictures are decoded at most about this big (backdrops are 1920 wide, so they stay sharp). */

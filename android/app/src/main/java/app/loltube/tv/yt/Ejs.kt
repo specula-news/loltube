@@ -307,6 +307,11 @@ object Ejs {
 		}
 		lastSeconds = (System.currentTimeMillis() - started) / 1000.0
 		failedAt = 0L
+		// Close the solver's page again: it holds a lot of memory, and the TV needs it more.
+		main.post {
+			webView?.destroy()
+			webView = null
+		}
 		return JSONObject(call.result ?: throw IOException("Solver gave nothing"))
 	}
 
