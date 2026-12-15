@@ -541,7 +541,7 @@ class SearchPage(main: MainActivity) : GridPage(main, "search") {
 	override fun headerHeightDp(): Int = 150
 
 	override fun onShow() {
-		if (adapter.items.isEmpty()) box.post { box.requestFocus() }
+		// The search box takes the selection only when Search was opened with OK (focusFirst), never by itself.
 	}
 
 	override fun focusFirst(): Boolean {

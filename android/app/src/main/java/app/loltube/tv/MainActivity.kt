@@ -118,12 +118,14 @@ class MainActivity : ComponentActivity() {
 		// (The challenge solver only starts when a video needs it: the visionOS streams don't.)
 		LoltubeApp.takeLastCrash(this)?.let { crash -> root.post { showCrash(crash) } }
 		root.postDelayed({ checkUpdatesQuietly() }, 4000)
+		Diag.log("opened: ${intent.action} ${intent.categories} flags=${Integer.toHexString(intent.flags)}")
 		handleIntent(intent)
 		tickClock()
 	}
 
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)
+		Diag.log("opened again: ${intent.action} ${intent.categories} flags=${Integer.toHexString(intent.flags)}")
 		handleIntent(intent)
 	}
 
@@ -299,7 +301,9 @@ class MainActivity : ComponentActivity() {
 			if (id == "account") accountMenu() else selectNav(id, focusPage = true)
 		}
 		item.setOnFocusChangeListener { _, has ->
-			if (has && id != "account" && selectedNav?.id != id) {
+			// Moving along the menu opens Home, Subscriptions, Newest and Library; Search, Settings and the account
+			// open only with OK, so passing over them never pulls the selection down into a page.
+			if (has && id !in CLICK_ONLY && selectedNav?.id != id) {
 				navJob?.let { root.removeCallbacks(it) }
 				val job = Runnable { if (item.hasFocus()) selectNav(id, focusPage = false) }
 				navJob = job
@@ -852,6 +856,7 @@ class MainActivity : ComponentActivity() {
 			NavSize(70, 24, 17f, 9, 40, 232, 76),
 		)
 		const val EXTRA_OPEN_PAGE = "open_page"
+		private val CLICK_ONLY = setOf("account", "search", "settings")
 		const val REQUEST_PLAYER = 7
 
 		fun mb(bytes: Long): String = if (bytes > 0) "${(bytes + 524288) / 1048576} MB" else ""

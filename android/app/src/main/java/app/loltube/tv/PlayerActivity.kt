@@ -1,5 +1,6 @@
 package app.loltube.tv
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -161,6 +162,7 @@ class PlayerActivity : ComponentActivity() {
 		startPercent = intent.getIntExtra(EXTRA_PROGRESS, 0)
 		titleView.text = intent.getStringExtra(EXTRA_TITLE).orEmpty()
 		if (videoId.isEmpty()) {
+			startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 			finish()
 			return
 		}
@@ -290,14 +292,12 @@ class PlayerActivity : ComponentActivity() {
 		buttons.addView(rightGroup, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		addButton(leftGroup, "Go to the channel", R.drawable.ic_tv) { openChannel() }
 		subscribeButton = addButton(leftGroup, "Subscribe", R.drawable.ic_person_add) { subscribeMenu() }
-		val skip = prefs.seekSeconds
-		addButton(centerGroup, "Back $skip seconds", R.drawable.ic_replay, number = "$skip") { skipBy(-skip * 1000L) }
+		// The middle: thumbs left of Play, Comments (and Next) right of it. No skip buttons: ◀ ▶ do that.
+		likeButton = addButton(centerGroup, "Like", R.drawable.ic_thumb_up) { rate(like = true) }
+		dislikeButton = addButton(centerGroup, "Dislike", R.drawable.ic_thumb_down) { rate(like = false) }
 		playButton = addButton(centerGroup, "Pause", R.drawable.ic_pause, primary = true) { togglePlay() }
-		addButton(centerGroup, "Forward $skip seconds", R.drawable.ic_replay, number = "$skip", mirrored = true) { skipBy(skip * 1000L) }
+		addButton(centerGroup, "Comments", R.drawable.ic_comment) { commentsPanel() }
 		addButton(centerGroup, "Next video", R.drawable.ic_next) { playNext() }
-		likeButton = addButton(rightGroup, "Like", R.drawable.ic_thumb_up) { rate(like = true) }
-		dislikeButton = addButton(rightGroup, "Dislike", R.drawable.ic_thumb_down) { rate(like = false) }
-		addButton(rightGroup, "Comments", R.drawable.ic_comment) { commentsPanel() }
 		addButton(rightGroup, "Description", R.drawable.ic_description) { descriptionPanel() }
 		addButton(rightGroup, "Save to Watch later", R.drawable.ic_watch_later) { saveWatchLater() }
 		addButton(rightGroup, "Subtitles", R.drawable.ic_subtitles) { captionMenu() }
@@ -364,18 +364,14 @@ class PlayerActivity : ComponentActivity() {
 
 	/**
 	 * The player's round buttons, as in Loltube's player before: soft glass circles, amber with a white ring when
-	 * selected; the play button big and white. [number]: written in the icon (the skip buttons' seconds).
+	 * selected; the play button big and white.
 	 */
-	private fun addButton(
-		group: LinearLayout, label: String, icon: Int, primary: Boolean = false, number: String? = null,
-		mirrored: Boolean = false, onClick: () -> Unit,
-	): ImageView {
+	private fun addButton(group: LinearLayout, label: String, icon: Int, primary: Boolean = false, onClick: () -> Unit): ImageView {
 		val size = Theme.dp(if (primary) 56 else 40)
 		val idle = if (primary) Theme.oval(0xF2FFFFFF.toInt()) else Theme.oval(0x24FFFFFF)
 		val focused = Theme.oval(Theme.ACCENT).apply { setStroke(Theme.dp(2), Color.WHITE) }
 		val b = ImageView(this).apply {
-			val d = getDrawable(icon)
-			if (number != null && d != null) setImageDrawable(SkipIcon(d.mutate(), mirrored, number)) else setImageResource(icon)
+			setImageResource(icon)
 			isFocusable = true
 			isClickable = true
 			scaleType = ImageView.ScaleType.CENTER_INSIDE
@@ -401,51 +397,6 @@ class PlayerActivity : ComponentActivity() {
 			rightMargin = Theme.dp(if (primary) 8 else 3)
 		})
 		return b
-	}
-
-	/** The skip buttons' icon: the round arrow (mirrored for forward) with the seconds written inside. */
-	private class SkipIcon(private val base: android.graphics.drawable.Drawable, private val mirrored: Boolean, private val text: String) :
-		android.graphics.drawable.Drawable() {
-		private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-			textAlign = android.graphics.Paint.Align.CENTER
-			typeface = Theme.bold
-		}
-		private var tint: android.content.res.ColorStateList? = null
-
-		override fun draw(canvas: android.graphics.Canvas) {
-			val r = bounds
-			canvas.save()
-			if (mirrored) canvas.scale(-1f, 1f, r.exactCenterX(), r.exactCenterY())
-			base.bounds = r
-			base.draw(canvas)
-			canvas.restore()
-			paint.color = tint?.getColorForState(state, Color.WHITE) ?: Color.WHITE
-			paint.textSize = r.height() * 0.3f
-			// The arrow's circle sits a little low in the icon (centre at 13/24).
-			val cy = r.top + r.height() * 13f / 24f
-			canvas.drawText(text, r.exactCenterX(), cy - (paint.descent() + paint.ascent()) / 2, paint)
-		}
-
-		override fun setTintList(tint: android.content.res.ColorStateList?) {
-			this.tint = tint
-			base.setTintList(tint)
-			invalidateSelf()
-		}
-
-		override fun setAlpha(alpha: Int) {
-			base.alpha = alpha
-			paint.alpha = alpha
-		}
-
-		override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
-			base.colorFilter = colorFilter
-			paint.colorFilter = colorFilter
-		}
-
-		@Deprecated("Deprecated in Java")
-		override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
-		override fun getIntrinsicWidth(): Int = base.intrinsicWidth
-		override fun getIntrinsicHeight(): Int = base.intrinsicHeight
 	}
 
 	/** White normally, amber when on (liked, subscribed), dark on the amber circle when selected. */
@@ -930,7 +881,7 @@ class PlayerActivity : ComponentActivity() {
 
 	/**
 	 * Moves through the video. Scrubbing with ◀ ▶ (or ⏩ ⏪) pauses it, like YouTube's TV app: the time and a
-	 * preview show where you are, and OK plays from there. The skip buttons ([skipBy]) keep it playing.
+	 * preview show where you are, and OK plays from there.
 	 */
 	private fun seekBy(deltaMs: Long, pause: Boolean = true) {
 		val p = player ?: return
@@ -948,8 +899,6 @@ class PlayerActivity : ComponentActivity() {
 		main.removeCallbacks(seekRunnable)
 		main.postDelayed(seekRunnable, 450)
 	}
-
-	private fun skipBy(deltaMs: Long) = seekBy(deltaMs, pause = false)
 
 	private var pausedForScrub = false
 

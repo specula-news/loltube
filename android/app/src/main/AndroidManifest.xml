@@ -32,8 +32,13 @@
 		android:supportsRtl="true"
 		android:theme="@style/Theme.Loltube">
 
+		<!--
+			Opened from the TV's home screen: always to Loltube's Home (clearTaskOnLaunch), whether the home screen
+			names this activity or asks Android for "the app's start" (DEFAULT, needed for that kind of request).
+		-->
 		<activity
 			android:name=".MainActivity"
+			android:clearTaskOnLaunch="true"
 			android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
 			android:exported="true"
 			android:launchMode="singleTask"
@@ -41,6 +46,7 @@
 			android:windowSoftInputMode="adjustNothing">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
+				<category android:name="android.intent.category.DEFAULT" />
 				<category android:name="android.intent.category.LAUNCHER" />
 				<category android:name="android.intent.category.LEANBACK_LAUNCHER" />
 			</intent-filter>
