@@ -520,9 +520,7 @@ class MainActivity : ComponentActivity() {
 	}
 
 	// ── Updates (Li'Server first, GitHub as its backup) ────────────────────────────
-	private fun refreshServer() {
-		UpdateServer.refresh(this, prefs.updateServer)
-	}
+	private fun refreshServer(): String? = UpdateServer.refresh(this, prefs.updateServer)
 
 	private fun loltubeApk(r: Release): Asset? = r.assets.firstOrNull { it.name.endsWith(".apk") && it.name.startsWith("loltube") }
 
