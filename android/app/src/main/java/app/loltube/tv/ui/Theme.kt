@@ -10,19 +10,29 @@ import android.util.TypedValue
 import android.view.View
 import android.widget.TextView
 
-/** The Lolish amber look: colors, fonts and the shapes everything is drawn with. */
+/** Lolflix's "Lolish amber" look: the same colors, fonts and shapes as Lolish's Project. */
 object Theme {
 	const val BG = 0xFF131110.toInt()
+	const val BAR = 0xFF171412.toInt()
 	const val SURFACE = 0xFF1D1A16.toInt()
-	const val SURFACE2 = 0xFF2A251F.toInt()
-	const val SURFACE3 = 0xFF3A332A.toInt()
+	const val SURFACE2 = 0xFF27221C.toInt()
+	/** Lolflix's border color. */
+	const val SURFACE3 = 0xFF3B342A.toInt()
+	const val BORDER = 0xFF3B342A.toInt()
+	const val DIVIDER = 0xFF2E2820.toInt()
 	const val ACCENT = 0xFFF0A63A.toInt()
-	const val ACCENT_DARK = 0xFF1A1206.toInt()
+	const val ACCENT_DIM = 0xFF382A18.toInt()
+	/** Text on an amber background. */
+	const val ACCENT_DARK = 0xFF131110.toInt()
 	const val TEXT = 0xFFF5EDDD.toInt()
 	const val TEXT2 = 0xFFB3A895.toInt()
-	const val TEXT3 = 0xFF7D7466.toInt()
-	const val RED = 0xFFE5484D.toInt()
-	const val GREEN = 0xFF46A758.toInt()
+	const val TEXT3 = 0xFF7A7166.toInt()
+	const val HAIRLINE = 0x1FF5EDDD
+	const val HUD = 0xF21D1A16.toInt()
+	const val PILL_IDLE = 0xE61D1A16.toInt()
+	const val TAG = 0xE6131110.toInt()
+	const val RED = 0xFFE5675A.toInt()
+	const val GREEN = 0xFF8ED3A2.toInt()
 
 	var regular: Typeface = Typeface.DEFAULT
 		private set
@@ -64,10 +74,19 @@ object Theme {
 		setColor(color)
 	}
 
-	/** [normal] background, [focused] when selected with the remote. */
+	/** [normal] background, [focused] when selected with the remote (also when marked "selected"). */
 	fun states(normal: Drawable?, focused: Drawable?): StateListDrawable = StateListDrawable().apply {
 		addState(intArrayOf(android.R.attr.state_focused), focused)
 		addState(intArrayOf(android.R.attr.state_selected), focused)
+		addState(intArrayOf(), normal)
+	}
+
+	/** Separate looks for focused, selected (the current page) and normal. */
+	fun states3(normal: Drawable?, selected: Drawable?, focused: Drawable?): StateListDrawable = StateListDrawable().apply {
+		setEnterFadeDuration(140)
+		setExitFadeDuration(180)
+		addState(intArrayOf(android.R.attr.state_focused), focused)
+		addState(intArrayOf(android.R.attr.state_selected), selected)
 		addState(intArrayOf(), normal)
 	}
 
@@ -75,6 +94,37 @@ object Theme {
 		arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf(android.R.attr.state_selected), intArrayOf()),
 		intArrayOf(focused, focused, normal),
 	)
+
+	/** Lolflix's menu items: amber text, a dim amber background when chosen, an amber ring when selected. */
+	fun navBackground(): StateListDrawable = states3(rect(0, 12), rect(ACCENT_DIM, 12), rect(ACCENT_DIM, 12, ACCENT, 2))
+
+	fun navColors(): ColorStateList = textColors(TEXT2, ACCENT)
+
+	/** Lolflix's buttons ("More info"): dark with a thin border, amber when selected. */
+	fun pillBackground(): StateListDrawable = states3(rect(PILL_IDLE, 24, BORDER, 1), rect(ACCENT_DIM, 24, ACCENT, 2), rect(ACCENT, 24))
+
+	fun pillColors(): ColorStateList = ColorStateList(
+		arrayOf(intArrayOf(android.R.attr.state_focused), intArrayOf(android.R.attr.state_selected), intArrayOf()),
+		intArrayOf(ACCENT_DARK, ACCENT, TEXT),
+	)
+
+	/** Lolflix's main button ("Play"): light, amber when selected. */
+	fun primaryBackground(): StateListDrawable = states3(rect(TEXT, 24), rect(TEXT, 24), rect(ACCENT, 24, TEXT, 2))
+
+	fun primaryColors(): ColorStateList = ColorStateList.valueOf(ACCENT_DARK)
+
+	/** The ring around a selected card (Lolflix's card_focus). */
+	fun cardRing(): StateListDrawable = states3(rect(0, 12, HAIRLINE, 1), rect(0, 12, HAIRLINE, 1), rect(0, 12, ACCENT, 4))
+
+	/** Lolflix's list rows (Settings, menus): plain, dim amber with an amber ring when selected. */
+	fun rowBackground(): StateListDrawable = states(rect(0, 12), rect(ACCENT_DIM, 12, ACCENT, 2))
+
+	fun rowColors(): ColorStateList = textColors(TEXT, ACCENT)
+
+	fun rowColors2(): ColorStateList = textColors(TEXT2, 0xCCF0A63A.toInt())
+
+	/** Panels and menus (Lolflix's bg_hud). */
+	fun hud(radiusDp: Int = 16): GradientDrawable = rect(HUD, radiusDp, BORDER, 1)
 
 	fun text(context: Context, value: CharSequence, sizeSp: Float, color: Int = TEXT, face: Typeface = regular, lines: Int = 1): TextView =
 		TextView(context).apply {
@@ -92,7 +142,7 @@ object Theme {
 	/** Grows a little when selected. */
 	fun zoomOnFocus(view: View, scale: Float, also: ((Boolean) -> Unit)? = null) {
 		view.setOnFocusChangeListener { v, has ->
-			v.animate().scaleX(if (has) scale else 1f).scaleY(if (has) scale else 1f).setDuration(130L).start()
+			v.animate().scaleX(if (has) scale else 1f).scaleY(if (has) scale else 1f).setDuration(140L).start()
 			v.translationZ = if (has) dpf(8f) else 0f
 			also?.invoke(has)
 		}

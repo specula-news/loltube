@@ -108,29 +108,61 @@ class StateBox(private val context: Context) {
 	}
 }
 
-/** A rounded button with an optional icon; amber when selected. */
-fun pill(context: Context, label: String, icon: Int, onClick: () -> Unit): View {
+/** A rounded button with an optional icon, like Lolflix's ("More info"); amber when selected. */
+fun pill(context: Context, label: String, icon: Int, onClick: () -> Unit): View =
+	pillOf(context, label, icon, Theme.pillBackground(), Theme.pillColors(), onClick)
+
+/** The main button, like Lolflix's "Play": light, amber when selected. */
+fun primaryPill(context: Context, label: String, icon: Int, onClick: () -> Unit): View =
+	pillOf(context, label, icon, Theme.primaryBackground(), Theme.primaryColors(), onClick)
+
+private fun pillOf(
+	context: Context,
+	label: String,
+	icon: Int,
+	background: android.graphics.drawable.Drawable,
+	colors: android.content.res.ColorStateList,
+	onClick: () -> Unit,
+): View {
 	val box = LinearLayout(context).apply {
 		orientation = LinearLayout.HORIZONTAL
 		gravity = Gravity.CENTER_VERTICAL
 		isFocusable = true
 		isClickable = true
-		background = Theme.states(Theme.rect(Theme.SURFACE2, 22), Theme.rect(Theme.ACCENT, 22))
-		setPadding(Theme.dp(if (icon != 0) 16 else 22), Theme.dp(10), Theme.dp(22), Theme.dp(10))
+		this.background = background
+		minimumHeight = Theme.dp(44)
+		setPadding(Theme.dp(if (icon != 0) 18 else 24), Theme.dp(10), Theme.dp(24), Theme.dp(10))
 		setOnClickListener { onClick() }
 	}
-	val colors = Theme.textColors(Theme.TEXT, Theme.ACCENT_DARK)
 	if (icon != 0) {
 		box.addView(android.widget.ImageView(context).apply {
 			setImageResource(icon)
 			imageTintList = colors
 			isDuplicateParentStateEnabled = true
-		}, LinearLayout.LayoutParams(Theme.dp(20), Theme.dp(20)).apply { rightMargin = Theme.dp(8) })
+		}, LinearLayout.LayoutParams(Theme.dp(20), Theme.dp(20)).apply { rightMargin = Theme.dp(10) })
 	}
-	box.addView(Theme.text(context, label, 15f, Theme.TEXT, Theme.bold).apply {
+	box.addView(Theme.text(context, label, 16f, Theme.TEXT, Theme.bold).apply {
 		setTextColor(colors)
 		isDuplicateParentStateEnabled = true
+		tag = "label"
 	})
-	Theme.zoomOnFocus(box, 1.05f)
+	Theme.zoomOnFocus(box, 1.06f)
 	return box
+}
+
+/** Changes a pill's text (Subscribe → Subscribed). */
+fun setPillLabel(pill: View, label: String) {
+	pill.findViewWithTag<android.widget.TextView>("label")?.text = label
+}
+
+/** A heading like Lolflix's rows: "Continue watching  ›". */
+fun heading(context: Context, title: String, chevron: Boolean = true): View {
+	val line = LinearLayout(context).apply {
+		orientation = LinearLayout.HORIZONTAL
+		gravity = Gravity.CENTER_VERTICAL
+		setPadding(Theme.dp(8), 0, 0, Theme.dp(2))
+	}
+	line.addView(Theme.text(context, title, 20.5f, Theme.TEXT, Theme.bold))
+	if (chevron) line.addView(Theme.text(context, "  ›", 24f, Theme.TEXT2, Theme.bold))
+	return line
 }

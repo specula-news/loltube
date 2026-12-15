@@ -45,7 +45,7 @@ object Menus {
 		val root = FrameLayout(activity).apply { setBackgroundColor(0x99000000.toInt()) }
 		val panel = LinearLayout(activity).apply {
 			orientation = LinearLayout.VERTICAL
-			background = Theme.rect(Theme.SURFACE, 22, Theme.SURFACE3, 1)
+			background = Theme.hud(20)
 			setPadding(Theme.dp(10), Theme.dp(22), Theme.dp(10), Theme.dp(14))
 			elevation = Theme.dpf(16f)
 		}
@@ -109,11 +109,11 @@ object Menus {
 			gravity = Gravity.CENTER_VERTICAL
 			isFocusable = true
 			isClickable = true
-			background = Theme.states(Theme.rect(0, 14), Theme.rect(Theme.ACCENT, 14))
+			background = Theme.rowBackground()
 			setPadding(Theme.dp(16), Theme.dp(12), Theme.dp(16), Theme.dp(12))
 		}
-		val colors = Theme.textColors(Theme.TEXT, Theme.ACCENT_DARK)
-		val faint = Theme.textColors(Theme.TEXT2, 0xCC1A1206.toInt())
+		val colors = Theme.rowColors()
+		val faint = Theme.rowColors2()
 		if (item.icon != 0) {
 			row.addView(ImageView(activity).apply {
 				setImageResource(item.icon)
@@ -158,7 +158,7 @@ object Menus {
 		val root = FrameLayout(activity).apply { setBackgroundColor(0x99000000.toInt()) }
 		val panel = LinearLayout(activity).apply {
 			orientation = LinearLayout.VERTICAL
-			background = Theme.rect(Theme.SURFACE, 22, Theme.SURFACE3, 1)
+			background = Theme.hud(20)
 			setPadding(Theme.dp(26), Theme.dp(22), Theme.dp(26), Theme.dp(22))
 		}
 		panel.addView(Theme.text(activity, title, 22f, Theme.TEXT, Theme.display))
@@ -173,20 +173,13 @@ object Menus {
 			setHintTextColor(Theme.TEXT3)
 			typeface = Theme.medium
 			textSize = 18f
-			background = Theme.states(Theme.rect(Theme.SURFACE2, 12), Theme.rect(Theme.SURFACE2, 12, Theme.ACCENT, 2))
+			background = Theme.states(Theme.rect(Theme.PILL_IDLE, 12, Theme.BORDER, 1), Theme.rect(Theme.ACCENT_DIM, 12, Theme.ACCENT, 2))
 			setPadding(Theme.dp(16), Theme.dp(12), Theme.dp(16), Theme.dp(12))
 		}
 		panel.addView(edit, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(16) })
 		val buttons = LinearLayout(activity).apply { orientation = LinearLayout.HORIZONTAL }
 		fun button(label: String, onClick: () -> Unit) {
-			val b = Theme.text(activity, label, 15f, Theme.TEXT, Theme.bold).apply {
-				isFocusable = true
-				isClickable = true
-				background = Theme.states(Theme.rect(Theme.SURFACE2, 20), Theme.rect(Theme.ACCENT, 20))
-				setTextColor(Theme.textColors(Theme.TEXT, Theme.ACCENT_DARK))
-				setPadding(Theme.dp(22), Theme.dp(10), Theme.dp(22), Theme.dp(10))
-				setOnClickListener { onClick() }
-			}
+			val b = pill(activity, label, 0) { onClick() }
 			buttons.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = Theme.dp(12) })
 		}
 		button("Save") {

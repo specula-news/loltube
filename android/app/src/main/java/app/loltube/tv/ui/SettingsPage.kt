@@ -97,6 +97,12 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			main.applyLook()
 		}
 		toggle("Hide Shorts", "No Shorts on Home, in subscriptions and in search", prefs.hideShorts) { prefs.hideShorts = it }
+		toggle("Banner on Home", "The big picture of a recommended video at the top of Home", prefs.hero) { prefs.hero = it }
+		toggle("Previews", "A preview of the selected video plays in its card after a moment", prefs.previews) { prefs.previews = it }
+		if (prefs.previews) {
+			choice("Preview starts after", "", prefs.previewDelay, listOf(2, 3, 5, 8, 12).map { it to "$it seconds" }, R.drawable.ic_play) { prefs.previewDelay = it }
+			toggle("Previews with sound", "", prefs.previewSound) { prefs.previewSound = it }
+		}
 		entry("Home rows", "${HomePage.knownRows.size} rows · ${prefs.hiddenRows.size} hidden", "Move rows up or down, hide or show them", R.drawable.ic_sort) { homeRows() }
 
 		section("Updates & apps")
@@ -126,8 +132,8 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			val reset = Theme.text(main, "Reset this section", 13f, Theme.TEXT2, Theme.medium).apply {
 				isFocusable = true
 				isClickable = true
-				background = Theme.states(Theme.rect(Theme.SURFACE, 16), Theme.rect(Theme.ACCENT, 16))
-				setTextColor(Theme.textColors(Theme.TEXT2, Theme.ACCENT_DARK))
+				background = Theme.pillBackground()
+				setTextColor(Theme.pillColors())
 				setPadding(Theme.dp(14), Theme.dp(7), Theme.dp(14), Theme.dp(7))
 				setOnClickListener {
 					Menus.show(main, "Reset $title?", listOf(
@@ -152,12 +158,12 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			gravity = Gravity.CENTER_VERTICAL
 			isFocusable = true
 			isClickable = true
-			background = Theme.states(Theme.rect(Theme.SURFACE, 16), Theme.rect(Theme.ACCENT, 16))
+			background = Theme.rowBackground()
 			setPadding(Theme.dp(18), Theme.dp(13), Theme.dp(20), Theme.dp(13))
 			setOnClickListener { onClick() }
 		}
-		val colors = Theme.textColors(Theme.TEXT, Theme.ACCENT_DARK)
-		val faint = Theme.textColors(Theme.TEXT2, 0xCC1A1206.toInt())
+		val colors = Theme.rowColors()
+		val faint = Theme.rowColors2()
 		if (icon != 0) {
 			row.addView(android.widget.ImageView(main).apply {
 				setImageResource(icon)

@@ -1,0 +1,120 @@
+package app.loltube.tv
+
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.view.WindowManager
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.dash.DashMediaSource
+import androidx.media3.exoplayer.dash.manifest.DashManifestParser
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import androidx.media3.exoplayer.source.MediaSource
+import app.loltube.tv.yt.Format
+import app.loltube.tv.yt.StreamInfo
+import app.loltube.tv.yt.Streams
+import java.io.ByteArrayInputStream
+
+/** Shared by the player and the previews: which streams to play and how to fetch them. */
+object Playback {
+	/** Fetches YouTube's stream files the way the app that asked for them would ("&range=" in the address). */
+	fun dataSourceFactory(si: StreamInfo): ResolvingDataSource.Factory {
+		val http = DefaultHttpDataSource.Factory()
+			.setUserAgent(si.client.userAgent)
+			.setConnectTimeoutMs(12_000)
+			.setReadTimeoutMs(20_000)
+			.setAllowCrossProtocolRedirects(true)
+		val resolver = object : ResolvingDataSource.Resolver {
+			override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
+				val uri = dataSpec.uri
+				if (uri.host?.contains("googlevideo.com") != true) return dataSpec
+				val unset = C.LENGTH_UNSET.toLong()
+				val end = if (dataSpec.length != unset) {
+					dataSpec.position + dataSpec.length - 1
+				} else {
+					val clen = uri.getQueryParameter("clen")?.toLongOrNull() ?: return dataSpec
+					clen - 1
+				}
+				return dataSpec.buildUpon()
+					.setUri(uri.buildUpon().appendQueryParameter("range", "${dataSpec.position}-$end").build())
+					.setPosition(0)
+					.setLength(unset)
+					.build()
+			}
+		}
+		return ResolvingDataSource.Factory(http, resolver)
+	}
+
+	fun displaySupportsHdr(context: Context): Boolean = try {
+		@Suppress("DEPRECATION")
+		val d = (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay
+		@Suppress("DEPRECATION")
+		Build.VERSION.SDK_INT >= 24 && (d.hdrCapabilities?.supportedHdrTypes?.isNotEmpty() == true)
+	} catch (e: Exception) {
+		false
+	}
+
+	/** The picture streams to offer: one format family the TV's chip plays, no taller than [maxHeight] (0 = any). */
+	fun pickVideos(context: Context, prefs: Prefs, si: StreamInfo, maxHeight: Int, allowHdr: Boolean = true): List<Format> {
+		val caps = VideoCaps.get(context).optJSONObject("hw")
+		val hdrOk = allowHdr && prefs.hdr && displaySupportsHdr(context)
+		val base = si.videos.filter { hdrOk || !it.hdr }.ifEmpty { si.videos }
+		fun limit(family: String, fps: Int): Int {
+			val c = caps?.optJSONObject(family) ?: return 4320
+			val h = if (fps > 30) c.optInt("h60", 0) else c.optInt("h30", 0)
+			return if (h == 0 && family == "avc1") 1080 else h
+		}
+		fun playable(family: String): List<Format> = base.filter {
+			it.family == family && it.height <= limit(family, it.fps) && (maxHeight == 0 || it.height <= maxHeight)
+		}
+		val order = when (prefs.codec) {
+			"av01" -> listOf("av01", "vp09", "avc1")
+			"avc1" -> listOf("avc1", "vp09", "av01")
+			else -> listOf("vp09", "av01", "avc1")
+		}
+		if (prefs.codec != "auto") {
+			val wanted = playable(order[0])
+			if (wanted.isNotEmpty()) return dedupe(wanted)
+		}
+		var best: List<Format> = emptyList()
+		var bestTop = -1
+		for (family in order) {
+			val list = playable(family)
+			val top = list.maxOfOrNull { it.height } ?: continue
+			if (top > bestTop) {
+				best = list
+				bestTop = top
+			}
+		}
+		if (best.isEmpty()) best = base.filter { it.family == "avc1" && it.height <= 1080 }.ifEmpty { base }
+		return dedupe(best)
+	}
+
+	/** One stream per size and frame rate (HDR preferred when allowed, otherwise the plain one). */
+	private fun dedupe(list: List<Format>): List<Format> =
+		list.groupBy { "${it.height}x${it.fps}" }.values.mapNotNull { same -> same.maxByOrNull { (if (it.hdr) 1_000_000_000 else 0) + it.bitrate } }
+
+	fun pickAudio(si: StreamInfo, trackId: String?): Format? {
+		val pool = if (trackId != null) si.audios.filter { it.audioTrackId == trackId } else si.audios.filter { it.audioDefault }.ifEmpty { si.audios }
+		val list = pool.ifEmpty { si.audios }
+		return list.filter { it.family == "opus" }.maxByOrNull { it.bitrate } ?: list.maxByOrNull { it.bitrate }
+	}
+
+	/** DASH for videos (with [extraSets] added to the period, e.g. subtitles), HLS for live videos. */
+	fun source(si: StreamInfo, videos: List<Format>, audio: Format?, extraSets: String = ""): MediaSource {
+		val factory = dataSourceFactory(si)
+		val hls = si.hlsUrl
+		if (si.isLive && hls != null) return HlsMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(hls))
+		val sound = audio ?: throw IllegalStateException("This video has no sound stream")
+		if (videos.isEmpty()) throw IllegalStateException("YouTube offered no picture this TV's video chip plays")
+		var xml = Streams.manifest(si, videos, sound)
+		if (extraSets.isNotEmpty()) xml = xml.replace("</Period>", "$extraSets</Period>")
+		val manifest = DashManifestParser().parse(Uri.parse("https://www.youtube.com/"), ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
+		val item = MediaItem.Builder().setUri(Uri.parse("https://www.youtube.com/watch?v=${si.videoId}")).setMimeType(MimeTypes.APPLICATION_MPD).build()
+		return DashMediaSource.Factory(factory).createMediaSource(manifest, item)
+	}
+}

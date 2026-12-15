@@ -65,9 +65,13 @@ class MainActivity : ComponentActivity() {
 
 	private lateinit var root: FrameLayout
 	private lateinit var content: FrameLayout
-	private lateinit var sidebar: LinearLayout
+	private lateinit var bar: LinearLayout
 	private lateinit var clock: TextView
+	private lateinit var backdrop: ImageView
+	private var backdropUrl: String? = null
 	private var toastView: TextView? = null
+	lateinit var preview: app.loltube.tv.ui.Preview
+		private set
 
 	private class Nav(val id: String, val label: String, val icon: Int, val view: LinearLayout, val iconView: ImageView, val labelView: TextView)
 
@@ -76,15 +80,13 @@ class MainActivity : ComponentActivity() {
 	private val roots = HashMap<String, Page>()
 	private val stack = ArrayList<Page>()
 	private var navJob: Runnable? = null
-	private var expanded = false
 
 	val page: Page? get() = stack.lastOrNull()
 
 	private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
 		if (now == null) return@OnGlobalFocusChangeListener
-		val inSidebar = isIn(now, sidebar)
-		if (inSidebar != expanded) setExpanded(inSidebar)
-		if (!inSidebar && isIn(now, content)) page?.lastFocus = now
+		if (isIn(now, content)) page?.lastFocus = now
+		if (isIn(now, bar)) preview.stop()
 	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
@@ -93,6 +95,7 @@ class MainActivity : ComponentActivity() {
 		Theme.init(this)
 		Images.init(this)
 		cards = Cards(this, prefs)
+		preview = app.loltube.tv.ui.Preview(this)
 		window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 		buildLayout()
 		goFullScreen()
@@ -125,7 +128,13 @@ class MainActivity : ComponentActivity() {
 		goFullScreen()
 	}
 
+	override fun onPause() {
+		super.onPause()
+		preview.stop()
+	}
+
 	override fun onDestroy() {
+		preview.stop()
 		scope.cancel()
 		super.onDestroy()
 	}
@@ -142,60 +151,82 @@ class MainActivity : ComponentActivity() {
 		}
 	}
 
-	// ── Layout ───────────────────────────────────────────────────────────────────
+	// ── Layout: Lolflix's top bar, the page under it, the selected video's picture faded behind ─────
 	private fun buildLayout() {
 		root = FrameLayout(this).apply { setBackgroundColor(Theme.BG) }
+		backdrop = ImageView(this).apply {
+			scaleType = ImageView.ScaleType.CENTER_CROP
+			alpha = 0f
+		}
+		root.addView(backdrop, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+		val scrimSide = View(this).apply {
+			background = android.graphics.drawable.GradientDrawable(
+				android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xF2131110.toInt(), 0x99131110.toInt(), 0x00131110),
+			)
+		}
+		root.addView(scrimSide, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+		val scrimBottom = View(this).apply {
+			background = android.graphics.drawable.GradientDrawable(
+				android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xFF131110.toInt(), 0x40131110, 0x00131110),
+			)
+		}
+		root.addView(scrimBottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 		content = FrameLayout(this).apply {
 			clipChildren = false
 			clipToPadding = false
 		}
 		root.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-			leftMargin = Theme.dp(NAV_COLLAPSED)
+			topMargin = Theme.dp(BAR_HEIGHT + 1)
 		})
-		sidebar = LinearLayout(this).apply {
-			orientation = LinearLayout.VERTICAL
+
+		bar = LinearLayout(this).apply {
+			orientation = LinearLayout.HORIZONTAL
 			gravity = Gravity.CENTER_VERTICAL
-			setPadding(Theme.dp(14), Theme.dp(24), Theme.dp(14), Theme.dp(24))
-			background = android.graphics.drawable.GradientDrawable(
-				android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
-				intArrayOf(0xFF0C0A09.toInt(), 0xF00C0A09.toInt(), 0x000C0A09),
-			)
+			setBackgroundColor(Theme.BAR)
+			setPadding(Theme.dp(26), 0, Theme.dp(26), 0)
 		}
-		addNav("account", "Sign in", R.drawable.ic_person)
-		addNav("search", "Search", R.drawable.ic_search)
+		val logo = ImageView(this).apply { setImageResource(R.drawable.ic_launcher) }
+		bar.addView(logo, LinearLayout.LayoutParams(Theme.dp(40), Theme.dp(40)).apply { rightMargin = Theme.dp(18) })
+		addNav("settings", "Settings", R.drawable.ic_settings, iconOnly = true)
+		addNav("search", "Search", R.drawable.ic_search, iconOnly = true)
 		addNav("home", "Home", R.drawable.ic_home)
 		addNav("subscriptions", "Subscriptions", R.drawable.ic_tv)
 		addNav("newest", "Newest uploads", R.drawable.ic_star)
 		addNav("library", "Library", R.drawable.ic_library)
-		addNav("settings", "Settings", R.drawable.ic_settings)
-		root.addView(sidebar, FrameLayout.LayoutParams(Theme.dp(NAV_COLLAPSED), ViewGroup.LayoutParams.MATCH_PARENT))
-		clock = Theme.text(this, "", 18f, Theme.TEXT2, Theme.bold)
-		root.addView(clock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
-			setMargins(0, Theme.dp(20), Theme.dp(32), 0)
+		bar.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+		clock = Theme.text(this, "", 21f, Theme.TEXT, Theme.bold)
+		bar.addView(clock, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = Theme.dp(16) })
+		addNav("account", "Sign in", R.drawable.ic_person, iconOnly = true)
+		root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Theme.dp(BAR_HEIGHT)))
+		root.addView(View(this).apply { setBackgroundColor(Theme.DIVIDER) }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Theme.dp(1)).apply {
+			topMargin = Theme.dp(BAR_HEIGHT)
 		})
 		setContentView(root)
 	}
 
-	private fun addNav(id: String, label: String, icon: Int) {
+	private fun addNav(id: String, label: String, icon: Int, iconOnly: Boolean = false) {
 		val item = LinearLayout(this).apply {
 			orientation = LinearLayout.HORIZONTAL
 			gravity = Gravity.CENTER_VERTICAL
 			isFocusable = true
 			isClickable = true
-			background = Theme.states(Theme.rect(0, 24), Theme.rect(Theme.ACCENT, 24))
-			setPadding(Theme.dp(14), Theme.dp(12), Theme.dp(18), Theme.dp(12))
+			background = Theme.navBackground()
+			val h = if (iconOnly) 9 else 13
+			setPadding(Theme.dp(h), Theme.dp(9), Theme.dp(h), Theme.dp(9))
+			contentDescription = label
 		}
 		val iconView = ImageView(this).apply {
 			setImageResource(icon)
+			imageTintList = Theme.navColors()
 			isDuplicateParentStateEnabled = true
 		}
-		item.addView(iconView, LinearLayout.LayoutParams(Theme.dp(24), Theme.dp(24)))
-		val labelView = Theme.text(this, label, 16f, Theme.TEXT, Theme.bold).apply {
-			setTextColor(Theme.textColors(Theme.TEXT, Theme.ACCENT_DARK))
+		item.addView(iconView, LinearLayout.LayoutParams(Theme.dp(if (iconOnly) 24 else 21), Theme.dp(if (iconOnly) 24 else 21)))
+		val labelView = Theme.text(this, label, 17f, Theme.TEXT2, Theme.bold).apply {
+			setTextColor(Theme.navColors())
 			isDuplicateParentStateEnabled = true
-			visibility = View.GONE
+			visibility = if (iconOnly) View.GONE else View.VISIBLE
 		}
-		item.addView(labelView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = Theme.dp(16) })
+		item.addView(labelView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = Theme.dp(9) })
 		val nav = Nav(id, label, icon, item, iconView, labelView)
 		navs.add(nav)
 		item.setOnClickListener {
@@ -203,34 +234,19 @@ class MainActivity : ComponentActivity() {
 			if (id == "account") accountMenu() else selectNav(id, focusPage = true)
 		}
 		item.setOnFocusChangeListener { _, has ->
-			tintNav(nav)
-			if (has && id != "account" && id != "settings" && selectedNav?.id != id) {
+			if (has && id != "account" && selectedNav?.id != id) {
 				navJob?.let { root.removeCallbacks(it) }
 				val job = Runnable { if (item.hasFocus()) selectNav(id, focusPage = false) }
 				navJob = job
-				root.postDelayed(job, 380)
+				root.postDelayed(job, 420)
 			}
 		}
-		sidebar.addView(item, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Theme.dp(6) })
-		tintNav(nav)
+		bar.addView(item, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = Theme.dp(6) })
 	}
 
 	private fun tintNav(nav: Nav) {
-		val color = when {
-			nav.view.hasFocus() || nav.view.isFocused -> Theme.ACCENT_DARK
-			nav === selectedNav -> Theme.ACCENT
-			else -> Theme.TEXT2
-		}
-		nav.iconView.imageTintList = android.content.res.ColorStateList.valueOf(color)
+		nav.view.isSelected = nav === selectedNav
 		if (nav.id == "account" && Auth.photo != null && Auth.signedIn) nav.iconView.imageTintList = null
-	}
-
-	private fun setExpanded(on: Boolean) {
-		expanded = on
-		for (n in navs) n.labelView.visibility = if (on) View.VISIBLE else View.GONE
-		val lp = sidebar.layoutParams
-		lp.width = if (on) Theme.dp(NAV_EXPANDED) else Theme.dp(NAV_COLLAPSED)
-		sidebar.layoutParams = lp
 	}
 
 	private fun isIn(view: View, parent: View): Boolean {
@@ -240,6 +256,31 @@ class MainActivity : ComponentActivity() {
 			v = v.parent
 		}
 		return false
+	}
+
+	/** The selected video's picture, faded behind the page (like Lolflix). */
+	fun setBackdrop(item: Item?) {
+		val big = item?.picture(big = true)
+		if (big == backdropUrl) return
+		backdropUrl = big
+		if (big == null) {
+			backdrop.animate().alpha(0f).setDuration(250L).start()
+			return
+		}
+		Images.load(backdrop, big, fade = false) { bmp ->
+			if (backdropUrl != big) return@load
+			if (bmp == null) {
+				val small = item?.pictureFallback()
+				if (small != null) Images.load(backdrop, small, fade = false) { b2 -> if (b2 != null && backdropUrl == big) showBackdrop() }
+			} else {
+				showBackdrop()
+			}
+		}
+	}
+
+	private fun showBackdrop() {
+		backdrop.alpha = 0f
+		backdrop.animate().alpha(0.42f).setDuration(420L).start()
 	}
 
 	// ── Pages ────────────────────────────────────────────────────────────────────
@@ -256,6 +297,7 @@ class MainActivity : ComponentActivity() {
 
 	fun selectNav(id: String, focusPage: Boolean) {
 		val nav = navs.firstOrNull { it.id == id } ?: return
+		preview.stop()
 		val previous = selectedNav
 		selectedNav = nav
 		previous?.let { tintNav(it) }
@@ -274,6 +316,7 @@ class MainActivity : ComponentActivity() {
 
 	/** Opens a page over the current one (a channel, a playlist); BACK closes it. */
 	fun push(p: Page) {
+		preview.stop()
 		page?.let { it.view.visibility = View.GONE }
 		stack.add(p)
 		content.addView(p.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -292,11 +335,14 @@ class MainActivity : ComponentActivity() {
 		under.view.post { if (!under.restoreFocus()) selectedNav?.view?.requestFocus() }
 	}
 
+	fun barHasFocus(): Boolean = bar.hasFocus()
+
 	fun focusNav() {
 		selectedNav?.view?.requestFocus()
 	}
 
 	private fun onBack() {
+		preview.stop()
 		val focus = currentFocus
 		if (focus != null && isIn(focus, content) && page?.onBack() == true) return
 		if (stack.size > 1) {
@@ -322,21 +368,19 @@ class MainActivity : ComponentActivity() {
 			val inContent = isIn(focus, content)
 			if (inContent && page?.onKey(event) == true) return true
 			when (event.keyCode) {
-				KeyEvent.KEYCODE_DPAD_RIGHT -> if (isIn(focus, sidebar)) {
+				KeyEvent.KEYCODE_DPAD_DOWN -> if (isIn(focus, bar)) {
 					val p = page
 					if (p != null && p.restoreFocus()) return true
+					return true
 				}
-				KeyEvent.KEYCODE_DPAD_LEFT -> if (inContent) {
-					val next = focus.focusSearch(View.FOCUS_LEFT)
-					if (next == null || isIn(next, sidebar)) {
+				KeyEvent.KEYCODE_DPAD_UP -> if (inContent) {
+					val next = focus.focusSearch(View.FOCUS_UP)
+					if (next == null || !isIn(next, content)) {
 						focusNav()
 						return true
 					}
-				}
-				KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (isIn(focus, sidebar)) {
-					// Up and down stay in the menu.
-					val next = focus.focusSearch(if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) View.FOCUS_UP else View.FOCUS_DOWN)
-					if (next == null || !isIn(next, sidebar)) return true
+				} else if (isIn(focus, bar)) {
+					return true
 				}
 				KeyEvent.KEYCODE_SEARCH -> {
 					selectNav("search", focusPage = true)
@@ -382,7 +426,7 @@ class MainActivity : ComponentActivity() {
 
 	private fun tickClock() {
 		clock.visibility = if (prefs.showClock) View.VISIBLE else View.GONE
-		clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+		clock.text = android.text.format.DateFormat.getTimeFormat(this).format(Date())
 		clock.postDelayed({ tickClock() }, 15_000)
 	}
 
@@ -401,6 +445,7 @@ class MainActivity : ComponentActivity() {
 	}
 
 	fun play(videoId: String, title: String = "", playlistId: String? = null, progress: Int = 0) {
+		preview.stop()
 		val i = Intent(this, PlayerActivity::class.java)
 			.putExtra(PlayerActivity.EXTRA_VIDEO, videoId)
 			.putExtra(PlayerActivity.EXTRA_TITLE, title)
@@ -697,8 +742,7 @@ class MainActivity : ComponentActivity() {
 
 	companion object {
 		const val UPDATE_REPO = "specula-news/loltube"
-		const val NAV_COLLAPSED = 84
-		const val NAV_EXPANDED = 270
+		const val BAR_HEIGHT = 70
 		const val REQUEST_PLAYER = 7
 
 		fun mb(bytes: Long): String = if (bytes > 0) "${(bytes + 524288) / 1048576} MB" else ""

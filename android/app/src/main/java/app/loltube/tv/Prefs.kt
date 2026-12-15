@@ -99,12 +99,30 @@ class Prefs(context: Context) {
 
 	/** How much the selected card grows, in percent. */
 	var focusZoom: Int
-		get() = int("focusZoom", 108)
+		get() = int("focusZoom", 110)
 		set(v) = putInt("focusZoom", v)
 
 	var showClock: Boolean
 		get() = bool("showClock", true)
 		set(v) = putBool("showClock", v)
+
+	/** A preview with sound of the selected video after a few seconds (Home banner and cards). */
+	var previews: Boolean
+		get() = bool("previews", true)
+		set(v) = putBool("previews", v)
+
+	var previewDelay: Int
+		get() = int("previewDelay", 5)
+		set(v) = putInt("previewDelay", v)
+
+	var previewSound: Boolean
+		get() = bool("previewSound", true)
+		set(v) = putBool("previewSound", v)
+
+	/** The big banner at the top of Home. */
+	var hero: Boolean
+		get() = bool("hero", true)
+		set(v) = putBool("hero", v)
 
 	var hideShorts: Boolean
 		get() = bool("hideShorts", false)
@@ -167,6 +185,6 @@ class Prefs(context: Context) {
 		)
 		val PLAYBACK_KEYS = listOf("maxHeight", "codec", "keepQuality", "hdr", "speed", "captions", "captionLang", "captionSize", "autoplay", "autoplaySeconds", "seekSeconds")
 		val SB_KEYS = listOf("sponsorBlock", "sbToast", "deArrow") + SB_DEFAULTS.keys.map { "sb_$it" }
-		val LOOK_KEYS = listOf("cardSize", "focusZoom", "showClock", "hideShorts", "rowOrder", "hiddenRows", "startPage")
+		val LOOK_KEYS = listOf("cardSize", "focusZoom", "showClock", "hideShorts", "rowOrder", "hiddenRows", "startPage", "previews", "previewDelay", "previewSound", "hero")
 	}
 }

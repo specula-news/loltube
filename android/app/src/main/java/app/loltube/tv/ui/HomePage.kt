@@ -1,15 +1,22 @@
 package app.loltube.tv.ui
 
+import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import app.loltube.tv.Diag
 import app.loltube.tv.MainActivity
 import app.loltube.tv.R
 import app.loltube.tv.yt.Auth
+import app.loltube.tv.yt.Details
 import app.loltube.tv.yt.Feed
 import app.loltube.tv.yt.InnerTube
 import app.loltube.tv.yt.Item
@@ -19,30 +26,31 @@ import app.loltube.tv.yt.Shelf
 import org.json.JSONObject
 
 /**
- * A page of rows with the selected video's details and picture at the top: Home, and (through [load])
- * Library and channel pages.
+ * A page of rows like Lolflix's Home: an optional header (Home's banner, a channel's name), then titled rows of
+ * cards; the selected card's picture shows faded behind the page and a preview plays in it after a moment.
  */
 open class RowsPage(main: MainActivity, private val pageName: String) : Page(main) {
 	protected val frame = FrameLayout(main)
 	final override val view: View get() = frame
-	private val backdrop = ImageView(main).apply {
-		scaleType = ImageView.ScaleType.CENTER_CROP
-		alpha = 0.55f
-	}
-	protected val titleView = Theme.text(main, "", 30f, Theme.TEXT, Theme.display, lines = 2)
-	protected val subView = Theme.text(main, "", 15f, Theme.TEXT2, Theme.medium, lines = 1)
-	protected val metaView = Theme.text(main, "", 14f, Theme.TEXT3, lines = 1)
 	protected val scroll = TvScrollView(main)
+	protected val column = LinearLayout(main).apply {
+		orientation = LinearLayout.VERTICAL
+		clipChildren = false
+		clipToPadding = false
+		setPadding(Theme.dp(36), Theme.dp(26), Theme.dp(10), Theme.dp(120))
+	}
+	protected val header = FrameLayout(main).apply {
+		clipChildren = false
+		clipToPadding = false
+	}
 	protected val rows = LinearLayout(main).apply {
 		orientation = LinearLayout.VERTICAL
 		clipChildren = false
 		clipToPadding = false
-		setPadding(Theme.dp(36), 0, 0, Theme.dp(120))
 	}
 	protected val state = StateBox(main)
 	protected var feedContinuation: String? = null
 	private var loadingMore = false
-	private var detailJob: Runnable? = null
 	protected var loaded = false
 
 	private class RowInfo(val shelf: Shelf, val strip: LinearLayout, val view: View)
@@ -50,54 +58,45 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	private val rowInfos = ArrayList<RowInfo>()
 
 	init {
-		frame.addView(backdrop, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-			leftMargin = Theme.dp(260)
-			bottomMargin = Theme.dp(260)
-		})
-		val scrimLeft = View(main).apply {
-			background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(Theme.BG, 0xCC131110.toInt(), 0x00131110))
-		}
-		frame.addView(scrimLeft, FrameLayout.LayoutParams(Theme.dp(560), ViewGroup.LayoutParams.MATCH_PARENT).apply { leftMargin = Theme.dp(260) - 1 })
-		val scrimBottom = View(main).apply {
-			background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(Theme.BG, Theme.BG, 0x00131110))
-		}
-		frame.addView(scrimBottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(170) })
-		val leftFill = View(main).apply { setBackgroundColor(Theme.BG) }
-		frame.addView(leftFill, FrameLayout.LayoutParams(Theme.dp(260), ViewGroup.LayoutParams.MATCH_PARENT))
-
-		val info = LinearLayout(main).apply {
-			orientation = LinearLayout.VERTICAL
-			setPadding(Theme.dp(40), Theme.dp(34), Theme.dp(40), 0)
-		}
-		info.addView(titleView, LinearLayout.LayoutParams(Theme.dp(620), ViewGroup.LayoutParams.WRAP_CONTENT))
-		info.addView(subView, LinearLayout.LayoutParams(Theme.dp(620), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(10) })
-		info.addView(metaView, LinearLayout.LayoutParams(Theme.dp(620), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(4) })
-		frame.addView(info, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-		scroll.addView(rows, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		column.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		column.addView(rows, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		scroll.addView(column, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		scroll.clipChildren = false
-		frame.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(TOP) })
-		frame.addView(state.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(TOP) })
+		frame.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+		frame.addView(state.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerSpaceDp()) })
 	}
+
+	/** Room the state messages leave for the header. */
+	protected open fun headerSpaceDp(): Int = 90
+
+	/** A page title like Lolflix's, in the display font. */
+	protected fun titleHeader(title: String, subtitle: String = ""): View {
+		val box = LinearLayout(main).apply {
+			orientation = LinearLayout.VERTICAL
+			setPadding(Theme.dp(8), 0, 0, Theme.dp(4))
+		}
+		box.addView(Theme.text(main, title, 30f, Theme.TEXT, Theme.display, lines = 2))
+		if (subtitle.isNotEmpty()) box.addView(Theme.text(main, subtitle, 14f, Theme.TEXT2, lines = 2).apply { setPadding(0, Theme.dp(6), 0, 0) })
+		return box
+	}
+
+	protected fun setHeader(v: View?) {
+		header.removeAllViews()
+		if (v != null) header.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+	}
+
+	/** The first thing to select in the header (Home's Play button), if any. */
+	protected open fun headerFocus(): View? = null
 
 	override fun focusFirst(): Boolean {
 		state.button?.let { if (it.isShown && it.requestFocus()) return true }
+		headerFocus()?.let { if (it.isShown && it.requestFocus()) return true }
 		for (r in rowInfos) if (r.strip.childCount > 0 && r.strip.getChildAt(0).requestFocus()) return true
 		return false
 	}
 
-	/** Shows the selected card's details at the top. */
-	protected fun details(item: Item) {
-		detailJob?.let { frame.removeCallbacks(it) }
-		val job = Runnable {
-			titleView.text = item.title
-			subView.text = item.channel
-			metaView.text = listOf(item.meta, item.duration).filter { it.isNotBlank() }.joinToString(" • ")
-			val big = item.picture(big = true)
-			Images.load(backdrop, big) { bmp -> if (bmp == null && big != item.pictureFallback()) Images.load(backdrop, item.pictureFallback()) }
-		}
-		detailJob = job
-		frame.postDelayed(job, 140)
+	override fun onHide() {
+		main.preview.stop()
 	}
 
 	/** Builds the rows from [feed]. */
@@ -107,11 +106,13 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		feedContinuation = feed.continuation
 		var shelves = filter(feed.shelves)
 		if (order) shelves = ordered(shelves)
+		onShelves(shelves)
 		for (s in shelves) addRow(s)
-		if (rowInfos.isEmpty()) return
-		state.hide()
-		rowInfos.firstOrNull()?.shelf?.items?.firstOrNull()?.let { details(it) }
+		if (rowInfos.isNotEmpty()) state.hide()
 	}
+
+	/** Called with the rows before they are shown (Home picks its banner from them). */
+	protected open fun onShelves(shelves: List<Shelf>) {}
 
 	private fun filter(list: List<Shelf>): List<Shelf> {
 		val hideShorts = main.prefs.hideShorts
@@ -144,7 +145,9 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 
 	private fun addCard(info: RowInfo, item: Item) {
 		main.cards.addTo(strip = info.strip, item = item, onClick = { main.open(it) }, onLong = { main.itemMenu(it, rowExtras(info.shelf)) }) { focused, card ->
-			details(focused)
+			main.setBackdrop(focused)
+			val frameView = main.cards.frameOf(card)
+			if (frameView != null && focused.isVideo) main.preview.focus(focused.id, frameView, 1) { card.hasFocus() } else main.preview.stop()
 			val index = info.strip.indexOfChild(card)
 			if (index >= info.strip.childCount - 4) moreInRow(info)
 			val rowIndex = rowInfos.indexOf(info)
@@ -190,14 +193,18 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		}) { feed ->
 			loaded = true
 			Diag.page(pageName, JSONObject().put("signedIn", feed.signedIn).put("rows", feed.shelves.size).put("cards", feed.items().size).put("shapes", feed.shapes))
+			onFeed(feed)
 			show(feed, order)
 			if (rowInfos.isEmpty()) {
 				empty()
 				Diag.problem(main, "$pageName empty", "signedIn=${feed.signedIn} shapes=${feed.shapes}")
 			}
-			if (main.page === this && (main.currentFocus == null || !isFocusInside())) focusFirst()
+			if (main.page === this && !isFocusInside() && !main.barHasFocus()) focusFirst()
 		}
 	}
+
+	/** The whole answer, before the rows are built (a channel's header). */
+	protected open fun onFeed(feed: Feed) {}
 
 	private fun isFocusInside(): Boolean {
 		var v: Any? = main.currentFocus
@@ -210,18 +217,33 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 
 	/** Loads again (the "Try again" button). */
 	protected open fun onShow2() {}
-
-	companion object {
-		const val TOP = 190
-	}
 }
 
-/** YouTube's recommendations for you, row by row. */
+/** YouTube's recommendations for you: Lolflix's banner on top, then the rows. */
 class HomePage(main: MainActivity) : RowsPage(main, "home") {
 	override val navId = "home"
+	private var featured: List<Item> = emptyList()
+	private var index = 0
+	private var banner: Banner? = null
+
+	private class Banner(
+		val card: FrameLayout,
+		val art: ImageView,
+		val kind: TextView,
+		val title: TextView,
+		val facts: TextView,
+		val play: View,
+		val channel: View,
+		val dots: LinearLayout,
+	)
 
 	override fun onShow() {
-		if (!loaded) onShow2()
+		if (!loaded) onShow2() else scheduleTurn()
+	}
+
+	override fun onHide() {
+		super.onHide()
+		banner?.card?.removeCallbacks(turn)
 	}
 
 	override fun onAccountChanged() {
@@ -229,11 +251,11 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		if (main.page === this) onShow2()
 	}
 
+	override fun headerFocus(): View? = banner?.play
+
 	override fun onShow2() {
 		if (!Auth.signedIn) {
-			titleView.text = "Welcome to Loltube"
-			subView.text = "Sign in to see your recommendations and subscriptions"
-			metaView.text = ""
+			setHeader(titleHeader("Welcome to Loltube", "Sign in to see your recommendations and subscriptions"))
 			state.show(
 				"Sign in to YouTube",
 				"Enter a code on your phone or computer, the same way YouTube's own TV app signs in.",
@@ -241,11 +263,176 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 			)
 			return
 		}
-		titleView.text = "Home"
-		subView.text = ""
-		metaView.text = ""
+		setHeader(null)
+		banner = null
 		load({ Parse.feed(InnerTube.browse("FEwhat_to_watch")) }, order = true) {
 			state.show("Nothing on Home yet", "YouTube sent no rows. Try again, or send a report so it can be fixed.", "Try again", { onShow2() }, "Send a report" to { main.sendReport("home empty") })
+		}
+	}
+
+	override fun onShelves(shelves: List<Shelf>) {
+		featured = if (main.prefs.hero) shelves.flatMap { s -> s.items.filter { it.kind == Kind.VIDEO } }.distinctBy { it.id }.take(8) else emptyList()
+		index = 0
+		if (featured.isEmpty()) {
+			setHeader(null)
+			banner = null
+			return
+		}
+		buildBanner()
+		showFeatured(0)
+		scheduleTurn()
+	}
+
+	/** Lolflix's banner: the picture, the channel in amber, the title in the display font, Play and Channel. */
+	private fun buildBanner() {
+		val metrics = main.resources.displayMetrics
+		val screenDp = metrics.heightPixels / metrics.density
+		val height = Theme.dp((screenDp * 0.6f).toInt().coerceIn(260, 470))
+		val card = FrameLayout(main).apply {
+			background = Theme.rect(Theme.SURFACE2, 22)
+			outlineProvider = object : ViewOutlineProvider() {
+				override fun getOutline(view: View, outline: Outline) {
+					outline.setRoundRect(0, 0, view.width, view.height, Theme.dpf(22f))
+				}
+			}
+			clipToOutline = true
+			foreground = Theme.states(Theme.rect(0, 22, Theme.HAIRLINE, 1), Theme.rect(0, 22, Theme.ACCENT, 3))
+		}
+		val art = ImageView(main).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+		card.addView(art, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+		val shade = LayerDrawable(
+			arrayOf(
+				GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(0xE6000000.toInt(), 0x73000000, 0x00000000)),
+				GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xB3000000.toInt(), 0x1A000000, 0x00000000)),
+			)
+		)
+		card.addView(View(main).apply { background = shade }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+		val text = LinearLayout(main).apply {
+			orientation = LinearLayout.VERTICAL
+			gravity = Gravity.BOTTOM
+		}
+		val kind = Theme.text(main, "", 12f, Theme.ACCENT, Theme.bold).apply { letterSpacing = 0.2f }
+		text.addView(kind)
+		val title = Theme.text(main, "", 40f, 0xFFFFFFFF.toInt(), Theme.display, lines = 2).apply {
+			setLineSpacing(0f, 0.95f)
+			setPadding(0, Theme.dp(6), 0, 0)
+		}
+		text.addView(title, LinearLayout.LayoutParams(Theme.dp(600), ViewGroup.LayoutParams.WRAP_CONTENT))
+		val facts = Theme.text(main, "", 14f, 0xF2FFFFFF.toInt(), Theme.bold).apply { setPadding(0, Theme.dp(10), 0, 0) }
+		text.addView(facts)
+		card.addView(text, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+			setMargins(Theme.dp(40), Theme.dp(18), Theme.dp(24), Theme.dp(46 + 26 + 18))
+		})
+		val actions = LinearLayout(main).apply {
+			orientation = LinearLayout.HORIZONTAL
+			clipChildren = false
+			clipToPadding = false
+		}
+		val play = primaryPill(main, "Play", R.drawable.ic_play) { featured.getOrNull(index)?.let { main.open(it) } }
+		val channel = pill(main, "Channel", R.drawable.ic_tv) { featured.getOrNull(index)?.let { main.openChannelOf(it) } }
+		val later = pill(main, "Watch later", R.drawable.ic_watch_later) {
+			featured.getOrNull(index)?.let { item ->
+				main.background({ Details.watchLater(item.id, true) }) { main.toast("Saved to Watch later") }
+			}
+		}
+		actions.addView(play, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Theme.dp(46)).apply { rightMargin = Theme.dp(14) })
+		actions.addView(channel, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Theme.dp(46)).apply { rightMargin = Theme.dp(14) })
+		actions.addView(later, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Theme.dp(46)))
+		card.addView(actions, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START).apply {
+			setMargins(Theme.dp(40), 0, 0, Theme.dp(26))
+		})
+		val dots = LinearLayout(main).apply {
+			orientation = LinearLayout.HORIZONTAL
+			gravity = Gravity.CENTER
+		}
+		repeat(featured.size) {
+			dots.addView(View(main).apply { background = Theme.oval(0x66FFFFFF) }, LinearLayout.LayoutParams(Theme.dp(7), Theme.dp(7)).apply {
+				setMargins(Theme.dp(4), 0, Theme.dp(4), 0)
+			})
+		}
+		if (featured.size > 1) {
+			card.addView(dots, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+				bottomMargin = Theme.dp(12)
+			})
+		}
+		for (b in listOf(play, channel, later)) {
+			Theme.zoomOnFocus(b, 1.06f) { has ->
+				val item = featured.getOrNull(index)
+				if (has && item != null) {
+					main.setBackdrop(item)
+					main.preview.focus(item.id, card, 1) { card.hasFocus() }
+				} else {
+					card.post { if (!card.hasFocus()) main.preview.leave(card) }
+				}
+				card.post { card.isSelected = card.hasFocus() }
+			}
+		}
+		val holder = FrameLayout(main).apply {
+			clipChildren = false
+			clipToPadding = false
+			setPadding(0, 0, Theme.dp(26), Theme.dp(4))
+		}
+		holder.addView(card, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height))
+		setHeader(holder)
+		banner = Banner(card, art, kind, title, facts, play, channel, dots)
+	}
+
+	private fun showFeatured(i: Int) {
+		val b = banner ?: return
+		val item = featured.getOrNull(i) ?: return
+		index = i
+		b.kind.text = item.channel.uppercase()
+		b.title.text = item.title
+		b.title.textSize = if (item.title.length > 46) 30f else 40f
+		b.facts.text = listOf(item.meta, item.duration).filter { it.isNotBlank() }.joinToString("  •  ")
+		val big = item.picture(big = true)
+		b.art.alpha = 0.4f
+		Images.load(b.art, big, fade = false) { bmp ->
+			if (bmp == null && big != item.pictureFallback()) Images.load(b.art, item.pictureFallback(), fade = false)
+			b.art.animate().alpha(1f).setDuration(320L).start()
+		}
+		for (d in 0 until b.dots.childCount) {
+			b.dots.getChildAt(d).background = Theme.oval(if (d == i) 0xFFFFFFFF.toInt() else 0x66FFFFFF)
+			b.dots.getChildAt(d).layoutParams = (b.dots.getChildAt(d).layoutParams as LinearLayout.LayoutParams).apply {
+				width = Theme.dp(if (d == i) 16 else 7)
+			}
+		}
+		if (b.card.hasFocus()) {
+			main.setBackdrop(item)
+			main.preview.focus(item.id, b.card, 1) { b.card.hasFocus() }
+		}
+	}
+
+	private val turn = Runnable {
+		val b = banner
+		if (b != null && featured.size > 1 && b.card.isShown && !b.card.hasFocus() && main.hasWindowFocus()) showFeatured((index + 1) % featured.size)
+		scheduleTurn()
+	}
+
+	private fun scheduleTurn() {
+		val b = banner ?: return
+		b.card.removeCallbacks(turn)
+		if (featured.size > 1) b.card.postDelayed(turn, TURN_MS)
+	}
+
+	/** LEFT on Play / RIGHT on the last button move between the featured videos. */
+	override fun onKey(event: KeyEvent): Boolean {
+		val b = banner ?: return false
+		val count = featured.size
+		if (count < 2) return false
+		val focused = main.currentFocus
+		val buttons = (b.play.parent as? ViewGroup) ?: return false
+		val last = buttons.getChildAt(buttons.childCount - 1)
+		return when {
+			event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && focused === last -> {
+				showFeatured((index + 1) % count)
+				true
+			}
+			event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && focused === b.play -> {
+				showFeatured((index - 1 + count) % count)
+				true
+			}
+			else -> false
 		}
 	}
 
@@ -284,6 +471,8 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 	}
 
 	companion object {
+		private const val TURN_MS = 10_000L
+
 		/** The row titles Home showed last (Settings › Home rows). */
 		var knownRows: List<String> = emptyList()
 	}
@@ -307,9 +496,7 @@ class LibraryPage(main: MainActivity) : RowsPage(main, "library") {
 	}
 
 	override fun onShow2() {
-		titleView.text = "Library"
-		subView.text = "History, Watch later and your playlists"
-		metaView.text = ""
+		setHeader(titleHeader("Library", "History, Watch later and your playlists"))
 		if (!Auth.signedIn) {
 			state.show("Sign in to see your library", "", "Sign in", { main.signIn() })
 			return
@@ -342,27 +529,79 @@ class LibraryPage(main: MainActivity) : RowsPage(main, "library") {
 	}
 }
 
-/** A channel: its rows (videos, shorts, playlists…). */
+/** A channel: its picture, name and Subscribe button, then its rows (videos, shorts, playlists…). */
 class ChannelPage(main: MainActivity, private val channelId: String, private val name: String, private val params: String?) : RowsPage(main, "channel") {
+	private var subscribed: Boolean? = null
+	private var subscribeButton: View? = null
+
 	override fun onShow() {
 		if (!loaded) onShow2()
 	}
 
+	override fun headerSpaceDp(): Int = 150
+
+	override fun headerFocus(): View? = subscribeButton
+
 	override fun onShow2() {
-		titleView.text = name.ifEmpty { "Channel" }
-		subView.text = ""
-		metaView.text = ""
+		buildHeader(name.ifEmpty { "Channel" }, "", null)
 		load({
-			val feed = Parse.feed(InnerTube.browse(channelId, params))
-			feed.header?.let { h ->
-				main.runOnUiThread {
-					titleView.text = h.title.ifEmpty { name }
-					subView.text = h.subtitle
-				}
-			}
-			feed
+			val json = InnerTube.browse(channelId, params)
+			subscribed = Details.subscribedIn(json, channelId)
+			Parse.feed(json)
 		}, order = false) {
 			state.show("This channel has nothing to show", "", "Back", { main.pop() })
+		}
+	}
+
+	override fun onFeed(feed: Feed) {
+		val h = feed.header
+		buildHeader(h?.title?.ifEmpty { null } ?: name.ifEmpty { "Channel" }, h?.subtitle.orEmpty(), h?.avatar)
+	}
+
+	private fun buildHeader(title: String, subtitle: String, avatar: String?) {
+		val line = LinearLayout(main).apply {
+			orientation = LinearLayout.HORIZONTAL
+			gravity = Gravity.CENTER_VERTICAL
+			setPadding(Theme.dp(8), 0, 0, Theme.dp(6))
+		}
+		if (avatar != null) {
+			val img = ImageView(main).apply {
+				scaleType = ImageView.ScaleType.CENTER_CROP
+				background = Theme.oval(Theme.SURFACE2)
+				outlineProvider = object : ViewOutlineProvider() {
+					override fun getOutline(view: View, outline: Outline) {
+						outline.setOval(0, 0, view.width, view.height)
+					}
+				}
+				clipToOutline = true
+			}
+			Images.load(img, avatar)
+			line.addView(img, LinearLayout.LayoutParams(Theme.dp(84), Theme.dp(84)).apply { rightMargin = Theme.dp(22) })
+		}
+		val texts = LinearLayout(main).apply { orientation = LinearLayout.VERTICAL }
+		texts.addView(Theme.text(main, title, 32f, Theme.TEXT, Theme.display, lines = 1))
+		if (subtitle.isNotEmpty()) texts.addView(Theme.text(main, subtitle, 14f, Theme.TEXT2, lines = 1).apply { setPadding(0, Theme.dp(6), 0, 0) })
+		val buttons = LinearLayout(main).apply { orientation = LinearLayout.HORIZONTAL }
+		val sub = subscribed
+		if (Auth.signedIn && sub != null) {
+			val b = pill(main, if (sub) "Subscribed" else "Subscribe", if (sub) R.drawable.ic_check else R.drawable.ic_person_add) { toggleSubscribe() }
+			subscribeButton = b
+			buttons.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Theme.dp(44)))
+		} else {
+			subscribeButton = null
+		}
+		if (buttons.childCount > 0) texts.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(12) })
+		line.addView(texts)
+		setHeader(line)
+	}
+
+	private fun toggleSubscribe() {
+		val now = subscribed ?: return
+		val want = !now
+		main.background({ Details.subscribe(channelId, want) }) {
+			subscribed = want
+			subscribeButton?.let { setPillLabel(it, if (want) "Subscribed" else "Subscribe") }
+			main.toast(if (want) "Subscribed" else "Unsubscribed")
 		}
 	}
 }

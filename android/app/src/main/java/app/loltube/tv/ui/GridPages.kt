@@ -33,7 +33,7 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 	final override val view: View get() = frame
 	protected val header = LinearLayout(main).apply {
 		orientation = LinearLayout.VERTICAL
-		setPadding(Theme.dp(40 + leftOffsetDp), Theme.dp(30), Theme.dp(40), Theme.dp(6))
+		setPadding(Theme.dp(44 + leftOffsetDp), Theme.dp(26), Theme.dp(40), Theme.dp(6))
 	}
 	protected val titleView = Theme.text(main, "", 30f, Theme.TEXT, Theme.display)
 	protected val subView = Theme.text(main, "", 14f, Theme.TEXT2, lines = 2)
@@ -53,19 +53,28 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 		header.addView(subView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(6) })
 		frame.addView(header, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		val screen = main.resources.displayMetrics.widthPixels
-		val available = screen - Theme.dp(MainActivity.NAV_COLLAPSED) - Theme.dp(72 + leftOffsetDp)
+		val available = screen - Theme.dp(72 + leftOffsetDp)
 		val gap = Theme.dp(18)
 		val span = maxOf(2, available / (main.cards.cardWidth + gap))
 		cardWidth = available / span - gap
 		adapter = CardAdapter(main.cards, cardWidth, { main.open(it) }, { main.itemMenu(it) }, { onCardFocus(it) }) { more() }
+		adapter.onCardFocus = { item, card ->
+			main.setBackdrop(item)
+			val f = main.cards.frameOf(card)
+			if (f != null && item.isVideo) main.preview.focus(item.id, f, 1) { card.hasFocus() } else main.preview.stop()
+		}
 		grid.layoutManager = GridLayoutManager(main, span)
 		grid.adapter = adapter
-		grid.setPadding(Theme.dp(31 + leftOffsetDp), Theme.dp(4), Theme.dp(31), Theme.dp(120))
+		grid.setPadding(Theme.dp(25 + leftOffsetDp), Theme.dp(4), Theme.dp(25), Theme.dp(120))
 		frame.addView(grid, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerHeightDp()) })
 		frame.addView(state.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerHeightDp()) })
 	}
 
 	protected open fun headerHeightDp(): Int = 104
+
+	override fun onHide() {
+		main.preview.stop()
+	}
 
 	protected open fun onCardFocus(item: Item) {}
 
@@ -255,7 +264,7 @@ class SubscriptionsPage(main: MainActivity) : GridPage(main, "subscriptions", le
 				gravity = Gravity.CENTER_VERTICAL
 				isFocusable = true
 				isClickable = true
-				background = Theme.states(Theme.rect(0, 14), Theme.rect(Theme.ACCENT, 14))
+				background = Theme.navBackground()
 				setPadding(Theme.dp(10), Theme.dp(8), Theme.dp(10), Theme.dp(8))
 			}
 			val avatar = ImageView(main).apply {
@@ -270,10 +279,11 @@ class SubscriptionsPage(main: MainActivity) : GridPage(main, "subscriptions", le
 			}
 			if (t.thumb != null) Images.load(avatar, t.thumb) else avatar.setImageResource(R.drawable.ic_tv)
 			row.addView(avatar, LinearLayout.LayoutParams(Theme.dp(34), Theme.dp(34)))
-			row.addView(Theme.text(main, if (t.params == null) "All" else t.title, 14.5f, Theme.TEXT, Theme.medium).apply {
-				setTextColor(Theme.textColors(Theme.TEXT, Theme.ACCENT_DARK))
+			row.addView(Theme.text(main, if (t.params == null) "All" else t.title, 15f, Theme.TEXT2, Theme.bold).apply {
+				setTextColor(Theme.navColors())
 				isDuplicateParentStateEnabled = true
 			}, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Theme.dp(12) })
+			row.isSelected = t.params == selected
 			row.setOnClickListener { pick(t) }
 			row.setOnFocusChangeListener { _, has ->
 				if (has && t.params != selected) {
@@ -290,6 +300,7 @@ class SubscriptionsPage(main: MainActivity) : GridPage(main, "subscriptions", le
 	private fun pick(t: Tab) {
 		if (t.params == selected && loaded) return
 		selected = t.params
+		for (i in 0 until channels.childCount) channels.getChildAt(i).isSelected = tabs.getOrNull(i)?.params == selected
 		reload()
 	}
 
@@ -328,7 +339,7 @@ class SearchPage(main: MainActivity) : GridPage(main, "search") {
 		setHintTextColor(Theme.TEXT3)
 		typeface = Theme.medium
 		textSize = 19f
-		background = Theme.states(Theme.rect(Theme.SURFACE2, 26), Theme.rect(Theme.SURFACE2, 26, Theme.ACCENT, 2))
+		background = Theme.states(Theme.rect(Theme.PILL_IDLE, 26, Theme.BORDER, 1), Theme.rect(Theme.ACCENT_DIM, 26, Theme.ACCENT, 2))
 		setPadding(Theme.dp(22), Theme.dp(12), Theme.dp(22), Theme.dp(12))
 	}
 	private val chips = LinearLayout(main).apply { orientation = LinearLayout.HORIZONTAL }

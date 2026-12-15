@@ -90,6 +90,13 @@ class PlayerActivity : ComponentActivity() {
 	private lateinit var durView: TextView
 	private lateinit var buttons: LinearLayout
 	private lateinit var playButton: View
+	private lateinit var likeButton: ImageView
+	private lateinit var dislikeButton: ImageView
+	private lateinit var subscribeButton: ImageView
+	private lateinit var buttonLabel: TextView
+	private lateinit var metaView: TextView
+	private var details: app.loltube.tv.yt.VideoDetails? = null
+	private var qualityNote = ""
 	private lateinit var relatedPanel: LinearLayout
 	private lateinit var relatedStrip: LinearLayout
 	private lateinit var notice: TextView
@@ -188,10 +195,12 @@ class PlayerActivity : ComponentActivity() {
 			orientation = LinearLayout.VERTICAL
 			setPadding(Theme.dp(48), Theme.dp(34), Theme.dp(48), 0)
 		}
-		titleView = Theme.text(this, "", 26f, Theme.TEXT, Theme.display, lines = 2)
-		channelView = Theme.text(this, "", 15f, Theme.TEXT2, Theme.medium)
-		top.addView(titleView)
-		top.addView(channelView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(8) })
+		titleView = Theme.text(this, "", 28f, Theme.TEXT, Theme.display, lines = 2)
+		channelView = Theme.text(this, "", 15f, Theme.ACCENT, Theme.bold)
+		metaView = Theme.text(this, "", 14f, Theme.TEXT2, Theme.medium)
+		top.addView(channelView)
+		top.addView(titleView, LinearLayout.LayoutParams(Theme.dp(760), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(6) })
+		top.addView(metaView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(8) })
 		overlay.addView(top, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
 
 		val bottom = LinearLayout(this).apply {
@@ -213,19 +222,33 @@ class PlayerActivity : ComponentActivity() {
 		buttons = LinearLayout(this).apply {
 			orientation = LinearLayout.HORIZONTAL
 			gravity = Gravity.CENTER_VERTICAL
+			clipChildren = false
+			clipToPadding = false
 		}
-		playButton = addButton("Pause", R.drawable.ic_pause) { togglePlay() }
-		addButton("Next", R.drawable.ic_next) { playNext() }
+		playButton = addButton("Pause", R.drawable.ic_pause, primary = true) { togglePlay() }
+		addButton("Next video", R.drawable.ic_next) { playNext() }
+		likeButton = addButton("Like", R.drawable.ic_thumb_up) { rate(like = true) }
+		dislikeButton = addButton("Dislike", R.drawable.ic_thumb_down) { rate(like = false) }
+		subscribeButton = addButton("Subscribe", R.drawable.ic_person_add) { subscribeMenu() }
 		addButton("Quality", R.drawable.ic_tune) { qualityMenu() }
-		addButton("Speed", R.drawable.ic_forward) { speedMenu() }
 		addButton("Subtitles", R.drawable.ic_subtitles) { captionMenu() }
+		addButton("Speed", R.drawable.ic_forward) { speedMenu() }
 		addButton("Sound", R.drawable.ic_audio) { audioMenu() }
-		addButton("More videos", R.drawable.ic_library) { showRelated() }
-		addButton("Channel", R.drawable.ic_tv) { openChannel() }
+		addButton("Description", R.drawable.ic_description) { descriptionPanel() }
+		addButton("Comments", R.drawable.ic_comment) { commentsPanel() }
+		addButton("Save to Watch later", R.drawable.ic_watch_later) { saveWatchLater() }
+		addButton("Up next", R.drawable.ic_library) { showRelated() }
+		addButton("Go to the channel", R.drawable.ic_tv) { openChannel() }
+		bottom.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(16) })
+		val labelRow = LinearLayout(this).apply {
+			orientation = LinearLayout.HORIZONTAL
+			gravity = Gravity.CENTER_VERTICAL
+		}
+		buttonLabel = Theme.text(this, "", 15f, Theme.TEXT, Theme.bold)
+		labelRow.addView(buttonLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 		infoView = Theme.text(this, "", 13f, Theme.TEXT3)
-		buttons.addView(infoView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = Theme.dp(10) })
-		infoView.gravity = Gravity.END
-		bottom.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(14) })
+		labelRow.addView(infoView)
+		bottom.addView(labelRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(10) })
 		overlay.addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
 		root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
@@ -265,16 +288,81 @@ class PlayerActivity : ComponentActivity() {
 		hideControls()
 	}
 
-	private fun addButton(label: String, icon: Int, onClick: () -> Unit): View {
-		val b = pill(this, label, icon, onClick)
-		buttons.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = Theme.dp(10) })
+	/** Lolflix's round player buttons: frosted circles, amber with a soft halo when selected. */
+	private fun addButton(label: String, icon: Int, primary: Boolean = false, onClick: () -> Unit): ImageView {
+		val size = Theme.dp(50)
+		val idle = if (primary) Theme.oval(0x33F0A63A).apply { setStroke(Theme.dp(2), Theme.ACCENT) }
+		else Theme.oval(0x1FFFFFFF).apply { setStroke(Theme.dp(1), 0x33FFFFFF) }
+		val focused = android.graphics.drawable.LayerDrawable(arrayOf(Theme.oval(0x4DF0A63A), Theme.oval(Theme.ACCENT))).apply {
+			setLayerInset(1, Theme.dp(3), Theme.dp(3), Theme.dp(3), Theme.dp(3))
+		}
+		val b = ImageView(this).apply {
+			setImageResource(icon)
+			isFocusable = true
+			isClickable = true
+			scaleType = ImageView.ScaleType.CENTER_INSIDE
+			setPadding(Theme.dp(13), Theme.dp(13), Theme.dp(13), Theme.dp(13))
+			background = Theme.states(idle, focused)
+			imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+			contentDescription = label
+			setOnClickListener { onClick() }
+		}
+		Theme.zoomOnFocus(b, 1.1f) { has ->
+			tintButton(b)
+			if (has) buttonLabel.text = labelFor(b)
+		}
+		buttons.addView(b, LinearLayout.LayoutParams(size, size).apply { rightMargin = Theme.dp(9) })
 		return b
 	}
 
+	/** White normally, amber when on (liked, subscribed), dark on the amber circle when selected. */
+	private fun tintButton(b: ImageView) {
+		val on = when (b) {
+			likeButton -> details?.like == "LIKE"
+			dislikeButton -> details?.like == "DISLIKE"
+			subscribeButton -> details?.subscribed == true
+			else -> false
+		}
+		val color = when {
+			b.isFocused -> Theme.ACCENT_DARK
+			on -> Theme.ACCENT
+			else -> Color.WHITE
+		}
+		b.imageTintList = android.content.res.ColorStateList.valueOf(color)
+	}
+
+	private fun labelFor(b: View): String {
+		val d = details
+		return when (b) {
+			likeButton -> (if (d?.like == "LIKE") "Liked" else "Like") + (d?.likeCount?.takeIf { it.isNotEmpty() }?.let { "  ·  $it" } ?: "")
+			dislikeButton -> if (d?.like == "DISLIKE") "Disliked" else "Dislike"
+			subscribeButton -> {
+				val name = d?.channel?.ifEmpty { null } ?: info?.author.orEmpty()
+				if (d?.subscribed == true) "Subscribed  ·  $name" else "Subscribe to $name"
+			}
+			playButton -> if (player?.isPlaying == true) "Pause" else "Play"
+			else -> b.contentDescription?.toString().orEmpty()
+		}
+	}
+
 	private fun setPlayLabel(playing: Boolean) {
-		val box = playButton as? LinearLayout ?: return
-		(box.getChildAt(0) as? android.widget.ImageView)?.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
-		(box.getChildAt(1) as? TextView)?.text = if (playing) "Pause" else "Play"
+		(playButton as? ImageView)?.setImageResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+		if (playButton.isFocused) buttonLabel.text = labelFor(playButton)
+	}
+
+	/** Title, channel and the facts line at the top. */
+	private fun updateInfo() {
+		val si = info
+		val d = details
+		val channel = d?.channel?.ifEmpty { null } ?: si?.author.orEmpty()
+		channelView.text = listOf(channel.uppercase(), d?.subscribers.orEmpty()).filter { it.isNotBlank() }.joinToString("  ·  ")
+		val views = if ((si?.viewCount ?: 0L) > 0) String.format(Locale.getDefault(), "%,d views", si?.viewCount ?: 0L) else ""
+		val likes = d?.likeCount?.takeIf { it.isNotEmpty() }?.let { "$it likes" }.orEmpty()
+		metaView.text = listOf(views, d?.date.orEmpty(), likes).filter { it.isNotBlank() }.joinToString("  •  ")
+		infoView.text = qualityNote
+		for (b in listOf(likeButton, dislikeButton, subscribeButton)) tintButton(b)
+		val focused = currentFocus
+		if (focused != null && focused.parent === buttons) buttonLabel.text = labelFor(focused)
 	}
 
 	// ── Loading a video ──────────────────────────────────────────────────────────
@@ -286,6 +374,7 @@ class PlayerActivity : ComponentActivity() {
 		skipped.clear()
 		timeBar.marks = emptyList()
 		watching = null
+		details = null
 		retried = false
 		hideError()
 		hideCountdown()
@@ -303,8 +392,8 @@ class PlayerActivity : ComponentActivity() {
 			}
 			info = loaded
 			titleView.text = loaded.title
-			channelView.text = listOf(loaded.author, if (loaded.viewCount > 0) String.format(Locale.getDefault(), "%,d views", loaded.viewCount) else "").filter { it.isNotBlank() }.joinToString(" • ")
-			chosenAudio = pickAudio(loaded, null)
+			updateInfo()
+			chosenAudio = Playback.pickAudio(loaded, null)
 			captionIndex = defaultCaption(loaded)
 			maxHeightNow = prefs.maxHeight
 			val start = if (startMs > 0) startMs else if (startPercent in 3..94 && !loaded.isLive) loaded.durationMs * startPercent / 100 else 0L
@@ -324,61 +413,6 @@ class PlayerActivity : ComponentActivity() {
 		}
 	}
 
-	/** The picture streams to offer: one format family the TV's chip plays, no taller than allowed. */
-	private fun pickVideos(si: StreamInfo, maxHeight: Int): List<Format> {
-		val caps = VideoCaps.get(this).optJSONObject("hw")
-		val hdrOk = prefs.hdr && displaySupportsHdr()
-		val base = si.videos.filter { hdrOk || !it.hdr }.ifEmpty { si.videos }
-		fun limit(family: String, fps: Int): Int {
-			val c = caps?.optJSONObject(family) ?: return 4320
-			val h = if (fps > 30) c.optInt("h60", 0) else c.optInt("h30", 0)
-			return if (h == 0 && family == "avc1") 1080 else h
-		}
-		fun playable(family: String): List<Format> = base.filter {
-			it.family == family && it.height <= limit(family, it.fps) && (maxHeight == 0 || it.height <= maxHeight)
-		}
-		val order = when (prefs.codec) {
-			"av01" -> listOf("av01", "vp09", "avc1")
-			"avc1" -> listOf("avc1", "vp09", "av01")
-			"vp09" -> listOf("vp09", "av01", "avc1")
-			else -> listOf("vp09", "av01", "avc1")
-		}
-		if (prefs.codec != "auto") {
-			val wanted = playable(order[0])
-			if (wanted.isNotEmpty()) return dedupe(wanted)
-		}
-		var best: List<Format> = emptyList()
-		var bestTop = -1
-		for (family in order) {
-			val list = playable(family)
-			val top = list.maxOfOrNull { it.height } ?: continue
-			if (top > bestTop) {
-				best = list
-				bestTop = top
-			}
-		}
-		if (best.isEmpty()) best = base.filter { it.family == "avc1" && it.height <= 1080 }.ifEmpty { base }
-		return dedupe(best)
-	}
-
-	/** One stream per size and frame rate (HDR preferred when allowed, otherwise the plain one). */
-	private fun dedupe(list: List<Format>): List<Format> =
-		list.groupBy { "${it.height}x${it.fps}" }.values.map { same -> same.maxByOrNull { (if (it.hdr) 1_000_000_000 else 0) + it.bitrate }!! }
-
-	private fun displaySupportsHdr(): Boolean = try {
-		@Suppress("DEPRECATION")
-		val d = windowManager.defaultDisplay
-		Build.VERSION.SDK_INT >= 24 && (d.hdrCapabilities?.supportedHdrTypes?.isNotEmpty() == true)
-	} catch (e: Exception) {
-		false
-	}
-
-	private fun pickAudio(si: StreamInfo, trackId: String?): Format? {
-		val pool = if (trackId != null) si.audios.filter { it.audioTrackId == trackId } else si.audios.filter { it.audioDefault }.ifEmpty { si.audios }
-		val list = pool.ifEmpty { si.audios }
-		return list.filter { it.family == "opus" }.maxByOrNull { it.bitrate } ?: list.maxByOrNull { it.bitrate }
-	}
-
 	private fun defaultCaption(si: StreamInfo): Int {
 		if (!prefs.captions || si.captions.isEmpty()) return -1
 		val lang = prefs.captionLang
@@ -390,53 +424,14 @@ class PlayerActivity : ComponentActivity() {
 		return manual.firstOrNull()?.index ?: 0
 	}
 
-	private fun dataSourceFactory(si: StreamInfo): ResolvingDataSource.Factory {
-		val http = DefaultHttpDataSource.Factory()
-			.setUserAgent(si.client.userAgent)
-			.setConnectTimeoutMs(12_000)
-			.setReadTimeoutMs(20_000)
-			.setAllowCrossProtocolRedirects(true)
-		// YouTube's file servers take the part to send as "&range=" in the address, like YouTube's own players ask.
-		val resolver = object : ResolvingDataSource.Resolver {
-			override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
-				val uri = dataSpec.uri
-				if (uri.host?.contains("googlevideo.com") != true) return dataSpec
-				val unset = C.LENGTH_UNSET.toLong()
-				val end = if (dataSpec.length != unset) {
-					dataSpec.position + dataSpec.length - 1
-				} else {
-					val clen = uri.getQueryParameter("clen")?.toLongOrNull() ?: return dataSpec
-					clen - 1
-				}
-				return dataSpec.buildUpon()
-					.setUri(uri.buildUpon().appendQueryParameter("range", "${dataSpec.position}-$end").build())
-					.setPosition(0)
-					.setLength(unset)
-					.build()
-			}
-		}
-		return ResolvingDataSource.Factory(http, resolver)
-	}
-
 	private fun prepare(startMs: Long) {
 		val si = info ?: return
-		val factory = dataSourceFactory(si)
-		val source: MediaSource = if (si.isLive && si.hlsUrl != null) {
-			HlsMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(si.hlsUrl))
-		} else {
-			val audio = chosenAudio ?: run {
-				showError("This video has no sound stream", "")
-				return
-			}
-			chosenVideos = pickVideos(si, maxHeightNow)
-			if (chosenVideos.isEmpty()) {
-				showError("No picture this TV can play", "YouTube offered no format the TV's video chip plays.")
-				return
-			}
-			val xml = manifestWithCaptions(si, chosenVideos, audio)
-			val manifest = DashManifestParser().parse(Uri.parse("https://www.youtube.com/"), ByteArrayInputStream(xml.toByteArray(Charsets.UTF_8)))
-			val item = MediaItem.Builder().setUri(Uri.parse("https://www.youtube.com/watch?v=${si.videoId}")).setMimeType(MimeTypes.APPLICATION_MPD).build()
-			DashMediaSource.Factory(factory).createMediaSource(manifest, item)
+		chosenVideos = if (si.isLive) emptyList() else Playback.pickVideos(this, prefs, si, maxHeightNow)
+		val source = try {
+			Playback.source(si, chosenVideos, chosenAudio, captionSets(si))
+		} catch (e: Exception) {
+			showError("This video can't be played", e.message ?: "")
+			return
 		}
 		val p = player ?: createPlayer()
 		applyTrackParameters()
@@ -445,13 +440,13 @@ class PlayerActivity : ComponentActivity() {
 		p.playWhenReady = true
 		p.setPlaybackSpeed(prefs.speed / 100f)
 		val top = chosenVideos.maxOfOrNull { it.height } ?: 0
-		infoView.text = if (si.isLive) "LIVE" else "${chosenVideos.firstOrNull()?.family?.uppercase().orEmpty()} up to ${top}p"
+		qualityNote = if (si.isLive) "LIVE" else "${chosenVideos.firstOrNull()?.family?.uppercase().orEmpty()} up to ${top}p"
+		updateInfo()
 	}
 
-	/** The DASH manifest plus every subtitle track as its own text set (switching needs no reload). */
-	private fun manifestWithCaptions(si: StreamInfo, videos: List<Format>, audio: Format): String {
-		val xml = Streams.manifest(si, videos, audio)
-		if (si.captions.isEmpty()) return xml
+	/** Every subtitle track as its own text set of the DASH manifest (switching needs no reload). */
+	private fun captionSets(si: StreamInfo): String {
+		if (si.captions.isEmpty() || si.isLive) return ""
 		val sb = StringBuilder()
 		for ((i, c) in si.captions.withIndex()) {
 			val label = c.name.ifEmpty { c.lang } + if (c.auto) " (auto)" else ""
@@ -460,7 +455,7 @@ class PlayerActivity : ComponentActivity() {
 			sb.append("<Representation id=\"cap").append(i).append("\" bandwidth=\"256\"><BaseURL>").append(esc(c.url)).append("</BaseURL></Representation>")
 			sb.append("</AdaptationSet>\n")
 		}
-		return xml.replace("</Period>", sb.toString() + "</Period>")
+		return sb.toString()
 	}
 
 	private fun esc(s: String): String = s.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
@@ -500,7 +495,7 @@ class PlayerActivity : ComponentActivity() {
 						try {
 							val fresh = withContext(Dispatchers.IO) { Streams.load(si.videoId) }
 							info = fresh
-							chosenAudio = pickAudio(fresh, chosenAudio?.audioTrackId)
+							chosenAudio = Playback.pickAudio(fresh, chosenAudio?.audioTrackId)
 							prepare(pos)
 						} catch (e: Exception) {
 							showError("Playback stopped", e.message ?: error.errorCodeName)
@@ -555,7 +550,19 @@ class PlayerActivity : ComponentActivity() {
 	private suspend fun loadUpNext(id: String) {
 		val list = try {
 			withContext(Dispatchers.IO) {
-				val feed = Parse.feed(InnerTube.next(id, playlistId))
+				val json = InnerTube.next(id, playlistId)
+				val parsedDetails = try {
+					app.loltube.tv.yt.Details.parse(json)
+				} catch (e: Exception) {
+					null
+				}
+				runOnUiThread {
+					if (id == videoId) {
+						details = parsedDetails
+						updateInfo()
+					}
+				}
+				val feed = Parse.feed(json)
 				val out = ArrayList<Item>()
 				val pid = playlistId
 				if (pid != null) {
@@ -821,7 +828,7 @@ class PlayerActivity : ComponentActivity() {
 	// ── Menus ────────────────────────────────────────────────────────────────────
 	private fun qualityMenu() {
 		val si = info ?: return
-		val all = pickVideos(si, 0)
+		val all = Playback.pickVideos(this, prefs, si, 0)
 		val heights = all.map { it.height }.distinct().sortedDescending()
 		val items = ArrayList<MenuItem>()
 		items.add(MenuItem("Best this TV plays", "Up to ${heights.firstOrNull() ?: 0}p", checked = maxHeightNow == 0) { changeQuality(0) })
@@ -883,7 +890,7 @@ class PlayerActivity : ComponentActivity() {
 		}
 		Menus.show(this, "Sound", tracks.map { (id, name) ->
 			MenuItem(name, checked = chosenAudio?.audioTrackId == id) {
-				chosenAudio = pickAudio(si, id)
+				chosenAudio = Playback.pickAudio(si, id)
 				prepare(player?.currentPosition ?: 0L)
 			}
 		})
@@ -894,6 +901,159 @@ class PlayerActivity : ComponentActivity() {
 		if (si.channelId.isEmpty()) return
 		setResult(RESULT_OK, android.content.Intent().putExtra(RESULT_CHANNEL, si.channelId).putExtra(RESULT_CHANNEL_NAME, si.author))
 		finish()
+	}
+
+	// ── Like, subscribe, description, comments, Watch later ──────────────────────
+	private fun needSignIn(what: String): Boolean {
+		if (app.loltube.tv.yt.Auth.signedIn) return false
+		toast("Sign in to $what (the person button on the start screen)")
+		return true
+	}
+
+	private fun rate(like: Boolean) {
+		if (needSignIn(if (like) "like videos" else "dislike videos")) return
+		val d = details
+		val id = videoId
+		val now = d?.like
+		val how = when {
+			like && now == "LIKE" -> "removelike"
+			!like && now == "DISLIKE" -> "removelike"
+			like -> "like"
+			else -> "dislike"
+		}
+		scope.launch {
+			try {
+				withContext(Dispatchers.IO) { app.loltube.tv.yt.Details.rate(id, how) }
+				d?.like = when (how) {
+					"like" -> "LIKE"
+					"dislike" -> "DISLIKE"
+					else -> "INDIFFERENT"
+				}
+				toast(
+					when (how) {
+						"like" -> "Liked"
+						"dislike" -> "Disliked"
+						else -> "Removed"
+					}
+				)
+				updateInfo()
+			} catch (e: Exception) {
+				toast("YouTube didn't take it: ${e.message}")
+			}
+		}
+	}
+
+	private fun subscribeMenu() {
+		if (needSignIn("subscribe")) return
+		val d = details
+		val channelId = d?.channelId ?: info?.channelId?.ifEmpty { null }
+		if (d == null || channelId == null) {
+			toast("Still loading the channel…")
+			return
+		}
+		val name = d.channel.ifEmpty { info?.author.orEmpty() }
+		if (d.subscribed != true) {
+			setSubscribed(channelId, true)
+			return
+		}
+		val items = ArrayList<MenuItem>()
+		for (bell in d.bell) {
+			items.add(MenuItem(bell.label, checked = bell.selected, icon = R.drawable.ic_bell) {
+				scope.launch {
+					try {
+						withContext(Dispatchers.IO) { app.loltube.tv.yt.Details.setBell(bell.params) }
+						toast("Notifications: ${bell.label}")
+					} catch (e: Exception) {
+						toast("YouTube didn't take it: ${e.message}")
+					}
+				}
+			})
+		}
+		items.add(MenuItem("Unsubscribe", "From $name", icon = R.drawable.ic_logout) { setSubscribed(channelId, false) })
+		Menus.show(this, name, items, subtitle = "You subscribe to this channel")
+	}
+
+	private fun setSubscribed(channelId: String, on: Boolean) {
+		scope.launch {
+			try {
+				withContext(Dispatchers.IO) { app.loltube.tv.yt.Details.subscribe(channelId, on) }
+				details?.subscribed = on
+				toast(if (on) "Subscribed" else "Unsubscribed")
+				updateInfo()
+			} catch (e: Exception) {
+				toast("YouTube didn't take it: ${e.message}")
+			}
+		}
+	}
+
+	private fun descriptionPanel() {
+		val si = info ?: return
+		val d = details
+		val facts = listOf(
+			if (si.viewCount > 0) String.format(Locale.getDefault(), "%,d views", si.viewCount) else "",
+			d?.date.orEmpty(),
+			d?.likeCount?.takeIf { it.isNotEmpty() }?.let { "$it likes" }.orEmpty(),
+		).filter { it.isNotBlank() }.joinToString("  •  ")
+		Menus.show(
+			this, si.title, listOf(MenuItem("OK") {}),
+			subtitle = listOf(si.author, facts).filter { it.isNotBlank() }.joinToString("\n"),
+			body = si.description.ifEmpty { "This video has no description." }.take(6000),
+			wide = true,
+		)
+	}
+
+	private fun commentsPanel() {
+		val id = videoId
+		toast("Loading comments…")
+		scope.launch {
+			try {
+				val page = withContext(Dispatchers.IO) { app.loltube.tv.yt.Details.firstComments(id, details?.commentsToken) }
+				showComments(page, ArrayList())
+			} catch (e: Exception) {
+				toast("Couldn't load the comments: ${e.message}")
+			}
+		}
+	}
+
+	private fun showComments(page: app.loltube.tv.yt.CommentPage, earlier: ArrayList<app.loltube.tv.yt.Comment>) {
+		val all = ArrayList(earlier)
+		all.addAll(page.comments)
+		if (all.isEmpty()) {
+			toast("No comments")
+			return
+		}
+		val items = ArrayList<MenuItem>()
+		for (c in all) {
+			val head = listOf(c.author, c.time, c.likes.takeIf { it.isNotEmpty() }?.let { "♥ $it" }.orEmpty()).filter { it.isNotBlank() }.joinToString("  ·  ")
+			items.add(MenuItem(head, c.text.take(700)) {})
+		}
+		val next = page.next
+		if (next != null) {
+			items.add(MenuItem("More comments", icon = R.drawable.ic_refresh) {
+				scope.launch {
+					try {
+						val more = withContext(Dispatchers.IO) { app.loltube.tv.yt.Details.moreComments(next, page.viaWeb) }
+						showComments(more, all)
+					} catch (e: Exception) {
+						toast("Couldn't load more: ${e.message}")
+					}
+				}
+			})
+		}
+		Menus.show(this, "Comments", items, subtitle = details?.commentsCount.orEmpty(), wide = true)
+	}
+
+	private fun saveWatchLater() {
+		if (needSignIn("save videos")) return
+		val id = videoId
+		scope.launch {
+			try {
+				withContext(Dispatchers.IO) { app.loltube.tv.yt.Details.watchLater(id, true) }
+				toast("Saved to Watch later")
+			} catch (e: Exception) {
+				toast("YouTube didn't take it: ${e.message}")
+			}
+		}
 	}
 
 	// ── Errors, notices ──────────────────────────────────────────────────────────
