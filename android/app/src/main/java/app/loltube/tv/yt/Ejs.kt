@@ -46,17 +46,18 @@ object Ejs {
 			playerCheckedAt = now
 			if (id == playerId && sts > 0) return
 			val dir = File(context.cacheDir, "ejs").apply { mkdirs() }
-			val js = File(dir, "player-$id.js")
+			val js = File(dir, "tvplayer-$id.js")
 			val text = if (js.exists() && js.length() > 100_000) js.readText() else {
-				val a = Http.get("https://www.youtube.com/s/player/$id/player_ias.vflset/en_US/base.js", mapOf("User-Agent" to UA), 30_000)
+				// The TV variant of the player, as yt-dlp uses for the TV apps' challenges.
+				val a = Http.get("https://www.youtube.com/s/player/$id/tv-player-ias.vflset/tv-player-ias.js", mapOf("User-Agent" to UA), 30_000)
 				if (!a.ok || a.body.length < 100_000) throw IOException("Couldn't download YouTube's player (HTTP ${a.code})")
-				dir.listFiles()?.forEach { if (it.name.startsWith("player-")) it.delete() }
+				dir.listFiles()?.forEach { it.delete() }
 				js.writeText(a.body)
 				a.body
 			}
 			val stamp = Regex("(?:signatureTimestamp|sts)\\s*[=:]\\s*(\\d{5})").find(text)?.groupValues?.get(1)?.toIntOrNull()
 				?: throw IOException("YouTube's player has no signature timestamp")
-			val pre = File(dir, "pre-$id.js")
+			val pre = File(dir, "tvpre-$id.js")
 			preprocessed = if (pre.exists()) pre.readText() else null
 			cache.clear()
 			playerId = id
@@ -65,6 +66,13 @@ object Ejs {
 	}
 
 	private fun findPlayerId(): String? {
+		// The player YouTube's TV page uses (what the Samsung TV app's streams are made for).
+		try {
+			val tv = Http.get("https://www.youtube.com/tv", mapOf("User-Agent" to Streams.TV_SAMSUNG.userAgent), 12_000).body
+			Regex("/s/player/([0-9a-fA-F]{8})/").find(tv)?.groupValues?.get(1)?.let { return it }
+		} catch (e: Exception) {
+			// iframe_api below
+		}
 		try {
 			val api = Http.get("https://www.youtube.com/iframe_api", mapOf("User-Agent" to UA), 12_000).body
 			Regex("player\\\\?/([0-9a-fA-F]{8})\\\\?/").find(api)?.groupValues?.get(1)?.let { return it }
@@ -111,7 +119,7 @@ object Ejs {
 		val input = if (pre != null) {
 			JSONObject().put("type", "preprocessed").put("preprocessed_player", pre).put("requests", requests)
 		} else {
-			val js = File(File(context.cacheDir, "ejs"), "player-$id.js").readText()
+			val js = File(File(context.cacheDir, "ejs"), "tvplayer-$id.js").readText()
 			JSONObject().put("type", "player").put("player", js).put("requests", requests).put("output_preprocessed", true)
 		}
 		val output = run(context, input.toString())
@@ -119,7 +127,7 @@ object Ejs {
 		output.optString("preprocessed_player").takeIf { it.isNotEmpty() }?.let { p ->
 			preprocessed = p
 			try {
-				File(File(context.cacheDir, "ejs"), "pre-$id.js").writeText(p)
+				File(File(context.cacheDir, "ejs"), "tvpre-$id.js").writeText(p)
 			} catch (e: Exception) {
 				// it's only kept to be quicker next time
 			}

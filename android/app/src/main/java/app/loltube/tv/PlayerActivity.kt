@@ -124,6 +124,10 @@ class PlayerActivity : ComponentActivity() {
 	private var watching: Watching? = null
 	private var loadJob: Job? = null
 	private var retries = 0
+
+	/** The last key pressed, and the Like/Dislike button you moved onto yourself (see [rate]). */
+	private var lastKey = 0
+	private var rateArmed: View? = null
 	private val failedClients = HashSet<String>()
 	private var pendingSeek: Long = -1
 	private var lastWatchPing = 0L
@@ -320,7 +324,12 @@ class PlayerActivity : ComponentActivity() {
 		}
 		Theme.zoomOnFocus(b, 1.1f) { has ->
 			tintButton(b)
-			if (has) buttonLabel.text = labelFor(b)
+			if (has) {
+				// Like / Dislike only count when you moved onto them yourself with ◀ ▶ (never by the selection
+				// landing there after a message or a menu closed); otherwise OK asks once more.
+				rateArmed = if (lastKey == KeyEvent.KEYCODE_DPAD_LEFT || lastKey == KeyEvent.KEYCODE_DPAD_RIGHT) b else null
+				buttonLabel.text = labelFor(b)
+			}
 		}
 		buttons.addView(b, LinearLayout.LayoutParams(size, size).apply { rightMargin = Theme.dp(9) })
 		return b
@@ -530,12 +539,12 @@ class PlayerActivity : ComponentActivity() {
 			override fun onPlayerError(error: PlaybackException) {
 				val http = findHttpCode(error)
 				val si = info
-				Diag.problem(this@PlayerActivity, "playback error", "$videoId: ${error.errorCodeName} http=$http client=${si?.client?.name} ${error.message} | ${Streams.lastProblems}")
-				if (retries < 3 && si != null) {
+				Diag.problem(this@PlayerActivity, "playback error ${si?.client?.let { Streams.key(it) }}", "$videoId: ${error.errorCodeName} http=$http client=${si?.client?.let { Streams.key(it) }} ${error.message} | ${Streams.lastProblems}")
+				if (retries < 5 && si != null) {
 					// A stream server said no (403) or the addresses ran out: ask YouTube again, as another app
 					// when this one's streams were refused, and go on from the same place.
 					retries++
-					if (http == 403) failedClients.add(si.client.name)
+					if (http == 403) failedClients.add(Streams.key(si.client))
 					val pos = p.currentPosition
 					spinner.visibility = View.VISIBLE
 					scope.launch {
@@ -784,6 +793,7 @@ class PlayerActivity : ComponentActivity() {
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
 		if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
 		val code = event.keyCode
+		lastKey = code
 		when (code) {
 			KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> {
 				togglePlay()
@@ -865,6 +875,10 @@ class PlayerActivity : ComponentActivity() {
 					return true
 				}
 				KeyEvent.KEYCODE_DPAD_UP -> return true
+				KeyEvent.KEYCODE_DPAD_DOWN -> {
+					playButton.requestFocus()
+					return true
+				}
 			}
 		} else if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
 			showRelated()
@@ -960,6 +974,14 @@ class PlayerActivity : ComponentActivity() {
 
 	private fun rate(like: Boolean) {
 		if (needSignIn(if (like) "like videos" else "dislike videos")) return
+		val button = if (like) likeButton else dislikeButton
+		if (rateArmed !== button) {
+			// Never a like by accident: the selection got here by itself, so OK has to be pressed once more.
+			rateArmed = button
+			buttonLabel.text = if (like) "Press OK again to like this video" else "Press OK again to dislike this video"
+			return
+		}
+		rateArmed = null
 		val d = details
 		val id = videoId
 		val now = d?.like
@@ -1132,8 +1154,10 @@ class PlayerActivity : ComponentActivity() {
 	}
 
 	private fun hideError() {
-		errorBox?.let { root.removeView(it) }
+		val box = errorBox ?: return
 		errorBox = null
+		root.removeView(box)
+		if (overlay.visibility == View.VISIBLE) playButton.requestFocus() else root.requestFocus()
 	}
 
 	private fun toast(text: String) {

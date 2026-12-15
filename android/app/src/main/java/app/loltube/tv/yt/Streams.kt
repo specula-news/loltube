@@ -55,7 +55,7 @@ class Format(
 class Caption(val url: String, val lang: String, val name: String, val auto: Boolean, val translatable: Boolean = false)
 
 /** Which YouTube app the streams were asked as (the files are fetched the same way). */
-class Client(val name: String, val version: String, val id: String, val userAgent: String, val extra: Map<String, Any>)
+class Client(val name: String, val version: String, val id: String, val userAgent: String, val extra: Map<String, Any>, val auth: Boolean = false)
 
 /** Everything needed to play a video. */
 class StreamInfo(
@@ -88,7 +88,27 @@ class StreamInfo(
  * addresses up to 4K and 8K. They play in Loltube's own player with the TV's video chip, not in a web page.
  */
 object Streams {
-	/** YouTube's simple TV app: needs the player challenges answered (see [Ejs]), then streams whole videos. */
+	/**
+	 * YouTube's visionOS app (Apple Vision Pro): plain stream addresses up to 4K, no challenge to answer and, like
+	 * yt-dlp's default clients, no "PO token" needed, so the streams play to the end and can be skipped through.
+	 */
+	val VISIONOS = Client(
+		"VISIONOS", "1.02", "101",
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+		mapOf("deviceMake" to "Apple", "deviceModel" to "RealityDevice17,1", "osName" to "visionOS", "osVersion" to "26.5.23O471"),
+	)
+
+	/** YouTube's TV app as on a Samsung TV (yt-dlp's other default): needs the player challenge answered ([Ejs]). */
+	val TV_SAMSUNG = Client(
+		"TVHTML5", "5.20260707", "7",
+		"Mozilla/5.0 (SMART-TV; Linux; Tizen 2.4.0) AppleWebKit/538.1 (KHTML, like Gecko) Version/2.4.0 TV Safari/538.1",
+		mapOf("deviceMake" to "Samsung", "deviceModel" to "UKS9800", "osName" to "Tizen", "osVersion" to "2.4.0"),
+	)
+
+	/** The same TV app signed in with your account, the way YouTube's own TV app asks (tried first). */
+	val TV_SAMSUNG_AUTH = Client(TV_SAMSUNG.name, TV_SAMSUNG.version, TV_SAMSUNG.id, TV_SAMSUNG.userAgent, TV_SAMSUNG.extra, auth = true)
+
+	/** The simple TV app: streams need a "PO token", so they stop after about a minute. */
 	val TV_SIMPLY = Client("TVHTML5_SIMPLY", "1.0", "75", InnerTube.TV_UA, emptyMap())
 
 	/** The phone apps: no challenges, but YouTube now stops their streams after about a minute. */
@@ -128,18 +148,32 @@ object Streams {
 			.put("videoId", videoId)
 			.put("contentCheckOk", true)
 			.put("racyCheckOk", true)
-		if (client === TV_SIMPLY) {
+		if (needsSolver(client)) {
 			body.put("playbackContext", JSONObject().put("contentPlaybackContext", JSONObject().put("signatureTimestamp", Ejs.sts).put("html5Preference", "HTML5_PREF_WANTS")))
 		}
-		val headers = mapOf(
-			"User-Agent" to client.userAgent,
-			"X-Youtube-Client-Name" to client.id,
-			"X-Youtube-Client-Version" to client.version,
-			"Origin" to "https://www.youtube.com",
-		)
-		val answer = Http.postJson("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", body, headers)
-		if (!answer.ok) throw IOException("YouTube answered HTTP ${answer.code}")
-		return answer.json()
+		val headers = HashMap<String, String>()
+		headers["User-Agent"] = client.userAgent
+		headers["X-Youtube-Client-Name"] = client.id
+		headers["X-Youtube-Client-Version"] = client.version
+		headers["Origin"] = "https://www.youtube.com"
+		InnerTube.visitorData?.let { headers["X-Goog-Visitor-Id"] = it }
+		var token: String? = null
+		if (client.auth) {
+			token = Auth.token() ?: throw IOException("not signed in")
+			headers["Referer"] = "https://www.youtube.com/tv"
+		}
+		for (attempt in 0..1) {
+			if (token != null) headers["Authorization"] = "Bearer $token"
+			val answer = Http.postJson("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", body, headers)
+			if (answer.code == 401 && token != null && attempt == 0) {
+				Auth.renew()
+				token = Auth.token() ?: throw IOException("sign-in expired")
+				continue
+			}
+			if (!answer.ok) throw IOException("YouTube answered HTTP ${answer.code}")
+			return answer.json()
+		}
+		throw IOException("YouTube didn't accept the sign-in")
 	}
 
 	/**
@@ -155,51 +189,62 @@ object Streams {
 		} catch (e: Exception) {
 			problems.add("visitor: ${e.message}")
 		}
-		for (client in listOf(TV_SIMPLY, ANDROID, IOS, ANDROID_VR)) {
-			if (client.name in exclude) continue
-			// The solver failed a moment ago (it's tried again after two minutes): don't wait for it again.
-			if (client === TV_SIMPLY && System.currentTimeMillis() - Ejs.failedAt < 120_000L) {
-				problems.add("${client.name}: solver failed lately")
+		// yt-dlp's default clients first (no PO token needed), then the ones whose streams stop after a minute.
+		val clients = listOf(TV_SAMSUNG_AUTH, VISIONOS, TV_SAMSUNG, ANDROID, IOS).filter { !it.auth || Auth.signedIn }
+		for (client in clients) {
+			if (key(client) in exclude) continue
+			val solver = needsSolver(client)
+			// The solver timed out a moment ago (it's tried again after two minutes): don't wait for it again.
+			if (solver && System.currentTimeMillis() - Ejs.failedAt < 120_000L) {
+				problems.add("${key(client)}: solver slow lately")
 				continue
 			}
 			try {
-				if (client === TV_SIMPLY) Ejs.ensurePlayer(appContext)
+				if (solver) Ejs.ensurePlayer(appContext)
 				val j = request(client, videoId)
 				val ps = j.optJSONObject("playabilityStatus")
 				val status = ps?.optString("status").orEmpty()
 				if (status != "OK") {
 					val reason = ps?.optString("reason").orEmpty().ifEmpty { status }
 					if (firstReason == null) firstReason = reason
-					problems.add("${client.name}: $reason")
+					problems.add("${key(client)}: $reason")
 					continue
 				}
 				var info = parse(j, videoId, client)
-				if (client === TV_SIMPLY) {
-					// Live streams play fine from the phone clients, as before.
+				if (solver) {
+					// Live streams play from the phone clients' HLS, as before.
 					if (info.isLive) {
-						problems.add("${client.name}: live, the next client plays it")
+						problems.add("${key(client)}: live, the next client plays it")
 						continue
 					}
 					info = unlock(info)
-					problems.add("${client.name}: OK, solver ${"%.1f".format(Ejs.lastSeconds)} s")
+					problems.add("${key(client)}: OK, solver ${"%.1f".format(Ejs.lastSeconds)} s")
+				} else {
+					problems.add("${key(client)}: OK")
 				}
 				if (info.isLive && info.hlsUrl == null) {
-					problems.add("${client.name}: live without HLS")
+					problems.add("${key(client)}: live without HLS")
 					continue
 				}
 				if (!info.isLive && (info.videos.isEmpty() || info.audios.isEmpty())) {
-					problems.add("${client.name}: no streams")
+					problems.add("${key(client)}: no streams")
 					continue
 				}
 				lastProblems = problems.joinToString("; ")
 				return info
 			} catch (e: Exception) {
-				problems.add("${client.name}: ${e.message}")
+				problems.add("${key(client)}: ${e.message}")
 			}
 		}
 		lastProblems = problems.joinToString("; ")
 		throw IOException(firstReason ?: ("YouTube's streams didn't work: " + problems.joinToString("; ").take(300)))
 	}
+
+	/** The clients whose stream addresses carry YouTube's "n" challenge. */
+	private fun needsSolver(client: Client): Boolean = client.name.startsWith("TVHTML5")
+
+	/** How a client is named in [load]'s exclude set and in reports. */
+	fun key(client: Client): String = client.name + " " + client.version + if (client.auth) " signed in" else ""
 
 	private val N_PARAM = Regex("([?&])n=([^&]*)")
 
