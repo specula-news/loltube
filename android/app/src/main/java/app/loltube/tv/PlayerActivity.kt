@@ -230,7 +230,7 @@ class PlayerActivity : ComponentActivity() {
 
 		val bottom = LinearLayout(this).apply {
 			orientation = LinearLayout.VERTICAL
-			setPadding(Theme.dp(40), 0, Theme.dp(40), Theme.dp(30))
+			setPadding(Theme.dp(34), 0, Theme.dp(34), Theme.dp(28))
 		}
 		// The timeline across the whole width, the times under it, and a time bubble over it while you scrub.
 		timeBar = TimeBar(this)
@@ -277,9 +277,13 @@ class PlayerActivity : ComponentActivity() {
 		val leftGroup = group(Gravity.START)
 		val centerGroup = group(Gravity.CENTER)
 		val rightGroup = group(Gravity.END)
-		buttons.addView(leftGroup, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+		// Each group as wide as its buttons, with the free space shared between them (the right group has the most
+		// buttons; equal thirds made them spill over the middle).
+		buttons.addView(leftGroup, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 		buttons.addView(centerGroup, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-		buttons.addView(rightGroup, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+		buttons.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+		buttons.addView(rightGroup, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		addButton(leftGroup, "Go to the channel", R.drawable.ic_tv) { openChannel() }
 		subscribeButton = addButton(leftGroup, "Subscribe", R.drawable.ic_person_add) { subscribeMenu() }
 		val skip = prefs.seekSeconds
@@ -362,7 +366,7 @@ class PlayerActivity : ComponentActivity() {
 		group: LinearLayout, label: String, icon: Int, primary: Boolean = false, number: String? = null,
 		mirrored: Boolean = false, onClick: () -> Unit,
 	): ImageView {
-		val size = Theme.dp(if (primary) 58 else 42)
+		val size = Theme.dp(if (primary) 56 else 40)
 		val idle = if (primary) Theme.oval(0xF2FFFFFF.toInt()) else Theme.oval(0x24FFFFFF)
 		val focused = Theme.oval(Theme.ACCENT).apply { setStroke(Theme.dp(2), Color.WHITE) }
 		val b = ImageView(this).apply {
@@ -371,7 +375,7 @@ class PlayerActivity : ComponentActivity() {
 			isFocusable = true
 			isClickable = true
 			scaleType = ImageView.ScaleType.CENTER_INSIDE
-			val pad = Theme.dp(if (primary) 15 else 10)
+			val pad = Theme.dp(if (primary) 15 else 9)
 			setPadding(pad, pad, pad, pad)
 			background = Theme.states(idle, focused)
 			contentDescription = label
@@ -390,8 +394,8 @@ class PlayerActivity : ComponentActivity() {
 		// (tintButton() needs every button made; until a button is selected it is simply white, black on Play.)
 		b.imageTintList = android.content.res.ColorStateList.valueOf(if (primary) Color.BLACK else Color.WHITE)
 		group.addView(b, LinearLayout.LayoutParams(size, size).apply {
-			leftMargin = Theme.dp(if (primary) 9 else 4)
-			rightMargin = Theme.dp(if (primary) 9 else 4)
+			leftMargin = Theme.dp(if (primary) 8 else 3)
+			rightMargin = Theme.dp(if (primary) 8 else 3)
 		})
 		return b
 	}
