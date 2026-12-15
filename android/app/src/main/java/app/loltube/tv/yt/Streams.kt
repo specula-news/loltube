@@ -190,7 +190,7 @@ object Streams {
 			problems.add("visitor: ${e.message}")
 		}
 		// yt-dlp's default clients first (no PO token needed), then the ones whose streams stop after a minute.
-		val clients = listOf(TV_SAMSUNG_AUTH, VISIONOS, TV_SAMSUNG, ANDROID, IOS).filter { !it.auth || Auth.signedIn }
+		val clients = listOf(VISIONOS, TV_SAMSUNG_AUTH, TV_SAMSUNG, ANDROID, IOS).filter { !it.auth || Auth.signedIn }
 		for (client in clients) {
 			if (key(client) in exclude) continue
 			val solver = needsSolver(client)

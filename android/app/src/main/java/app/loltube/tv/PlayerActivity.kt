@@ -124,6 +124,7 @@ class PlayerActivity : ComponentActivity() {
 	private var watching: Watching? = null
 	private var loadJob: Job? = null
 	private var retries = 0
+	private var startedLogged = false
 
 	/** The last key pressed, and the Like/Dislike button you moved onto yourself (see [rate]). */
 	private var lastKey = 0
@@ -155,6 +156,7 @@ class PlayerActivity : ComponentActivity() {
 		}
 		load(videoId, intent.getLongExtra(EXTRA_START_MS, 0L))
 		main.post(ticker)
+		main.postDelayed(stallCheck, 3_000)
 	}
 
 	override fun onResume() {
@@ -396,6 +398,7 @@ class PlayerActivity : ComponentActivity() {
 		watching = null
 		details = null
 		retries = 0
+		startedLogged = false
 		failedClients.clear()
 		hideError()
 		hideCountdown()
@@ -474,6 +477,7 @@ class PlayerActivity : ComponentActivity() {
 			return
 		}
 		val p = player ?: createPlayer()
+		bufferingSince = 0L
 		applyTrackParameters()
 		p.setMediaSource(source, startMs)
 		p.prepare()
@@ -510,6 +514,11 @@ class PlayerActivity : ComponentActivity() {
 			override fun onPlaybackStateChanged(state: Int) {
 				spinner.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
 				if (state == Player.STATE_READY) {
+					bufferingSince = 0L
+					if (!startedLogged) {
+						startedLogged = true
+						Diag.log("playing $videoId with ${info?.client?.let { Streams.key(it) }} | ${Streams.lastProblems}")
+					}
 					applyCaptionSelection()
 					watching?.let { w ->
 						val pos = p.currentPosition / 1000.0
@@ -539,32 +548,71 @@ class PlayerActivity : ComponentActivity() {
 			override fun onPlayerError(error: PlaybackException) {
 				val http = findHttpCode(error)
 				val si = info
-				Diag.problem(this@PlayerActivity, "playback error ${si?.client?.let { Streams.key(it) }}", "$videoId: ${error.errorCodeName} http=$http client=${si?.client?.let { Streams.key(it) }} ${error.message} | ${Streams.lastProblems}")
-				if (retries < 5 && si != null) {
-					// A stream server said no (403) or the addresses ran out: ask YouTube again, as another app
-					// when this one's streams were refused, and go on from the same place.
-					retries++
-					if (http == 403) failedClients.add(Streams.key(si.client))
-					val pos = p.currentPosition
-					spinner.visibility = View.VISIBLE
-					scope.launch {
-						try {
-							val fresh = withContext(Dispatchers.IO) { Streams.load(si.videoId, failedClients.toSet()) }
-							info = withTranslation(fresh)
-							chosenAudio = Playback.pickAudio(fresh, chosenAudio?.audioTrackId)
-							prepare(pos)
-						} catch (e: Exception) {
-							showError("Playback stopped", e.message ?: error.errorCodeName)
-						}
-					}
-					return
-				}
-				showError("Playback stopped", "${error.errorCodeName}${if (http != null) " (HTTP $http)" else ""}")
+				Diag.problem(this@PlayerActivity, "playback error ${si?.client?.let { Streams.key(it) }}", "$videoId: ${error.errorCodeName} http=$http client=${si?.client?.let { Streams.key(it) }} pos=${p.currentPosition / 1000}s ${error.message} | ${Streams.lastProblems}")
+				switchClient("${error.errorCodeName}${if (http != null) " (HTTP $http)" else ""}", http == 403)
 			}
 		})
 		playerView.player = p
 		player = p
 		return p
+	}
+
+	/**
+	 * The streams failed (a server said no, or they never came): ask YouTube again, as the next app when
+	 * [dropCurrent], and go on from the same place. After 5 tries: the error.
+	 */
+	private fun switchClient(why: String, dropCurrent: Boolean) {
+		val si = info
+		val p = player
+		if (si == null || p == null || retries >= 5) {
+			showError("Playback stopped", why)
+			return
+		}
+		retries++
+		if (dropCurrent) failedClients.add(Streams.key(si.client))
+		val pos = p.currentPosition
+		spinner.visibility = View.VISIBLE
+		switching = true
+		scope.launch {
+			try {
+				val fresh = try {
+					withContext(Dispatchers.IO) { Streams.load(si.videoId, failedClients.toSet()) }
+				} finally {
+					switching = false
+				}
+				info = withTranslation(fresh)
+				chosenAudio = Playback.pickAudio(fresh, chosenAudio?.audioTrackId)
+				prepare(pos)
+			} catch (e: CancellationException) {
+				throw e
+			} catch (e: Exception) {
+				showError("Playback stopped", e.message ?: why)
+			}
+		}
+	}
+
+	/** Loading for this long without playing means the streams aren't coming: the next app is tried. */
+	private var bufferingSince = 0L
+	private var switching = false
+	private val stallCheck = object : Runnable {
+		override fun run() {
+			val p = player
+			val now = android.os.SystemClock.elapsedRealtime()
+			val waiting = p != null && p.playWhenReady && errorBox == null && !switching &&
+				(p.playbackState == Player.STATE_BUFFERING || p.playbackState == Player.STATE_IDLE && info != null)
+			if (!waiting) {
+				bufferingSince = 0L
+			} else if (bufferingSince == 0L) {
+				bufferingSince = now
+			} else if (now - bufferingSince > STALL_MS) {
+				bufferingSince = 0L
+				val si = info
+				Diag.problem(this@PlayerActivity, "playback stuck ${si?.client?.let { Streams.key(it) }}",
+					"$videoId: client=${si?.client?.let { Streams.key(it) }} pos=${(p?.currentPosition ?: 0) / 1000}s buffered=${(p?.bufferedPosition ?: 0) / 1000}s state=${p?.playbackState} | ${Streams.lastProblems}")
+				switchClient("The video kept loading", true)
+			}
+			main.postDelayed(this, 3_000)
+		}
 	}
 
 	private fun findHttpCode(error: Throwable): Int? {
@@ -1250,5 +1298,6 @@ class PlayerActivity : ComponentActivity() {
 		const val RESULT_CHANNEL = "channel"
 		const val RESULT_CHANNEL_NAME = "channelName"
 		private const val CONTROLS_MS = 5000L
+		private const val STALL_MS = 25_000L
 	}
 }

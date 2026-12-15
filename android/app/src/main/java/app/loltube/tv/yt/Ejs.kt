@@ -68,7 +68,7 @@ object Ejs {
 	private fun findPlayerId(): String? {
 		// The player YouTube's TV page uses (what the Samsung TV app's streams are made for).
 		try {
-			val tv = Http.get("https://www.youtube.com/tv", mapOf("User-Agent" to Streams.TV_SAMSUNG.userAgent), 12_000).body
+			val tv = Http.get("https://www.youtube.com/tv", mapOf("User-Agent" to Streams.TV_SAMSUNG.userAgent), 8_000).body
 			Regex("/s/player/([0-9a-fA-F]{8})/").find(tv)?.groupValues?.get(1)?.let { return it }
 		} catch (e: Exception) {
 			// iframe_api below
@@ -289,7 +289,7 @@ object Ejs {
 				call.fail(e.toString())
 			}
 		}
-		if (!call.done.await(90, TimeUnit.SECONDS)) {
+		if (!call.done.await(60, TimeUnit.SECONDS)) {
 			main.post {
 				webView?.destroy()
 				webView = null
