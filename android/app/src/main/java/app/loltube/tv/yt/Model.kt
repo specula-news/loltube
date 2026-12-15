@@ -28,13 +28,13 @@ data class Item(
 ) {
 	val isVideo: Boolean get() = kind == Kind.VIDEO || kind == Kind.SHORT || kind == Kind.LIVE
 
-	/** A sharp 16:9 picture for a video (hqdefault is 4:3 with bars; cards crop them away). */
+	/** A sharp 16:9 picture: 1280×720 (hq720) on cards, maxresdefault behind the page. */
 	fun picture(big: Boolean = false): String? = when {
-		isVideo -> if (big) "https://i.ytimg.com/vi/$id/maxresdefault.jpg" else "https://i.ytimg.com/vi/$id/hqdefault.jpg"
+		isVideo -> if (big) "https://i.ytimg.com/vi/$id/maxresdefault.jpg" else "https://i.ytimg.com/vi/$id/hq720.jpg"
 		else -> thumb
 	}
 
-	/** Like [picture] when the big one is missing (not every video has maxresdefault). */
+	/** When [picture] is missing (not every video has the 1280×720 ones): the 480×360 picture every video has. */
 	fun pictureFallback(): String? = if (isVideo) "https://i.ytimg.com/vi/$id/hqdefault.jpg" else thumb
 }
 

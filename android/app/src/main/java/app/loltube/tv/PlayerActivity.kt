@@ -1,5 +1,6 @@
 package app.loltube.tv
 
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.net.Uri
@@ -57,6 +58,7 @@ import app.loltube.tv.yt.Item
 import app.loltube.tv.yt.Parse
 import app.loltube.tv.yt.Segment
 import app.loltube.tv.yt.SponsorBlock
+import app.loltube.tv.yt.Storyboard
 import app.loltube.tv.yt.StreamInfo
 import app.loltube.tv.yt.Streams
 import app.loltube.tv.yt.Watching
@@ -97,6 +99,10 @@ class PlayerActivity : ComponentActivity() {
 	private lateinit var dislikeButton: ImageView
 	private lateinit var subscribeButton: ImageView
 	private lateinit var buttonLabel: TextView
+	private lateinit var scrubBubble: TextView
+	private lateinit var scrubThumb: ImageView
+	private var storyboard: Storyboard? = null
+	private val primaryButtons = ArrayList<View>()
 	private lateinit var subtitles: SubtitleView
 	private lateinit var metaView: TextView
 	private var details: app.loltube.tv.yt.VideoDetails? = null
@@ -206,8 +212,10 @@ class PlayerActivity : ComponentActivity() {
 		overlay = FrameLayout(this)
 		val topShade = View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0xDD000000.toInt(), 0x00000000)) }
 		overlay.addView(topShade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Theme.dp(200), Gravity.TOP))
-		val bottomShade = View(this).apply { background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xEE000000.toInt(), 0x00000000)) }
-		overlay.addView(bottomShade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Theme.dp(260), Gravity.BOTTOM))
+		val bottomShade = View(this).apply {
+			background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xE6000000.toInt(), 0x99000000.toInt(), 0x00000000))
+		}
+		overlay.addView(bottomShade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Theme.dp(300), Gravity.BOTTOM))
 		val top = LinearLayout(this).apply {
 			orientation = LinearLayout.VERTICAL
 			setPadding(Theme.dp(48), Theme.dp(34), Theme.dp(48), 0)
@@ -224,49 +232,83 @@ class PlayerActivity : ComponentActivity() {
 			orientation = LinearLayout.VERTICAL
 			setPadding(Theme.dp(40), 0, Theme.dp(40), Theme.dp(30))
 		}
+		// The timeline across the whole width, the times under it, and a time bubble over it while you scrub.
+		timeBar = TimeBar(this)
+		bottom.clipChildren = false
+		bottom.clipToPadding = false
+		val barBox = FrameLayout(this).apply { clipChildren = false; clipToPadding = false }
+		barBox.addView(timeBar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Theme.dp(30)))
+		scrubThumb = ImageView(this).apply {
+			scaleType = ImageView.ScaleType.CENTER_CROP
+			background = Theme.rect(0xFF000000.toInt(), 8, Color.WHITE, 2)
+			setPadding(Theme.dp(2), Theme.dp(2), Theme.dp(2), Theme.dp(2))
+			visibility = View.INVISIBLE
+			translationY = -Theme.dpf(32f + 6f + THUMB_H)
+		}
+		barBox.addView(scrubThumb, FrameLayout.LayoutParams(Theme.dp(THUMB_W.toInt()), Theme.dp(THUMB_H.toInt()), Gravity.TOP or Gravity.START))
+		scrubBubble = Theme.text(this, "", 16f, Theme.ACCENT_DARK, Theme.bold).apply {
+			background = Theme.rect(Theme.ACCENT, 10)
+			gravity = Gravity.CENTER
+			setPadding(Theme.dp(12), 0, Theme.dp(12), 0)
+			visibility = View.INVISIBLE
+			translationY = -Theme.dpf(32f)
+		}
+		barBox.addView(scrubBubble, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Theme.dp(28), Gravity.TOP or Gravity.START))
+		bottom.addView(barBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Theme.dp(30)))
 		val timeRow = LinearLayout(this).apply {
 			orientation = LinearLayout.HORIZONTAL
 			gravity = Gravity.CENTER_VERTICAL
+			setPadding(Theme.dp(10), 0, Theme.dp(10), 0)
 		}
-		posView = Theme.text(this, "0:00", 15f, Theme.TEXT, Theme.bold)
-		durView = Theme.text(this, "0:00", 15f, Theme.TEXT2, Theme.bold)
-		timeBar = TimeBar(this)
-		timeRow.addView(posView, LinearLayout.LayoutParams(Theme.dp(78), ViewGroup.LayoutParams.WRAP_CONTENT))
-		timeRow.addView(timeBar, LinearLayout.LayoutParams(0, Theme.dp(30), 1f))
-		timeRow.addView(durView, LinearLayout.LayoutParams(Theme.dp(78), ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = Theme.dp(8) })
-		durView.gravity = Gravity.END
+		posView = Theme.text(this, "0:00", 14f, Theme.TEXT, Theme.bold)
+		durView = Theme.text(this, "0:00", 14f, Theme.TEXT2, Theme.bold).apply { gravity = Gravity.END }
+		timeRow.addView(posView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+		timeRow.addView(durView, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 		bottom.addView(timeRow)
+
+		// The buttons in three groups, like Loltube's player before: channel on the left, playing in the middle,
+		// everything else on the right.
 		buttons = LinearLayout(this).apply {
 			orientation = LinearLayout.HORIZONTAL
 			gravity = Gravity.CENTER_VERTICAL
 			clipChildren = false
 			clipToPadding = false
 		}
-		playButton = addButton("Pause", R.drawable.ic_pause, primary = true) { togglePlay() }
-		addButton("Next video", R.drawable.ic_next) { playNext() }
-		likeButton = addButton("Like", R.drawable.ic_thumb_up) { rate(like = true) }
-		dislikeButton = addButton("Dislike", R.drawable.ic_thumb_down) { rate(like = false) }
-		subscribeButton = addButton("Subscribe", R.drawable.ic_person_add) { subscribeMenu() }
-		addButton("Quality", R.drawable.ic_tune) { qualityMenu() }
-		addButton("Subtitles", R.drawable.ic_subtitles) { captionMenu() }
-		addButton("Speed", R.drawable.ic_forward) { speedMenu() }
-		addButton("Sound", R.drawable.ic_audio) { audioMenu() }
-		addButton("Description", R.drawable.ic_description) { descriptionPanel() }
-		addButton("Comments", R.drawable.ic_comment) { commentsPanel() }
-		addButton("Save to Watch later", R.drawable.ic_watch_later) { saveWatchLater() }
-		addButton("Up next", R.drawable.ic_library) { showRelated() }
-		addButton("Go to the channel", R.drawable.ic_tv) { openChannel() }
-		bottom.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(16) })
+		val leftGroup = group(Gravity.START)
+		val centerGroup = group(Gravity.CENTER)
+		val rightGroup = group(Gravity.END)
+		buttons.addView(leftGroup, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+		buttons.addView(centerGroup, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		buttons.addView(rightGroup, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+		addButton(leftGroup, "Go to the channel", R.drawable.ic_tv) { openChannel() }
+		subscribeButton = addButton(leftGroup, "Subscribe", R.drawable.ic_person_add) { subscribeMenu() }
+		val skip = prefs.seekSeconds
+		addButton(centerGroup, "Back $skip seconds", R.drawable.ic_replay, number = "$skip") { skipBy(-skip * 1000L) }
+		playButton = addButton(centerGroup, "Pause", R.drawable.ic_pause, primary = true) { togglePlay() }
+		addButton(centerGroup, "Forward $skip seconds", R.drawable.ic_replay, number = "$skip", mirrored = true) { skipBy(skip * 1000L) }
+		addButton(centerGroup, "Next video", R.drawable.ic_next) { playNext() }
+		likeButton = addButton(rightGroup, "Like", R.drawable.ic_thumb_up) { rate(like = true) }
+		dislikeButton = addButton(rightGroup, "Dislike", R.drawable.ic_thumb_down) { rate(like = false) }
+		addButton(rightGroup, "Comments", R.drawable.ic_comment) { commentsPanel() }
+		addButton(rightGroup, "Description", R.drawable.ic_description) { descriptionPanel() }
+		addButton(rightGroup, "Save to Watch later", R.drawable.ic_watch_later) { saveWatchLater() }
+		addButton(rightGroup, "Subtitles", R.drawable.ic_subtitles) { captionMenu() }
+		addButton(rightGroup, "Speed", R.drawable.ic_speed) { speedMenu() }
+		addButton(rightGroup, "Quality", R.drawable.ic_tune) { qualityMenu() }
+		addButton(rightGroup, "Sound", R.drawable.ic_audio) { audioMenu() }
+		addButton(rightGroup, "Up next", R.drawable.ic_library) { showRelated() }
+		bottom.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(10) })
 		val labelRow = LinearLayout(this).apply {
 			orientation = LinearLayout.HORIZONTAL
 			gravity = Gravity.CENTER_VERTICAL
 		}
-		buttonLabel = Theme.text(this, "", 15f, Theme.TEXT, Theme.bold)
+		buttonLabel = Theme.text(this, "", 15f, Theme.TEXT, Theme.bold).apply { gravity = Gravity.CENTER }
 		labelRow.addView(buttonLabel, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 		infoView = Theme.text(this, "", 13f, Theme.TEXT3)
 		labelRow.addView(infoView)
 		bottom.addView(labelRow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(10) })
 		overlay.addView(bottom, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+		overlay.clipChildren = false
 		root.addView(overlay, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 
 		relatedPanel = LinearLayout(this).apply {
@@ -305,26 +347,38 @@ class PlayerActivity : ComponentActivity() {
 		hideControls()
 	}
 
-	/** Lolflix's round player buttons: frosted circles, amber with a soft halo when selected. */
-	private fun addButton(label: String, icon: Int, primary: Boolean = false, onClick: () -> Unit): ImageView {
-		val size = Theme.dp(50)
-		val idle = if (primary) Theme.oval((Theme.ACCENT and 0xFFFFFF) or 0x33000000).apply { setStroke(Theme.dp(2), Theme.ACCENT) }
-		else Theme.oval(0x1FFFFFFF).apply { setStroke(Theme.dp(1), 0x33FFFFFF) }
-		val focused = android.graphics.drawable.LayerDrawable(arrayOf(Theme.oval((Theme.ACCENT and 0xFFFFFF) or 0x4D000000), Theme.oval(Theme.ACCENT))).apply {
-			setLayerInset(1, Theme.dp(3), Theme.dp(3), Theme.dp(3), Theme.dp(3))
-		}
+	private fun group(gravity: Int): LinearLayout = LinearLayout(this).apply {
+		orientation = LinearLayout.HORIZONTAL
+		this.gravity = gravity or Gravity.CENTER_VERTICAL
+		clipChildren = false
+		clipToPadding = false
+	}
+
+	/**
+	 * The player's round buttons, as in Loltube's player before: soft glass circles, amber with a white ring when
+	 * selected; the play button big and white. [number]: written in the icon (the skip buttons' seconds).
+	 */
+	private fun addButton(
+		group: LinearLayout, label: String, icon: Int, primary: Boolean = false, number: String? = null,
+		mirrored: Boolean = false, onClick: () -> Unit,
+	): ImageView {
+		val size = Theme.dp(if (primary) 58 else 42)
+		val idle = if (primary) Theme.oval(0xF2FFFFFF.toInt()) else Theme.oval(0x24FFFFFF)
+		val focused = Theme.oval(Theme.ACCENT).apply { setStroke(Theme.dp(2), Color.WHITE) }
 		val b = ImageView(this).apply {
-			setImageResource(icon)
+			val d = getDrawable(icon)
+			if (number != null && d != null) setImageDrawable(SkipIcon(d.mutate(), mirrored, number)) else setImageResource(icon)
 			isFocusable = true
 			isClickable = true
 			scaleType = ImageView.ScaleType.CENTER_INSIDE
-			setPadding(Theme.dp(13), Theme.dp(13), Theme.dp(13), Theme.dp(13))
+			val pad = Theme.dp(if (primary) 15 else 10)
+			setPadding(pad, pad, pad, pad)
 			background = Theme.states(idle, focused)
-			imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
 			contentDescription = label
 			setOnClickListener { onClick() }
 		}
-		Theme.zoomOnFocus(b, 1.1f) { has ->
+		if (primary) primaryButtons.add(b)
+		Theme.zoomOnFocus(b, 1.08f) { has ->
 			tintButton(b)
 			if (has) {
 				// Like / Dislike only count when you moved onto them yourself with ◀ ▶ (never by the selection
@@ -333,8 +387,58 @@ class PlayerActivity : ComponentActivity() {
 				buttonLabel.text = labelFor(b)
 			}
 		}
-		buttons.addView(b, LinearLayout.LayoutParams(size, size).apply { rightMargin = Theme.dp(9) })
+		// (tintButton() needs every button made; until a button is selected it is simply white, black on Play.)
+		b.imageTintList = android.content.res.ColorStateList.valueOf(if (primary) Color.BLACK else Color.WHITE)
+		group.addView(b, LinearLayout.LayoutParams(size, size).apply {
+			leftMargin = Theme.dp(if (primary) 9 else 4)
+			rightMargin = Theme.dp(if (primary) 9 else 4)
+		})
 		return b
+	}
+
+	/** The skip buttons' icon: the round arrow (mirrored for forward) with the seconds written inside. */
+	private class SkipIcon(private val base: android.graphics.drawable.Drawable, private val mirrored: Boolean, private val text: String) :
+		android.graphics.drawable.Drawable() {
+		private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+			textAlign = android.graphics.Paint.Align.CENTER
+			typeface = Theme.bold
+		}
+		private var tint: android.content.res.ColorStateList? = null
+
+		override fun draw(canvas: android.graphics.Canvas) {
+			val r = bounds
+			canvas.save()
+			if (mirrored) canvas.scale(-1f, 1f, r.exactCenterX(), r.exactCenterY())
+			base.bounds = r
+			base.draw(canvas)
+			canvas.restore()
+			paint.color = tint?.getColorForState(state, Color.WHITE) ?: Color.WHITE
+			paint.textSize = r.height() * 0.3f
+			// The arrow's circle sits a little low in the icon (centre at 13/24).
+			val cy = r.top + r.height() * 13f / 24f
+			canvas.drawText(text, r.exactCenterX(), cy - (paint.descent() + paint.ascent()) / 2, paint)
+		}
+
+		override fun setTintList(tint: android.content.res.ColorStateList?) {
+			this.tint = tint
+			base.setTintList(tint)
+			invalidateSelf()
+		}
+
+		override fun setAlpha(alpha: Int) {
+			base.alpha = alpha
+			paint.alpha = alpha
+		}
+
+		override fun setColorFilter(colorFilter: android.graphics.ColorFilter?) {
+			base.colorFilter = colorFilter
+			paint.colorFilter = colorFilter
+		}
+
+		@Deprecated("Deprecated in Java")
+		override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
+		override fun getIntrinsicWidth(): Int = base.intrinsicWidth
+		override fun getIntrinsicHeight(): Int = base.intrinsicHeight
 	}
 
 	/** White normally, amber when on (liked, subscribed), dark on the amber circle when selected. */
@@ -347,6 +451,7 @@ class PlayerActivity : ComponentActivity() {
 		}
 		val color = when {
 			b.isFocused -> Theme.ACCENT_DARK
+			b in primaryButtons -> Color.BLACK
 			on -> Theme.ACCENT
 			else -> Color.WHITE
 		}
@@ -399,6 +504,8 @@ class PlayerActivity : ComponentActivity() {
 		details = null
 		retries = 0
 		startedLogged = false
+		storyboard = null
+		pausedForScrub = false
 		failedClients.clear()
 		hideError()
 		hideCountdown()
@@ -415,6 +522,7 @@ class PlayerActivity : ComponentActivity() {
 				return@launch
 			}
 			info = withTranslation(loaded)
+			storyboard = Storyboard.parse(loaded.storyboard, loaded.durationMs)
 			titleView.text = loaded.title
 			updateInfo()
 			chosenAudio = Playback.pickAudio(loaded, null)
@@ -581,6 +689,7 @@ class PlayerActivity : ComponentActivity() {
 					switching = false
 				}
 				info = withTranslation(fresh)
+				if (storyboard == null) storyboard = Storyboard.parse(fresh.storyboard, fresh.durationMs)
 				chosenAudio = Playback.pickAudio(fresh, chosenAudio?.audioTrackId)
 				prepare(pos)
 			} catch (e: CancellationException) {
@@ -802,27 +911,81 @@ class PlayerActivity : ComponentActivity() {
 
 	private fun togglePlay() {
 		val p = player ?: return
+		if (pausedForScrub) {
+			pausedForScrub = false
+			main.postDelayed(hideScrub, 600)
+		}
 		if (p.playbackState == Player.STATE_ENDED) {
 			p.seekTo(0)
 			p.play()
 		} else if (p.isPlaying) p.pause() else p.play()
 	}
 
-	private fun seekBy(deltaMs: Long) {
+	/**
+	 * Moves through the video. Scrubbing with ◀ ▶ (or ⏩ ⏪) pauses it, like YouTube's TV app: the time and a
+	 * preview show where you are, and OK plays from there. The skip buttons ([skipBy]) keep it playing.
+	 */
+	private fun seekBy(deltaMs: Long, pause: Boolean = true) {
 		val p = player ?: return
 		val dur = p.duration.takeIf { it > 0 } ?: return
+		if (pause && p.playWhenReady) {
+			p.pause()
+			pausedForScrub = true
+		}
 		val from = if (pendingSeek >= 0) pendingSeek else p.currentPosition
 		pendingSeek = (from + deltaMs).coerceIn(0, dur - 1000)
 		timeBar.update(pendingSeek, p.bufferedPosition, dur)
 		posView.text = time(pendingSeek)
+		showScrub(pendingSeek, dur)
+		if (pausedForScrub) buttonLabel.text = "Paused  ·  OK plays from here"
 		main.removeCallbacks(seekRunnable)
 		main.postDelayed(seekRunnable, 450)
 	}
+
+	private fun skipBy(deltaMs: Long) = seekBy(deltaMs, pause = false)
+
+	private var pausedForScrub = false
 
 	private val seekRunnable = Runnable {
 		val p = player
 		if (p != null && pendingSeek >= 0) p.seekTo(pendingSeek)
 		pendingSeek = -1
+		if (!pausedForScrub) main.postDelayed(hideScrub, 1_200)
+	}
+
+	private val hideScrub = Runnable {
+		scrubBubble.visibility = View.INVISIBLE
+		scrubThumb.visibility = View.INVISIBLE
+	}
+
+	/** The time bubble (and YouTube's preview picture) over the timeline at [pos]. */
+	private fun showScrub(pos: Long, dur: Long) {
+		main.removeCallbacks(hideScrub)
+		scrubBubble.text = time(pos)
+		scrubBubble.visibility = View.VISIBLE
+		scrubBubble.post {
+			val left = timeBar.left + Theme.dpf(10f)
+			val w = timeBar.width - Theme.dpf(20f)
+			val x = left + w * (pos.toFloat() / dur.coerceAtLeast(1))
+			val maxX = (timeBar.right - scrubBubble.width).toFloat().coerceAtLeast(0f)
+			scrubBubble.translationX = (x - scrubBubble.width / 2f).coerceIn(0f, maxX)
+			val tw = Theme.dpf(THUMB_W)
+			scrubThumb.translationX = (x - tw / 2f).coerceIn(0f, (timeBar.right - tw).coerceAtLeast(0f))
+		}
+		val sb = storyboard ?: return
+		val frame = sb.frame(pos) ?: return
+		Images.fetch(frame.url) { bmp ->
+			if (bmp == null || scrubBubble.visibility != View.VISIBLE) return@fetch
+			val fw = bmp.width / frame.cols
+			val fh = bmp.height / frame.rows
+			if (fw <= 0 || fh <= 0) return@fetch
+			try {
+				scrubThumb.setImageBitmap(Bitmap.createBitmap(bmp, (frame.col * fw).coerceAtMost(bmp.width - fw), (frame.row * fh).coerceAtMost(bmp.height - fh), fw, fh))
+				scrubThumb.visibility = View.VISIBLE
+			} catch (e: Exception) {
+				// a sheet smaller than it said
+			}
+		}
 	}
 
 	private fun onBack() {
@@ -848,7 +1011,7 @@ class PlayerActivity : ComponentActivity() {
 				return true
 			}
 			KeyEvent.KEYCODE_MEDIA_PLAY -> {
-				player?.play()
+				if (player?.isPlaying != true) togglePlay()
 				return true
 			}
 			KeyEvent.KEYCODE_MEDIA_PAUSE -> {
@@ -1299,5 +1462,7 @@ class PlayerActivity : ComponentActivity() {
 		const val RESULT_CHANNEL_NAME = "channelName"
 		private const val CONTROLS_MS = 5000L
 		private const val STALL_MS = 25_000L
+		private const val THUMB_W = 192f
+		private const val THUMB_H = 108f
 	}
 }

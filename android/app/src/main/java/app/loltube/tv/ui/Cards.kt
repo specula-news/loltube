@@ -163,7 +163,15 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 		}
 		h.image.layoutParams = imageParams
 		Images.load(h.image, item.picture()) { bmp ->
-			if (bmp == null && item.thumb != null && item.thumb != item.picture() && itemOf(card) === item) Images.load(h.image, item.thumb)
+			if (bmp != null || itemOf(card) !== item) return@load
+			val second = item.pictureFallback()
+			if (second != null && second != item.picture()) {
+				Images.load(h.image, second) { b2 ->
+					if (b2 == null && item.thumb != null && item.thumb != second && itemOf(card) === item) Images.load(h.image, item.thumb)
+				}
+			} else if (item.thumb != null && item.thumb != item.picture()) {
+				Images.load(h.image, item.thumb)
+			}
 		}
 
 		h.duration.visibility = View.GONE

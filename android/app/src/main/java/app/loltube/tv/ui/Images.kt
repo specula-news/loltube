@@ -26,7 +26,7 @@ object Images {
 	private val main = Handler(Looper.getMainLooper())
 
 	private val memory = object : LruCache<String, Bitmap>(
-		(Runtime.getRuntime().maxMemory() / 1024 / 6).toInt().coerceAtLeast(16 * 1024)
+		(Runtime.getRuntime().maxMemory() / 1024 / 4).toInt().coerceAtLeast(24 * 1024)
 	) {
 		override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount / 1024
 	}
@@ -176,7 +176,12 @@ object Images {
 		BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
 		var sample = 1
 		while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_SIDE) sample *= 2
-		return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+		// JPEGs have no transparency: 2 bytes a pixel instead of 4, so the 1280×720 card pictures fit in memory.
+		val jpeg = bounds.outMimeType == "image/jpeg"
+		return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
+			inSampleSize = sample
+			if (jpeg) inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+		})
 	}
 
 	/** Pictures are decoded at most about this big (backdrops are 1920 wide, so they stay sharp). */

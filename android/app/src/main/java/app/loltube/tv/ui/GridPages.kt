@@ -51,6 +51,9 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 	private var loadingMore = false
 	protected var loaded = false
 
+	/** Previews of the selected card (off on Newest uploads, a long grid you scroll down through). */
+	protected open val previews: Boolean get() = true
+
 	/** How more cards are loaded from a token (browse by default). */
 	protected open fun loadMore(token: String): Feed = Parse.feed(InnerTube.more(token))
 
@@ -68,7 +71,8 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 		adapter.onCardFocus = { item, card ->
 			main.setBackdrop(item)
 			val position = grid.getChildAdapterPosition(card)
-			main.preview.cardFocused(item, card, "grid:$pageName:${if (position >= 0) position / spanCount else -1}")
+			if (previews) main.preview.cardFocused(item, card, "grid:$pageName:${if (position >= 0) position / spanCount else -1}")
+			else main.preview.stop()
 		}
 		grid.layoutManager = GridLayoutManager(main, span)
 		grid.adapter = adapter
@@ -170,6 +174,7 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
  */
 class NewestPage(main: MainActivity) : GridPage(main, "newest") {
 	override val navId = "newest"
+	override val previews: Boolean get() = false
 	private var refreshing = false
 
 	init {
