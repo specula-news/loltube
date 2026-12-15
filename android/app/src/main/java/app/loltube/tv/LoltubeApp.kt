@@ -7,12 +7,13 @@ import android.util.Log
 import java.io.File
 
 /**
- * Remembers why Loltube stopped (if it ever does), so the next start can show it on screen
+ * Starts the sign-in and remembers why Loltube stopped (if it ever does), so the next start can show it on screen
  * instead of closing without a word.
  */
 class LoltubeApp : Application() {
 	override fun onCreate() {
 		super.onCreate()
+		app.loltube.tv.yt.Auth.init(this)
 		val previous = Thread.getDefaultUncaughtExceptionHandler()
 		Thread.setDefaultUncaughtExceptionHandler { thread, error ->
 			try {

@@ -1,0 +1,266 @@
+package app.loltube.tv.yt
+
+import android.net.Uri
+import org.json.JSONObject
+import java.io.IOException
+
+/** One stream file YouTube offers (picture or sound). */
+class Format(
+	val itag: Int,
+	val url: String,
+	/** "video/webm", "audio/mp4"… */
+	val mime: String,
+	/** "vp9", "av01.0.12M.08", "avc1.640028", "opus"… */
+	val codecs: String,
+	val width: Int,
+	val height: Int,
+	val fps: Int,
+	val bitrate: Int,
+	val initStart: Long,
+	val initEnd: Long,
+	val indexStart: Long,
+	val indexEnd: Long,
+	val durationMs: Long,
+	val audioTrackId: String?,
+	val audioTrackName: String?,
+	val audioDefault: Boolean,
+	val hdr: Boolean,
+	val label: String,
+	val sampleRate: Int,
+	val channels: Int,
+) {
+	val isVideo: Boolean get() = mime.startsWith("video/")
+
+	/** av01, vp09, avc1, hev1, opus, mp4a */
+	val family: String
+		get() = when {
+			codecs.startsWith("av01") -> "av01"
+			codecs.startsWith("vp9") || codecs.startsWith("vp09") -> "vp09"
+			codecs.startsWith("avc1") -> "avc1"
+			codecs.startsWith("hev1") || codecs.startsWith("hvc1") -> "hev1"
+			codecs.startsWith("opus") -> "opus"
+			codecs.startsWith("mp4a") -> "mp4a"
+			else -> codecs
+		}
+}
+
+class Caption(val url: String, val lang: String, val name: String, val auto: Boolean)
+
+/** Which YouTube app the streams were asked as (the files are fetched the same way). */
+class Client(val name: String, val version: String, val id: String, val userAgent: String, val extra: Map<String, Any>)
+
+/** Everything needed to play a video. */
+class StreamInfo(
+	val videoId: String,
+	val title: String,
+	val author: String,
+	val channelId: String,
+	val description: String,
+	val lengthSec: Long,
+	val viewCount: Long,
+	val isLive: Boolean,
+	val hlsUrl: String?,
+	val videos: List<Format>,
+	val audios: List<Format>,
+	val captions: List<Caption>,
+	val storyboard: String?,
+	val client: Client,
+) {
+	val durationMs: Long get() = audios.firstOrNull { it.durationMs > 0 }?.durationMs ?: (lengthSec * 1000)
+}
+
+/**
+ * Gets the stream files from YouTube's phone apps (Android first, then iPhone), which hand them out as plain
+ * addresses up to 4K and 8K. They play in Loltube's own player with the TV's video chip, not in a web page.
+ */
+object Streams {
+	val ANDROID = Client(
+		"ANDROID", "20.10.38", "3", "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip",
+		mapOf("androidSdkVersion" to 30, "osName" to "Android", "osVersion" to "11"),
+	)
+	val IOS = Client(
+		"IOS", "20.10.4", "5", "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
+		mapOf("deviceMake" to "Apple", "deviceModel" to "iPhone16,2", "osName" to "iPhone", "osVersion" to "18.3.2.22D82"),
+	)
+	val ANDROID_VR = Client(
+		"ANDROID_VR", "1.65.10", "28",
+		"com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
+		mapOf("deviceMake" to "Oculus", "deviceModel" to "Quest 3", "androidSdkVersion" to 32, "osName" to "Android", "osVersion" to "12L"),
+	)
+
+	/** The last answers' problems, for reports. */
+	@Volatile var lastProblems: String = ""
+
+	private fun request(client: Client, videoId: String): JSONObject {
+		val c = JSONObject()
+			.put("clientName", client.name)
+			.put("clientVersion", client.version)
+			.put("hl", InnerTube.hl())
+			.put("gl", InnerTube.gl())
+		for ((k, v) in client.extra) c.put(k, v)
+		InnerTube.visitorData?.let { c.put("visitorData", it) }
+		val body = JSONObject()
+			.put("context", JSONObject().put("client", c))
+			.put("videoId", videoId)
+			.put("contentCheckOk", true)
+			.put("racyCheckOk", true)
+		val headers = mapOf(
+			"User-Agent" to client.userAgent,
+			"X-Youtube-Client-Name" to client.id,
+			"X-Youtube-Client-Version" to client.version,
+			"Origin" to "https://www.youtube.com",
+		)
+		val answer = Http.postJson("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", body, headers)
+		if (!answer.ok) throw IOException("YouTube answered HTTP ${answer.code}")
+		return answer.json()
+	}
+
+	/** Streams for [videoId]; throws with YouTube's reason when no app gets any. Background thread. */
+	fun load(videoId: String): StreamInfo {
+		val problems = ArrayList<String>()
+		var firstReason: String? = null
+		for (client in listOf(ANDROID, IOS, ANDROID_VR)) {
+			try {
+				val j = request(client, videoId)
+				val ps = j.optJSONObject("playabilityStatus")
+				val status = ps?.optString("status").orEmpty()
+				if (status != "OK") {
+					val reason = ps?.optString("reason").orEmpty().ifEmpty { status }
+					if (firstReason == null) firstReason = reason
+					problems.add("${client.name}: $reason")
+					continue
+				}
+				val info = parse(j, videoId, client)
+				if (info.isLive && info.hlsUrl == null) {
+					problems.add("${client.name}: live without HLS")
+					continue
+				}
+				if (!info.isLive && (info.videos.isEmpty() || info.audios.isEmpty())) {
+					problems.add("${client.name}: no streams")
+					continue
+				}
+				lastProblems = problems.joinToString("; ")
+				return info
+			} catch (e: Exception) {
+				problems.add("${client.name}: ${e.message}")
+			}
+		}
+		lastProblems = problems.joinToString("; ")
+		throw IOException(firstReason ?: "YouTube gave no streams for this video")
+	}
+
+	private fun range(o: JSONObject?): Pair<Long, Long>? {
+		if (o == null) return null
+		val s = o.optString("start").toLongOrNull() ?: return null
+		val e = o.optString("end").toLongOrNull() ?: return null
+		return s to e
+	}
+
+	fun parse(j: JSONObject, videoId: String, client: Client): StreamInfo {
+		val vd = j.optJSONObject("videoDetails")
+		val sd = j.optJSONObject("streamingData")
+		val videos = ArrayList<Format>()
+		val audios = ArrayList<Format>()
+		val af = sd?.optJSONArray("adaptiveFormats")
+		if (af != null) for (i in 0 until af.length()) {
+			val f = af.optJSONObject(i) ?: continue
+			val url = f.optString("url")
+			if (url.isEmpty()) continue
+			if (f.optBoolean("isDrc")) continue
+			val init = range(f.optJSONObject("initRange")) ?: continue
+			val index = range(f.optJSONObject("indexRange")) ?: continue
+			val mimeFull = f.optString("mimeType")
+			val mime = mimeFull.substringBefore(';').trim()
+			val codecs = Regex("codecs=\"([^\"]+)\"").find(mimeFull)?.groupValues?.get(1).orEmpty()
+			val track = f.optJSONObject("audioTrack")
+			val color = f.optJSONObject("colorInfo")
+			val transfer = color?.optString("transferCharacteristics").orEmpty()
+			val format = Format(
+				f.optInt("itag"), url, mime, codecs,
+				f.optInt("width"), f.optInt("height"), f.optInt("fps"),
+				f.optInt("bitrate"), init.first, init.second, index.first, index.second,
+				f.optString("approxDurationMs").toLongOrNull() ?: 0L,
+				track?.optString("id")?.ifEmpty { null }, track?.optString("displayName")?.ifEmpty { null }, track?.optBoolean("audioIsDefault") ?: true,
+				transfer.contains("SMPTEST2084") || transfer.contains("ARIB_STD_B67"),
+				f.optString("qualityLabel"),
+				f.optString("audioSampleRate").toIntOrNull() ?: 0, f.optInt("audioChannels", 2),
+			)
+			if (format.isVideo) videos.add(format) else if (mime.startsWith("audio/")) audios.add(format)
+		}
+		val captions = ArrayList<Caption>()
+		val tracks = j.optJSONObject("captions")?.optJSONObject("playerCaptionsTracklistRenderer")?.optJSONArray("captionTracks")
+		if (tracks != null) for (i in 0 until tracks.length()) {
+			val t = tracks.optJSONObject(i) ?: continue
+			val base = t.optString("baseUrl")
+			if (base.isEmpty()) continue
+			val uri = Uri.parse(base)
+			val b = uri.buildUpon().clearQuery()
+			for (name in uri.queryParameterNames) if (name != "fmt") b.appendQueryParameter(name, uri.getQueryParameter(name))
+			b.appendQueryParameter("fmt", "vtt")
+			captions.add(Caption(b.build().toString(), t.optString("languageCode"), Parse.text(t.opt("name")), t.optString("kind") == "asr"))
+		}
+		val storyboard = j.optJSONObject("storyboards")?.optJSONObject("playerStoryboardSpecRenderer")?.optString("spec")?.ifEmpty { null }
+		return StreamInfo(
+			videoId,
+			vd?.optString("title").orEmpty(),
+			vd?.optString("author").orEmpty(),
+			vd?.optString("channelId").orEmpty(),
+			vd?.optString("shortDescription").orEmpty(),
+			vd?.optString("lengthSeconds")?.toLongOrNull() ?: 0L,
+			vd?.optString("viewCount")?.toLongOrNull() ?: 0L,
+			vd?.optBoolean("isLive") == true,
+			sd?.optString("hlsManifestUrl")?.ifEmpty { null },
+			videos,
+			audios,
+			captions,
+			storyboard,
+			client,
+		)
+	}
+
+	private fun esc(s: String): String = s.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")
+
+	/**
+	 * A DASH manifest (what YouTube's own players read) for the chosen pictures and one sound, so the player
+	 * fetches exactly the parts it needs and can switch picture sizes as it goes.
+	 */
+	fun manifest(info: StreamInfo, videos: List<Format>, audio: Format): String {
+		val seconds = info.durationMs / 1000.0
+		val sb = StringBuilder()
+		sb.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n")
+		sb.append("<MPD xmlns=\"urn:mpeg:dash:schema:mpd:2011\" profiles=\"urn:mpeg:dash:profile:isoff-on-demand:2011\" type=\"static\" ")
+		sb.append("minBufferTime=\"PT1.5S\" mediaPresentationDuration=\"PT").append(String.format(java.util.Locale.US, "%.3f", seconds)).append("S\">\n")
+		sb.append("<Period>\n")
+		val byMime = videos.groupBy { it.mime }
+		var setId = 0
+		for ((mime, list) in byMime) {
+			sb.append("<AdaptationSet id=\"").append(setId++).append("\" contentType=\"video\" mimeType=\"").append(mime).append("\" subsegmentAlignment=\"true\">\n")
+			for (f in list.sortedBy { it.height }) representation(sb, f, true)
+			sb.append("</AdaptationSet>\n")
+		}
+		sb.append("<AdaptationSet id=\"").append(setId).append("\" contentType=\"audio\" mimeType=\"").append(audio.mime).append("\" subsegmentAlignment=\"true\"")
+		audio.audioTrackId?.substringBefore('.')?.let { sb.append(" lang=\"").append(esc(it)).append("\"") }
+		sb.append(">\n")
+		representation(sb, audio, false)
+		sb.append("</AdaptationSet>\n</Period>\n</MPD>\n")
+		return sb.toString()
+	}
+
+	private fun representation(sb: StringBuilder, f: Format, video: Boolean) {
+		sb.append("<Representation id=\"").append(f.itag).append("\" codecs=\"").append(esc(f.codecs)).append("\" bandwidth=\"").append(maxOf(1, f.bitrate)).append("\"")
+		if (video) {
+			sb.append(" width=\"").append(f.width).append("\" height=\"").append(f.height).append("\"")
+			if (f.fps > 0) sb.append(" frameRate=\"").append(f.fps).append("\"")
+		} else if (f.sampleRate > 0) {
+			sb.append(" audioSamplingRate=\"").append(f.sampleRate).append("\"")
+		}
+		sb.append(">\n")
+		if (!video) {
+			sb.append("<AudioChannelConfiguration schemeIdUri=\"urn:mpeg:dash:23003:3:audio_channel_configuration:2011\" value=\"").append(f.channels).append("\"/>\n")
+		}
+		sb.append("<BaseURL>").append(esc(f.url)).append("</BaseURL>\n")
+		sb.append("<SegmentBase indexRange=\"").append(f.indexStart).append('-').append(f.indexEnd).append("\">")
+		sb.append("<Initialization range=\"").append(f.initStart).append('-').append(f.initEnd).append("\"/></SegmentBase>\n")
+		sb.append("</Representation>\n")
+	}
+}

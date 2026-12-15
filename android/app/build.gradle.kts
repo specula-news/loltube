@@ -53,7 +53,17 @@ android {
 base.archivesName.set("loltube-v$appVersionName")
 
 dependencies {
-	// Back button with Android's predictive back, the WebView's document-start scripts.
+	// Coroutines, the back button, the grids.
+	implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 	implementation("androidx.activity:activity:1.13.0")
-	implementation("androidx.webkit:webkit:1.12.1")
+	implementation("androidx.recyclerview:recyclerview:1.4.0")
+
+	// The player: Media3 ExoPlayer (the TV's video chip), DASH for YouTube's streams, HLS for live videos.
+	implementation("androidx.media3:media3-exoplayer:1.11.1")
+	implementation("androidx.media3:media3-exoplayer-dash:1.11.1")
+	implementation("androidx.media3:media3-exoplayer-hls:1.11.1")
+	implementation("androidx.media3:media3-ui:1.11.1")
+
+	// QR code for signing in with the phone.
+	implementation("com.google.zxing:core:3.5.3")
 }

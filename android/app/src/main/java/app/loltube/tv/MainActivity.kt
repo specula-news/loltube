@@ -1,552 +1,686 @@
 package app.loltube.tv
 
-import android.annotation.SuppressLint
-import android.app.UiModeManager
+import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
-import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
-import android.os.SystemClock
-import android.util.DisplayMetrics
-import android.util.TypedValue
+import android.provider.Settings
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.view.WindowManager
-import android.webkit.CookieManager
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
-import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
-import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
+import app.loltube.tv.ui.Cards
+import app.loltube.tv.ui.ChannelPage
+import app.loltube.tv.ui.HomePage
+import app.loltube.tv.ui.Images
+import app.loltube.tv.ui.LibraryPage
+import app.loltube.tv.ui.MenuItem
+import app.loltube.tv.ui.Menus
+import app.loltube.tv.ui.NewestPage
+import app.loltube.tv.ui.Page
+import app.loltube.tv.ui.PlaylistPage
+import app.loltube.tv.ui.SearchPage
+import app.loltube.tv.ui.SettingsPage
+import app.loltube.tv.ui.SignInPage
+import app.loltube.tv.ui.SubscriptionsPage
+import app.loltube.tv.ui.Theme
+import app.loltube.tv.yt.Auth
+import app.loltube.tv.yt.InnerTube
+import app.loltube.tv.yt.Item
+import app.loltube.tv.yt.Kind
+import app.loltube.tv.yt.Streams
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
-import kotlin.math.roundToInt
-import kotlin.math.sqrt
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-/**
- * Loltube: YouTube's TV interface in a full-screen WebView, with the Loltube script
- * (assets/loltube.js) added before YouTube's own scripts run.
- */
+/** The menu on the left and the page next to it. */
 class MainActivity : ComponentActivity() {
 	lateinit var prefs: Prefs
 		private set
-	private lateinit var webView: WebView
+	lateinit var cards: Cards
+		private set
+	val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
 	private lateinit var root: FrameLayout
-	private var splash: View? = null
-	private var errorView: View? = null
-	private val main = Handler(Looper.getMainLooper())
-	private var isTv = false
-	private var scriptInjectedAtStart = false
-	private lateinit var bridge: Bridge
+	private lateinit var content: FrameLayout
+	private lateinit var sidebar: LinearLayout
+	private lateinit var clock: TextView
+	private var toastView: TextView? = null
+
+	private class Nav(val id: String, val label: String, val icon: Int, val view: LinearLayout, val iconView: ImageView, val labelView: TextView)
+
+	private val navs = ArrayList<Nav>()
+	private var selectedNav: Nav? = null
+	private val roots = HashMap<String, Page>()
+	private val stack = ArrayList<Page>()
+	private var navJob: Runnable? = null
+	private var expanded = false
+
+	val page: Page? get() = stack.lastOrNull()
+
+	private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
+		if (now == null) return@OnGlobalFocusChangeListener
+		val inSidebar = isIn(now, sidebar)
+		if (inSidebar != expanded) setExpanded(inSidebar)
+		if (!inSidebar && isIn(now, content)) page?.lastFocus = now
+	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		// The window (and its decor view) must exist before the system bars can be hidden.
-		root = FrameLayout(this)
-		root.setBackgroundColor(Color.parseColor("#131110"))
-		setContentView(root)
+		prefs = Prefs(this)
+		Theme.init(this)
+		Images.init(this)
+		cards = Cards(this, prefs)
+		window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+		buildLayout()
 		goFullScreen()
-
-		// Loltube stopped last time: show why (so it can be reported) instead of failing again silently.
-		val crash = LoltubeApp.takeLastCrash(this)
-		if (crash != null) showProblem("Loltube stopped last time", crash, canStart = true)
-		else start()
-	}
-
-	private fun start() {
-		try {
-			isTv = detectTv()
-			prefs = Prefs(this, isTv)
-			applyOrientation()
-			// adb shell am start -n app.loltube.tv/.MainActivity --ez loltube.debug true → inspect the page in Chrome.
-			if (intent?.getBooleanExtra(EXTRA_DEBUG, false) == true) {
-				WebView.setWebContentsDebuggingEnabled(true)
-				// --es loltube.ua tizen (or a whole user agent): try how YouTube treats another TV.
-				intent?.getStringExtra("loltube.ua")?.let { prefs.override = it }
-			}
-			webView = createWebView()
-		} catch (e: Throwable) {
-			val noWebView = e.javaClass.name.contains("WebView") || (e.message ?: "").contains("WebView")
-			val title = if (noWebView) "Loltube needs Android System WebView" else "Loltube could not start"
-			val hint = if (noWebView) "Install or update \"Android System WebView\" from the Play Store, then open Loltube again.\n\n" else ""
-			showProblem(title, hint + LoltubeApp.describe(e), canStart = false)
-			return
-		}
-		root.addView(webView, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-		splash = createSplash()
-		root.addView(splash, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-
+		Auth.listeners.add { runOnUiThread { accountChanged() } }
 		onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
 			override fun handleOnBackPressed() = onBack()
 		})
+		root.viewTreeObserver.addOnGlobalFocusChangeListener(focusListener)
 
-		// If the script never says it's ready, don't keep the splash forever.
-		main.postDelayed({ hideSplash() }, 15_000)
-		webView.loadUrl(startUrl(intent))
-		webView.requestFocus()
+		val start = when (prefs.startPage) {
+			"subscriptions", "newest" -> prefs.startPage
+			else -> "home"
+		}
+		selectNav(start, focusPage = true)
+		updateAccountNav()
+		if (Auth.signedIn && Auth.name.isEmpty()) background({ Auth.loadAccount() }) {}
+		LoltubeApp.takeLastCrash(this)?.let { crash -> root.post { showCrash(crash) } }
+		root.postDelayed({ checkUpdatesQuietly() }, 4000)
+		handleIntent(intent)
+		tickClock()
 	}
-
-	private val started get() = ::webView.isInitialized
 
 	override fun onNewIntent(intent: Intent) {
 		super.onNewIntent(intent)
-		if (!started) return
-		val target = videoUrl(intent) ?: return
-		webView.loadUrl(target)
+		handleIntent(intent)
 	}
 
 	override fun onResume() {
 		super.onResume()
-		if (started) webView.onResume()
 		goFullScreen()
 	}
 
-	override fun onPause() {
-		if (started) webView.onPause()
-		CookieManager.getInstance().flush()
-		super.onPause()
-	}
-
 	override fun onDestroy() {
-		if (started) {
-			root.removeView(webView)
-			webView.destroy()
-		}
+		scope.cancel()
 		super.onDestroy()
 	}
 
-	override fun onWindowFocusChanged(hasFocus: Boolean) {
-		super.onWindowFocusChanged(hasFocus)
-		if (hasFocus) goFullScreen()
+	override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+		@Suppress("DEPRECATION")
+		super.onActivityResult(requestCode, resultCode, data)
+		if (requestCode != REQUEST_PLAYER) return
+		val channel = data?.getStringExtra(PlayerActivity.RESULT_CHANNEL)
+		if (channel != null) {
+			push(ChannelPage(this, channel, data?.getStringExtra(PlayerActivity.RESULT_CHANNEL_NAME).orEmpty(), null))
+		} else {
+			page?.onReturn()
+		}
 	}
 
-	// ── WebView ──────────────────────────────────────────────────────────────────
-	@SuppressLint("SetJavaScriptEnabled")
-	private fun createWebView(): WebView {
-		val wv = WebView(this)
-		val s = wv.settings
-		s.javaScriptEnabled = true
-		s.domStorageEnabled = true
-		s.mediaPlaybackRequiresUserGesture = false
-		s.userAgentString = prefs.userAgentString()
-		s.useWideViewPort = true
-		s.loadWithOverviewMode = true
-		s.setSupportZoom(false)
-		s.builtInZoomControls = false
-		s.displayZoomControls = false
-		s.cacheMode = WebSettings.LOAD_DEFAULT
-		s.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-
-		val cookies = CookieManager.getInstance()
-		cookies.setAcceptCookie(true)
-		cookies.setAcceptThirdPartyCookies(wv, true)
-
-		wv.setBackgroundColor(Color.parseColor("#131110"))
-		wv.isVerticalScrollBarEnabled = false
-		wv.isHorizontalScrollBarEnabled = false
-		wv.isFocusable = true
-		wv.isFocusableInTouchMode = true
-		wv.setLayerType(View.LAYER_TYPE_HARDWARE, null)
-		viewportScale()?.let { wv.setInitialScale(it) }
-
-		bridge = Bridge(this)
-		wv.addJavascriptInterface(bridge, "LoltubeAndroid")
-
-		// Loltube must run before YouTube's own scripts (its hooks catch the ads).
-		val script = buildScript()
-		if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-			WebViewCompat.addDocumentStartJavaScript(wv, script, setOf("https://www.youtube.com"))
-			scriptInjectedAtStart = true
+	// ── Layout ───────────────────────────────────────────────────────────────────
+	private fun buildLayout() {
+		root = FrameLayout(this).apply { setBackgroundColor(Theme.BG) }
+		content = FrameLayout(this).apply {
+			clipChildren = false
+			clipToPadding = false
 		}
-
-		wv.webViewClient = object : WebViewClient() {
-			override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
-				super.onPageStarted(view, url, favicon)
-				if (!scriptInjectedAtStart && isYouTube(url)) view.evaluateJavascript(script, null)
-			}
-
-			override fun onPageFinished(view: WebView, url: String?) {
-				super.onPageFinished(view, url)
-				// Older WebViews: make sure Loltube is there (it ignores a second copy).
-				if (!scriptInjectedAtStart && isYouTube(url)) view.evaluateJavascript(script, null)
-				CookieManager.getInstance().flush()
-				main.postDelayed({ hideSplash() }, 2500)
-			}
-
-			override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-				super.onReceivedError(view, request, error)
-				if (request.isForMainFrame) showError(error.description?.toString() ?: "No connection")
-			}
-
-			// YouTube's page stopped (out of memory on a small TV box, or it crashed). Without this,
-			// Android closes the whole app; Loltube starts the page again instead.
-			override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-				main.post { if (started && view === webView) restartPage() }
-				return true
-			}
-
-			override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-				// Google sign-in and YouTube stay inside Loltube.
-				return false
-			}
-		}
-
-		wv.webChromeClient = object : WebChromeClient() {
-			override fun onCloseWindow(window: WebView?) {
-				finish()
-			}
-
-			// No grey "play" picture before videos start.
-			override fun getDefaultVideoPoster(): Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
-		}
-		return wv
-	}
-
-	private var pageRestarts = 0
-	private var lastPageRestart = 0L
-
-	private fun restartPage() {
-		val now = System.currentTimeMillis()
-		if (now - lastPageRestart > 120_000) pageRestarts = 0
-		lastPageRestart = now
-		pageRestarts++
-		val old = webView
-		root.removeView(old)
-		old.destroy()
-		if (pageRestarts > 3) {
-			showProblem(
-				"YouTube keeps stopping",
-				"The YouTube page ran out of memory or stopped ${pageRestarts} times in a row.\nClose other apps (or restart the TV box) and open Loltube again.",
-				canStart = false
+		root.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
+			leftMargin = Theme.dp(NAV_COLLAPSED)
+		})
+		sidebar = LinearLayout(this).apply {
+			orientation = LinearLayout.VERTICAL
+			gravity = Gravity.CENTER_VERTICAL
+			setPadding(Theme.dp(14), Theme.dp(24), Theme.dp(14), Theme.dp(24))
+			background = android.graphics.drawable.GradientDrawable(
+				android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+				intArrayOf(0xFF0C0A09.toInt(), 0xF00C0A09.toInt(), 0x000C0A09),
 			)
-			return
 		}
-		webView = createWebView()
-		root.addView(webView, 0, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-		if (splash == null) {
-			splash = createSplash()
-			root.addView(splash, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+		addNav("account", "Sign in", R.drawable.ic_person)
+		addNav("search", "Search", R.drawable.ic_search)
+		addNav("home", "Home", R.drawable.ic_home)
+		addNav("subscriptions", "Subscriptions", R.drawable.ic_tv)
+		addNav("newest", "Newest uploads", R.drawable.ic_star)
+		addNav("library", "Library", R.drawable.ic_library)
+		addNav("settings", "Settings", R.drawable.ic_settings)
+		root.addView(sidebar, FrameLayout.LayoutParams(Theme.dp(NAV_COLLAPSED), ViewGroup.LayoutParams.MATCH_PARENT))
+		clock = Theme.text(this, "", 18f, Theme.TEXT2, Theme.bold)
+		root.addView(clock, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+			setMargins(0, Theme.dp(20), Theme.dp(32), 0)
+		})
+		setContentView(root)
+	}
+
+	private fun addNav(id: String, label: String, icon: Int) {
+		val item = LinearLayout(this).apply {
+			orientation = LinearLayout.HORIZONTAL
+			gravity = Gravity.CENTER_VERTICAL
+			isFocusable = true
+			isClickable = true
+			background = Theme.states(Theme.rect(0, 24), Theme.rect(Theme.ACCENT, 24))
+			setPadding(Theme.dp(14), Theme.dp(12), Theme.dp(18), Theme.dp(12))
 		}
-		main.postDelayed({ hideSplash() }, 15_000)
-		webView.loadUrl(HOME_URL)
-		webView.requestFocus()
-	}
-
-	private fun isYouTube(url: String?): Boolean = url != null && Uri.parse(url).host?.endsWith("youtube.com") == true
-
-	/** What the page learns about this device before Loltube starts, plus Loltube itself. */
-	private fun buildScript(): String {
-		val dm = realMetrics()
-		val inches = sqrt((dm.widthPixels / dm.xdpi).let { it * it } + (dm.heightPixels / dm.ydpi).let { it * it })
-		val info = JSONObject()
-			.put("appVersion", BuildConfig.VERSION_NAME)
-			.put("versionCode", BuildConfig.VERSION_CODE)
-			.put("tv", isTv)
-			.put("touch", packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN))
-			.put("car", isCar())
-			.put("screenInches", (inches * 10).roundToInt() / 10.0)
-			.put("viewport", prefs.viewport)
-			.put("keys", true)
-			.put("video", VideoCaps.get(this)) // what the TV's video chip plays: the page keeps only those streams
-			.put(
-				"prefs",
-				JSONObject()
-					.put(Prefs.KEY_VIEWPORT, prefs.viewport)
-					.put(Prefs.KEY_UA, prefs.userAgent)
-					.put(Prefs.KEY_ORIENTATION, prefs.orientation)
-					.put(Prefs.KEY_AUTO_UPDATE, prefs.autoUpdate)
-			)
-		val loltube = assets.open("loltube.js").bufferedReader().use { it.readText() }
-		return "window.__LOLTUBE_NATIVE__=$info;\n$loltube"
-	}
-
-	/** WebView zoom that fits the 4K / 1080p layout to the screen (see the page's viewport tag). */
-	private fun viewportScale(): Int? {
-		val width = when (prefs.viewport) {
-			"4k" -> 3840f
-			"hd" -> 1920f
-			else -> return null
+		val iconView = ImageView(this).apply {
+			setImageResource(icon)
+			isDuplicateParentStateEnabled = true
 		}
-		val dm = realMetrics()
-		val longSide = maxOf(dm.widthPixels, dm.heightPixels) / dm.density
-		return (longSide / width * 100f).roundToInt().coerceAtLeast(1)
+		item.addView(iconView, LinearLayout.LayoutParams(Theme.dp(24), Theme.dp(24)))
+		val labelView = Theme.text(this, label, 16f, Theme.TEXT, Theme.bold).apply {
+			setTextColor(Theme.textColors(Theme.TEXT, Theme.ACCENT_DARK))
+			isDuplicateParentStateEnabled = true
+			visibility = View.GONE
+		}
+		item.addView(labelView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = Theme.dp(16) })
+		val nav = Nav(id, label, icon, item, iconView, labelView)
+		navs.add(nav)
+		item.setOnClickListener {
+			navJob?.let { root.removeCallbacks(it) }
+			if (id == "account") accountMenu() else selectNav(id, focusPage = true)
+		}
+		item.setOnFocusChangeListener { _, has ->
+			tintNav(nav)
+			if (has && id != "account" && id != "settings" && selectedNav?.id != id) {
+				navJob?.let { root.removeCallbacks(it) }
+				val job = Runnable { if (item.hasFocus()) selectNav(id, focusPage = false) }
+				navJob = job
+				root.postDelayed(job, 380)
+			}
+		}
+		sidebar.addView(item, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Theme.dp(6) })
+		tintNav(nav)
 	}
 
-	@Suppress("DEPRECATION")
-	private fun realMetrics(): DisplayMetrics {
-		val dm = DisplayMetrics()
-		windowManager.defaultDisplay.getRealMetrics(dm)
-		return dm
+	private fun tintNav(nav: Nav) {
+		val color = when {
+			nav.view.hasFocus() || nav.view.isFocused -> Theme.ACCENT_DARK
+			nav === selectedNav -> Theme.ACCENT
+			else -> Theme.TEXT2
+		}
+		nav.iconView.imageTintList = android.content.res.ColorStateList.valueOf(color)
+		if (nav.id == "account" && Auth.photo != null && Auth.signedIn) nav.iconView.imageTintList = null
 	}
 
-	private fun startUrl(intent: Intent?): String = videoUrl(intent) ?: HOME_URL
-
-	/** A YouTube link opened with Loltube → that video in the TV player. */
-	private fun videoUrl(intent: Intent?): String? {
-		val data = intent?.data ?: return null
-		val host = data.host ?: return null
-		val id = when {
-			host.endsWith("youtu.be") -> data.pathSegments.firstOrNull()
-			data.path?.startsWith("/shorts/") == true -> data.pathSegments.getOrNull(1)
-			else -> data.getQueryParameter("v")
-		} ?: return null
-		if (!Regex("^[A-Za-z0-9_-]{6,20}$").matches(id)) return null
-		return "$HOME_URL#/watch?v=$id"
+	private fun setExpanded(on: Boolean) {
+		expanded = on
+		for (n in navs) n.labelView.visibility = if (on) View.VISIBLE else View.GONE
+		val lp = sidebar.layoutParams
+		lp.width = if (on) Theme.dp(NAV_EXPANDED) else Theme.dp(NAV_COLLAPSED)
+		sidebar.layoutParams = lp
 	}
 
-	fun runJs(js: String) {
-		main.post {
-			if (!isFinishing && started) webView.evaluateJavascript(js, null)
+	private fun isIn(view: View, parent: View): Boolean {
+		var v: Any? = view
+		while (v is View) {
+			if (v === parent) return true
+			v = v.parent
+		}
+		return false
+	}
+
+	// ── Pages ────────────────────────────────────────────────────────────────────
+	private fun rootPage(id: String): Page = roots.getOrPut(id) {
+		when (id) {
+			"search" -> SearchPage(this)
+			"subscriptions" -> SubscriptionsPage(this)
+			"newest" -> NewestPage(this)
+			"library" -> LibraryPage(this)
+			"settings" -> SettingsPage(this)
+			else -> HomePage(this)
 		}
 	}
 
-	// ── Remote control ───────────────────────────────────────────────────────────
+	fun selectNav(id: String, focusPage: Boolean) {
+		val nav = navs.firstOrNull { it.id == id } ?: return
+		val previous = selectedNav
+		selectedNav = nav
+		previous?.let { tintNav(it) }
+		tintNav(nav)
+		while (stack.isNotEmpty()) {
+			val p = stack.removeAt(stack.size - 1)
+			p.onHide()
+			content.removeView(p.view)
+		}
+		val p = rootPage(id)
+		stack.add(p)
+		if (p.view.parent == null) content.addView(p.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+		p.onShow()
+		if (focusPage) p.view.post { if (!p.restoreFocus()) nav.view.requestFocus() }
+	}
+
+	/** Opens a page over the current one (a channel, a playlist); BACK closes it. */
+	fun push(p: Page) {
+		page?.let { it.view.visibility = View.GONE }
+		stack.add(p)
+		content.addView(p.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+		p.onShow()
+		p.view.post { p.focusFirst() }
+	}
+
+	fun pop() {
+		if (stack.size <= 1) return
+		val p = stack.removeAt(stack.size - 1)
+		p.onHide()
+		content.removeView(p.view)
+		val under = page ?: return
+		under.view.visibility = View.VISIBLE
+		under.onReturn()
+		under.view.post { if (!under.restoreFocus()) selectedNav?.view?.requestFocus() }
+	}
+
+	fun focusNav() {
+		selectedNav?.view?.requestFocus()
+	}
+
 	private fun onBack() {
-		if (errorView != null) {
-			finish()
+		val focus = currentFocus
+		if (focus != null && isIn(focus, content) && page?.onBack() == true) return
+		if (stack.size > 1) {
+			pop()
 			return
 		}
-		webView.evaluateJavascript("(window.__loltube&&window.__loltube.onBack)?window.__loltube.onBack():null") { result ->
-			when (result) {
-				"true" -> Unit // Loltube used it
-				"null" -> if (webView.url?.let { isYouTube(it) } == true) webView.evaluateJavascript(BACK_TO_YOUTUBE, null) else finish()
-				else -> webView.evaluateJavascript(BACK_TO_YOUTUBE, null) // YouTube's own screens
-			}
+		if (focus != null && isIn(focus, content)) {
+			focusNav()
+			return
 		}
+		val start = if (prefs.startPage == "subscriptions" || prefs.startPage == "newest") prefs.startPage else "home"
+		if (selectedNav?.id != start) {
+			selectNav(start, focusPage = false)
+			navs.firstOrNull { it.id == start }?.view?.requestFocus()
+			return
+		}
+		finish()
 	}
 
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-		// Colour buttons and Menu → Loltube shortcuts (red/Menu = Settings, green = Classic YouTube).
-		val code = when (event.keyCode) {
-			KeyEvent.KEYCODE_PROG_RED, KeyEvent.KEYCODE_MENU -> 403
-			KeyEvent.KEYCODE_PROG_GREEN -> 404
-			KeyEvent.KEYCODE_PROG_YELLOW -> 405
-			KeyEvent.KEYCODE_PROG_BLUE -> 406
-			else -> 0
-		}
-		if (code != 0 && started) {
-			if (event.action == KeyEvent.ACTION_UP) {
-				webView.evaluateJavascript(
-					"(function(){var o={keyCode:$code,which:$code,bubbles:true,cancelable:true};" +
-						"window.dispatchEvent(new KeyboardEvent('keydown',o));window.dispatchEvent(new KeyboardEvent('keyup',o));})()",
-					null
-				)
+		val focus = currentFocus
+		if (event.action == KeyEvent.ACTION_DOWN && focus != null) {
+			val inContent = isIn(focus, content)
+			if (inContent && page?.onKey(event) == true) return true
+			when (event.keyCode) {
+				KeyEvent.KEYCODE_DPAD_RIGHT -> if (isIn(focus, sidebar)) {
+					val p = page
+					if (p != null && p.restoreFocus()) return true
+				}
+				KeyEvent.KEYCODE_DPAD_LEFT -> if (inContent) {
+					val next = focus.focusSearch(View.FOCUS_LEFT)
+					if (next == null || isIn(next, sidebar)) {
+						focusNav()
+						return true
+					}
+				}
+				KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN -> if (isIn(focus, sidebar)) {
+					// Up and down stay in the menu.
+					val next = focus.focusSearch(if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) View.FOCUS_UP else View.FOCUS_DOWN)
+					if (next == null || !isIn(next, sidebar)) return true
+				}
+				KeyEvent.KEYCODE_SEARCH -> {
+					selectNav("search", focusPage = true)
+					return true
+				}
 			}
-			return true
 		}
 		return super.dispatchKeyEvent(event)
 	}
 
-	// ── Things the page asks for ─────────────────────────────────────────────────
-	/** Types a real remote key into the page (Loltube answering YouTube's hidden screens). */
-	fun sendKeyToPage(code: Int) {
-		if (!started) return
-		val now = SystemClock.uptimeMillis()
-		webView.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0))
-		webView.dispatchKeyEvent(KeyEvent(now, now + 40, KeyEvent.ACTION_UP, code, 0))
-	}
-
-	fun onScriptReady() {
-		main.postDelayed({ hideSplash() }, 400)
-	}
-
-	fun keepScreenOn(on: Boolean) {
-		if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-		else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-	}
-
-	fun restart() {
-		CookieManager.getInstance().flush()
-		recreate()
-	}
-
-	fun applyOrientation() {
-		requestedOrientation = when (prefs.orientation) {
-			"landscape" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-			"portrait" -> ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
-			else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+	// ── Helpers for pages ────────────────────────────────────────────────────────
+	/** Runs [work] in the background and hands the result to [done] (or the error to [fail]) here. */
+	fun <T> background(work: () -> T, fail: ((Exception) -> Unit)? = null, done: (T) -> Unit): Job = scope.launch {
+		try {
+			val result = withContext(Dispatchers.IO) { work() }
+			done(result)
+		} catch (e: CancellationException) {
+			throw e
+		} catch (e: Exception) {
+			Diag.log("background: ${e.javaClass.simpleName}: ${e.message}")
+			if (fail != null) fail(e) else toast(e.message ?: "Something went wrong")
 		}
 	}
 
-	// ── Screens of our own: splash and "no connection" ──────────────────────────
-	private fun dp(v: Int): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics).roundToInt()
-
-	private fun createSplash(): View {
-		val box = LinearLayout(this)
-		box.orientation = LinearLayout.VERTICAL
-		box.gravity = Gravity.CENTER
-		box.setBackgroundColor(Color.parseColor("#131110"))
-		val logo = ImageView(this)
-		logo.setImageResource(R.drawable.ic_launcher)
-		box.addView(logo, LinearLayout.LayoutParams(dp(112), dp(112)))
-		val title = TextView(this)
-		title.text = getString(R.string.app_name)
-		title.setTextColor(Color.parseColor("#F5EDDD"))
-		title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
-		title.typeface = Typeface.DEFAULT_BOLD
-		title.gravity = Gravity.CENTER
-		val tp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-		tp.topMargin = dp(18)
-		box.addView(title, tp)
-		val spinner = ProgressBar(this)
-		spinner.isIndeterminate = true
-		val sp = LinearLayout.LayoutParams(dp(36), dp(36))
-		sp.topMargin = dp(22)
-		box.addView(spinner, sp)
-		return box
-	}
-
-	private fun hideSplash() {
-		val s = splash ?: return
-		splash = null
-		s.animate().alpha(0f).setDuration(250).withEndAction { root.removeView(s) }.start()
-	}
-
-	/** Full-screen message with the technical details (for a screenshot or a GitHub issue). */
-	private fun showProblem(title: String, details: String, canStart: Boolean) {
-		val box = LinearLayout(this)
-		box.orientation = LinearLayout.VERTICAL
-		box.setPadding(dp(32), dp(28), dp(32), dp(20))
-		box.setBackgroundColor(Color.parseColor("#131110"))
-		val head = TextView(this)
-		head.text = title
-		head.setTextColor(Color.parseColor("#F5EDDD"))
-		head.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
-		head.typeface = Typeface.DEFAULT_BOLD
-		box.addView(head)
-		val sub = TextView(this)
-		sub.text = "Please send a photo of this screen to github.com/specula-news/loltube/issues"
-		sub.setTextColor(Color.parseColor("#B3A895"))
-		sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-		box.addView(sub)
-		val scroll = ScrollView(this)
-		scroll.isFocusable = true
-		val text = TextView(this)
-		text.text = details
-		text.setTextColor(Color.parseColor("#E8DCC8"))
-		text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-		text.typeface = Typeface.MONOSPACE
-		text.setTextIsSelectable(true)
-		scroll.addView(text)
-		val sp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
-		sp.topMargin = dp(14)
-		box.addView(scroll, sp)
-		val row = LinearLayout(this)
-		row.orientation = LinearLayout.HORIZONTAL
-		val rp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-		rp.topMargin = dp(16)
-		box.addView(row, rp)
-		fun button(label: String, onClick: () -> Unit): TextView {
-			val b = TextView(this)
-			b.text = label
-			b.setTextColor(Color.parseColor("#131110"))
-			b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-			b.typeface = Typeface.DEFAULT_BOLD
-			b.setPadding(dp(26), dp(12), dp(26), dp(12))
-			b.setBackgroundColor(Color.parseColor("#F0A63A"))
-			b.isFocusable = true
-			b.isClickable = true
-			b.setOnFocusChangeListener { v, has -> v.alpha = if (has) 1f else 0.7f }
-			b.alpha = 0.7f
-			b.setOnClickListener { onClick() }
-			val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-			lp.marginEnd = dp(14)
-			row.addView(b, lp)
-			return b
+	fun toast(text: String) {
+		toastView?.let { root.removeView(it) }
+		val t = Theme.text(this, text, 16f, Theme.TEXT, Theme.medium, lines = 3).apply {
+			background = Theme.rect(0xF02A251F.toInt(), 16, Theme.SURFACE3, 1)
+			setPadding(Theme.dp(22), Theme.dp(14), Theme.dp(22), Theme.dp(14))
+			elevation = Theme.dpf(12f)
 		}
-		val first = if (canStart) button("Start Loltube") {
-			root.removeView(box)
-			start()
-		} else null
-		val close = button("Close") { finish() }
-		root.addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-		(first ?: close).requestFocus()
+		root.addView(t, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+			bottomMargin = Theme.dp(40)
+		})
+		toastView = t
+		t.postDelayed({
+			if (toastView === t) {
+				root.removeView(t)
+				toastView = null
+			}
+		}, 3500)
 	}
 
-	private fun showError(message: String) {
-		if (errorView != null) return
-		hideSplash()
-		val box = LinearLayout(this)
-		box.orientation = LinearLayout.VERTICAL
-		box.gravity = Gravity.CENTER
-		box.setBackgroundColor(Color.parseColor("#131110"))
-		val title = TextView(this)
-		title.text = "Can't reach YouTube"
-		title.setTextColor(Color.parseColor("#F5EDDD"))
-		title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
-		title.typeface = Typeface.DEFAULT_BOLD
-		box.addView(title)
-		val text = TextView(this)
-		text.text = "Check the internet connection. ($message)"
-		text.setTextColor(Color.parseColor("#B3A895"))
-		text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-		text.gravity = Gravity.CENTER
-		val lp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-		lp.topMargin = dp(10)
-		box.addView(text, lp)
-		val retry = TextView(this)
-		retry.text = "Try again"
-		retry.setTextColor(Color.parseColor("#131110"))
-		retry.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-		retry.typeface = Typeface.DEFAULT_BOLD
-		retry.setPadding(dp(28), dp(12), dp(28), dp(12))
-		retry.setBackgroundColor(Color.parseColor("#F0A63A"))
-		retry.isFocusable = true
-		retry.isClickable = true
-		retry.setOnClickListener {
-			root.removeView(box)
-			errorView = null
-			webView.reload()
-			webView.requestFocus()
+	private fun tickClock() {
+		clock.visibility = if (prefs.showClock) View.VISIBLE else View.GONE
+		clock.text = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+		clock.postDelayed({ tickClock() }, 15_000)
+	}
+
+	fun applyLook() {
+		tickClock()
+		roots.values.forEach { if (it !== page) it.onAccountChanged() }
+	}
+
+	// ── Opening things ───────────────────────────────────────────────────────────
+	fun open(item: Item) {
+		when (item.kind) {
+			Kind.CHANNEL -> push(ChannelPage(this, item.browseId ?: item.id, item.title, item.params))
+			Kind.PLAYLIST -> push(PlaylistPage(this, item.playlistId ?: item.id, item.title))
+			else -> play(item.id, item.title, item.playlistId, item.progress)
 		}
-		val rp = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-		rp.topMargin = dp(24)
-		box.addView(retry, rp)
-		root.addView(box, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-		errorView = box
-		retry.requestFocus()
 	}
 
-	// ── Device ───────────────────────────────────────────────────────────────────
-	private fun detectTv(): Boolean {
-		val ui = getSystemService(UI_MODE_SERVICE) as? UiModeManager
-		return ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
-			packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
+	fun play(videoId: String, title: String = "", playlistId: String? = null, progress: Int = 0) {
+		val i = Intent(this, PlayerActivity::class.java)
+			.putExtra(PlayerActivity.EXTRA_VIDEO, videoId)
+			.putExtra(PlayerActivity.EXTRA_TITLE, title)
+			.putExtra(PlayerActivity.EXTRA_PROGRESS, progress)
+		if (playlistId != null) i.putExtra(PlayerActivity.EXTRA_PLAYLIST, playlistId)
+		@Suppress("DEPRECATION")
+		startActivityForResult(i, REQUEST_PLAYER)
 	}
 
-	private fun isCar(): Boolean {
-		val ui = getSystemService(UI_MODE_SERVICE) as? UiModeManager
-		return ui?.currentModeType == Configuration.UI_MODE_TYPE_CAR ||
-			packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
+	/** Hold OK on a card. [extra]: more choices from the page (move or hide the row…). */
+	fun itemMenu(item: Item, extra: List<MenuItem> = emptyList()) {
+		val list = ArrayList<MenuItem>()
+		when (item.kind) {
+			Kind.CHANNEL -> list.add(MenuItem("Open channel", icon = R.drawable.ic_tv) { open(item) })
+			Kind.PLAYLIST -> {
+				list.add(MenuItem("Open playlist", icon = R.drawable.ic_library) { open(item) })
+				list.add(MenuItem("Play all", icon = R.drawable.ic_play) { playPlaylist(item.playlistId ?: item.id) })
+			}
+			else -> {
+				list.add(MenuItem("Play", icon = R.drawable.ic_play) { open(item) })
+				list.add(MenuItem("Go to the channel", item.channel, icon = R.drawable.ic_tv) { openChannelOf(item) })
+				if (Auth.signedIn) list.add(MenuItem("Save to Watch later", icon = R.drawable.ic_download) { watchLater(item) })
+			}
+		}
+		list.addAll(extra)
+		Menus.show(this, item.title, list, subtitle = listOf(item.channel, item.meta).filter { it.isNotBlank() }.joinToString(" • "))
+	}
+
+	private fun playPlaylist(playlistId: String) {
+		background({ app.loltube.tv.yt.Parse.feed(InnerTube.browse("VL$playlistId")).items().firstOrNull { it.isVideo } }) { first ->
+			if (first == null) toast("This playlist is empty") else play(first.id, first.title, playlistId)
+		}
+	}
+
+	fun openChannelOf(item: Item) {
+		val known = item.channelId
+		if (known != null) {
+			push(ChannelPage(this, known, item.channel, null))
+			return
+		}
+		toast("Opening ${item.channel.ifEmpty { "the channel" }}…")
+		background({ Streams.load(item.id).channelId }) { id ->
+			if (id.isEmpty()) toast("Couldn't find the channel") else push(ChannelPage(this, id, item.channel, null))
+		}
+	}
+
+	private fun watchLater(item: Item) {
+		background({
+			val body = JSONObject()
+				.put("playlistId", "WL")
+				.put("actions", JSONArray().put(JSONObject().put("addedVideoId", item.id).put("action", "ACTION_ADD_VIDEO")))
+			InnerTube.post("browse/edit_playlist", body)
+		}) { toast("Saved to Watch later") }
+	}
+
+	private fun handleIntent(intent: Intent?) {
+		val data = intent?.data ?: return
+		val id = videoIdFrom(data) ?: return
+		root.post { play(id) }
+	}
+
+	private fun videoIdFrom(uri: Uri): String? {
+		val host = uri.host ?: return null
+		if (host.endsWith("youtu.be")) return uri.lastPathSegment
+		uri.getQueryParameter("v")?.let { return it }
+		val segs = uri.pathSegments
+		if (segs.size >= 2 && (segs[0] == "shorts" || segs[0] == "live" || segs[0] == "embed")) return segs[1]
+		return null
+	}
+
+	// ── Account ──────────────────────────────────────────────────────────────────
+	private fun accountChanged() {
+		updateAccountNav()
+		roots.values.forEach { it.onAccountChanged() }
+	}
+
+	private fun updateAccountNav() {
+		val nav = navs.firstOrNull { it.id == "account" } ?: return
+		nav.labelView.text = if (Auth.signedIn) Auth.name.ifEmpty { "Your account" } else "Sign in"
+		val photo = Auth.photo
+		if (Auth.signedIn && photo != null) {
+			nav.iconView.outlineProvider = object : android.view.ViewOutlineProvider() {
+				override fun getOutline(view: View, outline: android.graphics.Outline) {
+					outline.setOval(0, 0, view.width, view.height)
+				}
+			}
+			nav.iconView.clipToOutline = true
+			nav.iconView.scaleType = ImageView.ScaleType.CENTER_CROP
+			Images.load(nav.iconView, photo)
+		} else {
+			nav.iconView.clipToOutline = false
+			nav.iconView.setImageResource(R.drawable.ic_person)
+		}
+		tintNav(nav)
+	}
+
+	fun accountMenu() {
+		if (!Auth.signedIn) {
+			signIn()
+			return
+		}
+		Menus.show(
+			this, Auth.name.ifEmpty { "Your account" },
+			listOf(
+				MenuItem("Sign out", "Loltube forgets your sign-in on this TV", icon = R.drawable.ic_logout) {
+					Auth.signOut()
+					toast("Signed out")
+				},
+				MenuItem("Sign in with another account", icon = R.drawable.ic_person) { signIn() },
+			),
+			subtitle = Auth.handle,
+		)
+	}
+
+	fun signIn() {
+		push(SignInPage(this))
+	}
+
+	// ── Updates (Li'Server first, GitHub as its backup) ────────────────────────────
+	private fun refreshServer() {
+		UpdateServer.refresh(this, prefs.updateServer)
+	}
+
+	private fun loltubeApk(r: Release): Asset? = r.assets.firstOrNull { it.name.endsWith(".apk") && it.name.startsWith("loltube") }
+
+	private fun checkUpdatesQuietly() {
+		if (!prefs.autoUpdate) return
+		if (System.currentTimeMillis() - prefs.lastUpdateCheck < 3L * 3600 * 1000) return
+		background({
+			refreshServer()
+			Net.latestRelease(UPDATE_REPO)
+		}, fail = {}) { r ->
+			prefs.lastUpdateCheck = System.currentTimeMillis()
+			if (r != null && loltubeApk(r) != null && Net.isNewer(r.tag, BuildConfig.VERSION_NAME)) offerUpdate(r)
+		}
+	}
+
+	fun checkUpdates() {
+		toast("Looking for a newer Loltube…")
+		background({
+			refreshServer()
+			Net.latestRelease(UPDATE_REPO)
+		}) { r ->
+			prefs.lastUpdateCheck = System.currentTimeMillis()
+			when {
+				r == null || loltubeApk(r) == null -> toast("No release found yet")
+				Net.isNewer(r.tag, BuildConfig.VERSION_NAME) -> offerUpdate(r)
+				else -> Menus.message(this, "Loltube is up to date", "You have ${BuildConfig.VERSION_NAME}, the newest version (from ${r.from}).")
+			}
+		}
+	}
+
+	private fun offerUpdate(r: Release) {
+		val apk = loltubeApk(r) ?: return
+		Menus.show(
+			this, "Loltube ${r.version} is ready",
+			listOf(
+				MenuItem("Update now", mb(apk.size), icon = R.drawable.ic_download) { install("loltube", apk, ownPackage = true) },
+				MenuItem("Later") {},
+			),
+			subtitle = "You have ${BuildConfig.VERSION_NAME} · from ${r.from}",
+			body = r.notes.take(1200),
+			wide = true,
+		)
+	}
+
+	fun install(id: String, asset: Asset, ownPackage: Boolean) {
+		if (!Installer.canInstall(this)) {
+			Menus.message(
+				this, "Allow installing",
+				"Android asks you once: let Loltube install apps. Turn it on in the screen that opens, then come back and choose the update again.",
+				listOf(MenuItem("Open the setting") { openInstallPermission() }, MenuItem("Cancel") {}),
+			)
+			return
+		}
+		toast("Downloading ${asset.name}…")
+		background({
+			if (UpdateServer.base == null) refreshServer()
+			var lastShown = -10
+			val file = Installer.download(this, id, asset.url, asset.size) { percent, _, _ ->
+				if (percent >= lastShown + 20) {
+					lastShown = percent
+					runOnUiThread { toast("Downloading… $percent %") }
+				}
+			}
+			Installer.install(this, file, ownPackage)
+		}) { toast("Android asks you to confirm the installation") }
+	}
+
+	private fun openInstallPermission() {
+		try {
+			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+				startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+			} else {
+				startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+			}
+		} catch (e: ActivityNotFoundException) {
+			toast("This TV has no such setting screen")
+		}
+	}
+
+	/** Lolish's Manager: install, update or open our other apps. */
+	fun manageApp(name: String, repo: String, packages: List<String>, apkPattern: Regex) {
+		toast("Looking for the newest $name…")
+		background({
+			refreshServer()
+			val installed = packages.mapNotNull { pkg ->
+				try {
+					val info = packageManager.getPackageInfo(pkg, 0)
+					val label = info.applicationInfo?.let { packageManager.getApplicationLabel(it).toString() }.orEmpty()
+					if (pkg == "is.xyz.mpv" && !label.contains("Lol", ignoreCase = true)) null else pkg to (info.versionName ?: "?")
+				} catch (e: PackageManager.NameNotFoundException) {
+					null
+				}
+			}
+			installed to Net.latestRelease(repo)
+		}) { (installed, release) ->
+			val items = ArrayList<MenuItem>()
+			for ((pkg, version) in installed) items.add(MenuItem("Open $name", "Version $version", icon = R.drawable.ic_play) { openApp(pkg) })
+			val assets = release?.assets?.filter { it.name.endsWith(".apk") && apkPattern.containsMatchIn(it.name) }.orEmpty()
+			for (a in assets) {
+				val have = installed.firstOrNull()?.second
+				val label = when {
+					have == null -> "Install ${release?.version}"
+					release != null && Net.isNewer(release.version, have) -> "Update to ${release.version}"
+					else -> "Install ${release?.version} again"
+				}
+				items.add(MenuItem(label, "${a.name} · ${mb(a.size)}", icon = R.drawable.ic_download) { install(name.lowercase(), a, ownPackage = false) })
+			}
+			if (items.isEmpty()) items.add(MenuItem("OK") {})
+			val status = if (installed.isEmpty()) "Not installed on this TV" else "On this TV: " + installed.joinToString { it.second }
+			Menus.show(this, name, items, subtitle = status + (release?.let { " · newest ${it.version} (${it.from})" } ?: ""), body = release?.notes?.take(800).orEmpty(), wide = true)
+		}
+	}
+
+	private fun openApp(pkg: String) {
+		val intent = packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: packageManager.getLaunchIntentForPackage(pkg)
+		if (intent == null) {
+			toast("The app can't be opened")
+			return
+		}
+		startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+	}
+
+	fun editUpdateServer() {
+		Menus.input(
+			this, "Update server", "https://your-server:5000", prefs.updateServer,
+			"Your Li'Server's address. Leave it empty to use the one Lolflix uses. GitHub is used when Li'Server can't be reached.",
+		) { typed ->
+			if (typed.isNotEmpty() && UpdateServer.httpsBase(typed) == null) {
+				toast("Use an https address, like https://example.com:5000")
+			} else {
+				prefs.updateServer = typed
+				background({ refreshServer() }) { host -> toast(if (host == null) "Updates come from GitHub" else "Updates come from ${host.removePrefix("https://")}") }
+			}
+		}
+	}
+
+	// ── Problems ─────────────────────────────────────────────────────────────────
+	private fun showCrash(text: String) {
+		Menus.message(
+			this, "Loltube stopped last time", text.take(1500),
+			listOf(
+				MenuItem("Send it to Li'Server") { sendReport("crash", text) },
+				MenuItem("OK") {},
+			),
+		)
+	}
+
+	fun sendReport(why: String = "report", extra: String = "") {
+		toast("Sending a report…")
+		background({
+			refreshServer()
+			Net.postReport(Diag.report(this, why, extra).toString())
+		}) { toast("Report sent to Li'Server") }
 	}
 
 	@Suppress("DEPRECATION")
 	private fun goFullScreen() {
 		try {
-			// Through the decor view: Window.getInsetsController() fails on Android 11+ before
-			// the window has its decor (that made Loltube close right after opening).
 			val decor = window.decorView
 			if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
 				decor.windowInsetsController?.let {
@@ -554,32 +688,21 @@ class MainActivity : ComponentActivity() {
 					it.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
 				}
 			} else {
-				fullScreenLegacy(decor)
+				decor.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or
+					View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE or
+					View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
 			}
 		} catch (e: Exception) {
-			// Full screen is nice to have; never worth stopping the app for.
-		}
-	}
-
-	@Suppress("DEPRECATION")
-	private fun fullScreenLegacy(decor: View) {
-		run {
-			decor.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-				or View.SYSTEM_UI_FLAG_FULLSCREEN
-				or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-				or View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-				or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-				or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
+			// full screen is nice to have
 		}
 	}
 
 	companion object {
-		const val HOME_URL = "https://www.youtube.com/tv"
-		const val EXTRA_DEBUG = "loltube.debug"
+		const val UPDATE_REPO = "specula-news/loltube"
+		const val NAV_COLLAPSED = 84
+		const val NAV_EXPANDED = 270
+		const val REQUEST_PLAYER = 7
 
-		/** YouTube's TV screens go back with Escape. */
-		const val BACK_TO_YOUTUBE =
-			"(function(){var o={key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true,cancelable:true};" +
-				"document.dispatchEvent(new KeyboardEvent('keydown',o));document.dispatchEvent(new KeyboardEvent('keyup',o));})()"
+		fun mb(bytes: Long): String = if (bytes > 0) "${(bytes + 524288) / 1048576} MB" else ""
 	}
 }

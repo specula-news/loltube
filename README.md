@@ -94,9 +94,9 @@ Settings › Updates & about › **Lolish's Manager** installs, updates or opens
 
 1. Open **[Releases](https://github.com/specula-news/loltube/releases/latest)** and download `loltube-v1.0.N-release.apk`.
 2. Install it with a file manager, *Downloader* or `adb install`. Allow *Install unknown apps* when Android asks.
-3. Sign in to YouTube the first time: Loltube shows YouTube's code and QR code to use on your phone.
+3. Sign in to YouTube the first time: Loltube shows a code and a QR code to use on your phone.
 
-Loltube checks this page for new versions and offers each update (Settings › Updates & about).
+Loltube checks for new versions and offers each update (Settings › Updates & apps).
 
 ### Samsung TV (TizenBrew)
 
@@ -138,8 +138,8 @@ TizenBrew keeps Loltube up to date by itself.
 
 ## How it works
 
-- `userscript/` is Loltube itself: one JavaScript file (`dist/loltube.js`) that runs inside YouTube's TV interface (`youtube.com/tv`). It hooks YouTube's answers before YouTube uses them (that's where ads and Shorts are removed and menus changed) and draws Loltube Home, Settings and the editors on top. Videos play in YouTube's own player.
-- `android/` is the Android app: a full-screen WebView that loads `youtube.com/tv` with a TV identity, adds the script before YouTube's own scripts, and helps it with things a web page can't do (SponsorBlock/DeArrow requests, fonts, installing updates and Lolish's Project).
+- `android/` is the Android TV app, a native app: its own screens (Home, Subscriptions, Newest uploads, Search, Library, channels, playlists, Settings) built like Lolflix's, YouTube's data asked from YouTube's API the way YouTube's TV app asks it (signed in with a code on your phone), and its own player (Media3 ExoPlayer) that plays YouTube's stream files with the TV's video chip, up to 4K. No ads (the stream files have none), SponsorBlock, DeArrow.
+- `userscript/` is Loltube for Samsung TVs (TizenBrew): one JavaScript file (`dist/loltube.js`) that runs inside YouTube's TV interface (`youtube.com/tv`). It hooks YouTube's answers before YouTube uses them (that's where ads and Shorts are removed and menus changed) and draws Loltube Home, Settings and the editors on top.
 - `package.json` at the top makes the repository a TizenBrew module.
 
 Every push to `main` builds the script and the APK with GitHub Actions, commits `dist/loltube.js` (for TizenBrew) and publishes a release `v1.0.<build>`.
@@ -148,7 +148,7 @@ Every push to `main` builds the script and the APK with GitHub Actions, commits 
 
 ```sh
 npm install
-npm run build          # dist/loltube.js (also copied into the Android app)
+npm run build          # dist/loltube.js (the TizenBrew script)
 npm test               # drives Loltube in a pretend YouTube TV in headless Chromium; screenshots in test/out
 ```
 
@@ -165,7 +165,7 @@ gradle assembleRelease
 Loltube is free software under the **GPL-3.0** (see `LICENSE`).
 
 - Look, fonts and icons from Lolish's Project. DM Sans and Fraunces are under the SIL Open Font License; Material Icons under Apache-2.0.
-- The ad blocking and YouTube TV hooks build on ideas from [TizenTube](https://github.com/reisxd/TizenTube) (GPL-3.0) and [youtube-webos](https://github.com/webosbrew/youtube-webos); the WebView approach on Android follows [NoTubeTV](https://github.com/ycngmn/NoTubeTV).
+- The ad blocking and YouTube TV hooks build on ideas from [TizenTube](https://github.com/reisxd/TizenTube) (GPL-3.0) and [youtube-webos](https://github.com/webosbrew/youtube-webos); signing in with a code and asking YouTube's API as its TV app follow [SmartTube](https://github.com/yuliskov/SmartTube).
 - [SponsorBlock](https://sponsor.ajay.app) and [DeArrow](https://dearrow.ajay.app) by Ajay Ramachandran and their communities.
 
 Loltube is not affiliated with YouTube or Google.

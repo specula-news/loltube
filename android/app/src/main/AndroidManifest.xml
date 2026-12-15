@@ -38,7 +38,7 @@
 			android:exported="true"
 			android:launchMode="singleTask"
 			android:resizeableActivity="true"
-			android:windowSoftInputMode="adjustResize">
+			android:windowSoftInputMode="adjustNothing">
 			<intent-filter>
 				<action android:name="android.intent.action.MAIN" />
 				<category android:name="android.intent.category.LAUNCHER" />
@@ -57,6 +57,14 @@
 				<data android:host="youtu.be" />
 			</intent-filter>
 		</activity>
+
+		<activity
+			android:name=".PlayerActivity"
+			android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+			android:exported="false"
+			android:launchMode="singleTop"
+			android:screenOrientation="sensorLandscape"
+			android:theme="@style/Theme.Loltube" />
 
 		<receiver
 			android:name=".InstallReceiver"
