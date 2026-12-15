@@ -52,7 +52,7 @@ class Format(
 		}
 }
 
-class Caption(val url: String, val lang: String, val name: String, val auto: Boolean)
+class Caption(val url: String, val lang: String, val name: String, val auto: Boolean, val translatable: Boolean = false)
 
 /** Which YouTube app the streams were asked as (the files are fetched the same way). */
 class Client(val name: String, val version: String, val id: String, val userAgent: String, val extra: Map<String, Any>)
@@ -78,6 +78,9 @@ class StreamInfo(
 
 	fun withFormats(v: List<Format>, a: List<Format>): StreamInfo =
 		StreamInfo(videoId, title, author, channelId, description, lengthSec, viewCount, isLive, hlsUrl, v, a, captions, storyboard, client)
+
+	fun withCaptions(c: List<Caption>): StreamInfo =
+		StreamInfo(videoId, title, author, channelId, description, lengthSec, viewCount, isLive, hlsUrl, videos, audios, c, storyboard, client)
 }
 
 /**
@@ -285,7 +288,7 @@ object Streams {
 			val b = uri.buildUpon().clearQuery()
 			for (name in uri.queryParameterNames) if (name != "fmt") b.appendQueryParameter(name, uri.getQueryParameter(name))
 			b.appendQueryParameter("fmt", "vtt")
-			captions.add(Caption(b.build().toString(), t.optString("languageCode"), Parse.text(t.opt("name")), t.optString("kind") == "asr"))
+			captions.add(Caption(b.build().toString(), t.optString("languageCode"), Parse.text(t.opt("name")), t.optString("kind") == "asr", t.optBoolean("isTranslatable", true)))
 		}
 		val storyboard = j.optJSONObject("storyboards")?.optJSONObject("playerStoryboardSpecRenderer")?.optString("spec")?.ifEmpty { null }
 		return StreamInfo(

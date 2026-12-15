@@ -38,7 +38,7 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 	final override val view: View get() = frame
 	protected val header = LinearLayout(main).apply {
 		orientation = LinearLayout.VERTICAL
-		setPadding(Theme.dp(44 + leftOffsetDp), Theme.dp(26), Theme.dp(40), Theme.dp(6))
+		setPadding(Theme.dp(44 + leftOffsetDp), Theme.dp(main.pageTopDp(26)), Theme.dp(40), Theme.dp(6))
 	}
 	protected val titleView = Theme.text(main, "", 30f, Theme.TEXT, Theme.display)
 	protected val subView = Theme.text(main, "", 14f, Theme.TEXT2, lines = 2)
@@ -73,8 +73,9 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 		grid.layoutManager = GridLayoutManager(main, span)
 		grid.adapter = adapter
 		grid.setPadding(Theme.dp(25 + leftOffsetDp), Theme.dp(4), Theme.dp(25), Theme.dp(120))
-		frame.addView(grid, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerHeightDp()) })
-		frame.addView(state.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerHeightDp()) })
+		val headerDp = headerHeightDp() - 26 + main.pageTopDp(26)
+		frame.addView(grid, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerDp) })
+		frame.addView(state.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerDp) })
 	}
 
 	protected open fun headerHeightDp(): Int = 104
@@ -358,7 +359,7 @@ class SubscriptionsPage(main: MainActivity) : GridPage(main, "subscriptions", le
 
 	init {
 		channelScroll.addView(channels, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-		frame.addView(channelScroll, FrameLayout.LayoutParams(Theme.dp(CHANNELS_DP + 20), ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(104) })
+		frame.addView(channelScroll, FrameLayout.LayoutParams(Theme.dp(CHANNELS_DP + 20), ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(104 - 26 + main.pageTopDp(26)) })
 	}
 
 	override fun onShow() {

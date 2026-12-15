@@ -36,7 +36,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 	private val navScroll = TvScrollView(main)
 	private val nav = LinearLayout(main).apply {
 		orientation = LinearLayout.VERTICAL
-		setPadding(Theme.dp(18), Theme.dp(18), Theme.dp(10), Theme.dp(48))
+		setPadding(Theme.dp(18), Theme.dp(main.pageTopDp(18)), Theme.dp(10), Theme.dp(48))
 		clipChildren = false
 		clipToPadding = false
 	}
@@ -45,7 +45,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 	private val contentScroll = TvScrollView(main)
 	private val content = LinearLayout(main).apply {
 		orientation = LinearLayout.VERTICAL
-		setPadding(Theme.dp(18), Theme.dp(18), Theme.dp(44), Theme.dp(80))
+		setPadding(Theme.dp(18), Theme.dp(main.pageTopDp(18)), Theme.dp(44), Theme.dp(80))
 	}
 	private val sectionTitle = Theme.text(main, "", 22f, Theme.TEXT, Theme.bold).apply { setPadding(Theme.dp(14), 0, 0, 0) }
 	private val sectionAbout = Theme.text(main, "", 13.5f, Theme.TEXT2, lines = 2).apply { setPadding(Theme.dp(14), Theme.dp(4), 0, Theme.dp(8)) }
@@ -58,7 +58,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		ACCOUNT("Account", R.drawable.ic_person, null, "Your YouTube sign-in"),
 		COLOURS("Colours & text", R.drawable.ic_cat_palette, "Appearance", "Accent colour and text size"),
 		CARDS("Cards", R.drawable.ic_cat_stack, "Appearance", "Card size, where the title goes, what the cards show"),
-		LAYOUT("Layout & menu", R.drawable.ic_tune, "Appearance", "Menu on top or at the side, its pages and order, the background"),
+		LAYOUT("Top bar & layout", R.drawable.ic_tune, "Appearance", "Top bar size and the space under it, menu on top or at the side, its pages, the background"),
 		HOME("Home & previews", R.drawable.ic_home, "Appearance", "The banner, previews and the rows on Home"),
 		PLAYBACK("Playback", R.drawable.ic_play, "Watching", "Picture quality, format, speed and the next video"),
 		SUBTITLES("Subtitles & audio", R.drawable.ic_subtitles, "Watching", "Subtitles, their language and size"),
@@ -287,9 +287,10 @@ class SettingsPage(main: MainActivity) : Page(main) {
 	}
 
 	private fun buildLayout() {
-		header("Menu")
+		header("Top bar")
+		stepper("Top bar size", "How thick the top bar is (or how wide the sidebar), with its icons and names", listOf(0 to "Slim", 1 to "Small", 2 to "Medium", 3 to "Large"), { prefs.navSize }) { v -> look { prefs.navSize = v } }
+		stepper("Space under the top bar", "The empty space between the menu and the page", listOf(0 to "None", 1 to "Small", 2 to "Normal"), { prefs.pageGap }) { v -> look { prefs.pageGap = v } }
 		stepper("Menu position", "Buttons on top (like Lolflix), or a sidebar on the left", listOf("top" to "Top", "left" to "Left"), { prefs.navPosition }) { v -> look { prefs.navPosition = v } }
-		stepper("Menu size", "How thick the menu bar is (or how wide the sidebar): its icons and names too", listOf(0 to "Slim", 1 to "Small", 2 to "Medium", 3 to "Large"), { prefs.navSize }) { v -> look { prefs.navSize = v } }
 		toggle("Names next to the icons", "Off: icons only (Search, Settings and the account are always icons on top)", { prefs.navLabels }) { v -> look { prefs.navLabels = v } }
 		action("Pages in the menu", "Move them, or hide the ones you don't use", "${prefs.navOrder.size - prefs.navHidden.size} shown") { menuPages() }
 		stepper("Start in", "The page Loltube opens on", listOf("home" to "Home", "subscriptions" to "Subscriptions", "newest" to "Newest uploads", "library" to "Library"), { prefs.startPage }) { prefs.startPage = it }
@@ -302,7 +303,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		stepper("How strongly", "", listOf(20 to "Faint", 32 to "Light", 42 to "Normal", 60 to "Strong"), { prefs.backdropStrength }) { v -> look { prefs.backdropStrength = v } }
 		stepper("Space between rows", "", listOf(0 to "Compact", 1 to "Normal", 2 to "Roomy"), { prefs.rowSpacing }) { v -> look { prefs.rowSpacing = v } }
 		applyRow()
-		resetRow(listOf("navPosition", "navSize", "navLabels", "navOrder", "navHidden", "startPage", "showClock", "backdrop", "backdropStrength", "rowSpacing"))
+		resetRow(listOf("navPosition", "navSize", "pageGap", "navLabels", "navOrder", "navHidden", "startPage", "showClock", "backdrop", "backdropStrength", "rowSpacing"))
 	}
 
 	private fun buildHome() {

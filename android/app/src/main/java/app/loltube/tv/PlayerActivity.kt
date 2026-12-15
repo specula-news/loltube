@@ -50,6 +50,7 @@ import app.loltube.tv.ui.Menus
 import app.loltube.tv.ui.Theme
 import app.loltube.tv.ui.TimeBar
 import app.loltube.tv.ui.pill
+import app.loltube.tv.yt.Caption
 import app.loltube.tv.yt.Format
 import app.loltube.tv.yt.InnerTube
 import app.loltube.tv.yt.Item
@@ -401,11 +402,11 @@ class PlayerActivity : ComponentActivity() {
 				showError("This video can't be played", e.message ?: "YouTube gave no streams")
 				return@launch
 			}
-			info = loaded
+			info = withTranslation(loaded)
 			titleView.text = loaded.title
 			updateInfo()
 			chosenAudio = Playback.pickAudio(loaded, null)
-			captionIndex = defaultCaption(loaded)
+			captionIndex = defaultCaption(info ?: loaded)
 			maxHeightNow = prefs.maxHeight
 			val start = if (startMs > 0) startMs else if (startPercent in 3..94 && !loaded.isLive) loaded.durationMs * startPercent / 100 else 0L
 			startPercent = 0
@@ -424,15 +425,34 @@ class PlayerActivity : ComponentActivity() {
 		}
 	}
 
+	/**
+	 * The subtitles to start with: your language (Settings › Subtitles; English unless you chose another), made by
+	 * people first, then YouTube's automatic ones, then YouTube's translation into it ([withTranslation]).
+	 */
 	private fun defaultCaption(si: StreamInfo): Int {
 		if (!prefs.captions || si.captions.isEmpty()) return -1
 		val lang = prefs.captionLang
 		val manual = si.captions.withIndex().filter { !it.value.auto }
 		if (lang.isNotEmpty()) {
-			manual.firstOrNull { it.value.lang.startsWith(lang) }?.let { return it.index }
-			si.captions.withIndex().firstOrNull { it.value.lang.startsWith(lang) }?.let { return it.index }
+			manual.firstOrNull { langOf(it.value) == lang }?.let { return it.index }
+			si.captions.withIndex().firstOrNull { langOf(it.value) == lang }?.let { return it.index }
 		}
 		return manual.firstOrNull()?.index ?: 0
+	}
+
+	/** "en-GB" → "en". */
+	private fun langOf(c: Caption): String = c.lang.substringBefore('-').substringBefore('_').lowercase(Locale.ROOT)
+
+	/** No subtitles in your language: adds YouTube's translation of the video's own subtitles into it. */
+	private fun withTranslation(si: StreamInfo): StreamInfo {
+		val lang = prefs.captionLang
+		if (!prefs.captions || lang.isEmpty() || si.captions.isEmpty() || si.isLive) return si
+		if (si.captions.any { langOf(it) == lang }) return si
+		val from = si.captions.firstOrNull { !it.auto && it.translatable } ?: si.captions.firstOrNull { it.translatable } ?: return si
+		val url = Uri.parse(from.url).buildUpon().appendQueryParameter("tlang", lang).build().toString()
+		val name = Locale(lang).let { it.getDisplayLanguage(it) }.replaceFirstChar { it.titlecase(Locale(lang)) }
+		val source = from.name.ifEmpty { from.lang }
+		return si.withCaptions(si.captions + Caption(url, lang, "$name (translated from $source)", auto = false, translatable = false))
 	}
 
 	private fun prepare(startMs: Long) {
@@ -521,7 +541,7 @@ class PlayerActivity : ComponentActivity() {
 					scope.launch {
 						try {
 							val fresh = withContext(Dispatchers.IO) { Streams.load(si.videoId, failedClients.toSet()) }
-							info = fresh
+							info = withTranslation(fresh)
 							chosenAudio = Playback.pickAudio(fresh, chosenAudio?.audioTrackId)
 							prepare(pos)
 						} catch (e: Exception) {
@@ -553,6 +573,7 @@ class PlayerActivity : ComponentActivity() {
 			.clearViewportSizeConstraints()
 			.setForceHighestSupportedBitrate(prefs.keepQuality)
 			.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, captionIndex < 0)
+			.setPreferredTextLanguage(info?.captions?.getOrNull(captionIndex)?.lang ?: prefs.captionLang.ifEmpty { null })
 			.build()
 	}
 

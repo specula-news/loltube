@@ -53,7 +53,7 @@ class Prefs(context: Context) {
 
 	/** Preferred subtitle language ("" = the video's own). */
 	var captionLang: String
-		get() = str("captionLang", "")
+		get() = str("captionLang", "en")
 		set(v) = putStr("captionLang", v)
 
 	/** Subtitle size in percent. */
@@ -216,6 +216,11 @@ class Prefs(context: Context) {
 		get() = int("navSize", 1).coerceIn(0, 3)
 		set(v) = putInt("navSize", v)
 
+	/** Space between the menu and the page: 0 none, 1 small, 2 normal (the old space). */
+	var pageGap: Int
+		get() = int("pageGap", 1).coerceIn(0, 2)
+		set(v) = putInt("pageGap", v)
+
 	/** Preview box size: 0 small, 1 medium, 2 large. */
 	var previewSize: Int
 		get() = int("previewSize", 1)
@@ -293,7 +298,7 @@ class Prefs(context: Context) {
 			"White" to 0xFFF5EDDD.toInt(),
 		)
 		val STYLE_KEYS = listOf("accent", "textScale", "cardSize", "cardRadius", "ringWidth", "focusZoom", "cardText", "cardChannel", "cardInfo", "cardDuration", "rowSpacing", "hideShorts")
-		val LAYOUT_KEYS = listOf("navPosition", "navSize", "navLabels", "navOrder", "navHidden", "showClock", "backdrop", "backdropStrength", "startPage")
+		val LAYOUT_KEYS = listOf("navPosition", "navSize", "pageGap", "navLabels", "navOrder", "navHidden", "showClock", "backdrop", "backdropStrength", "startPage")
 		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "rowOrder", "hiddenRows")
 	}
 }

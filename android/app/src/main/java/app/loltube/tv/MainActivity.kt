@@ -243,6 +243,13 @@ class MainActivity : ComponentActivity() {
 
 	fun navSize(): NavSize = NAV_SIZES[prefs.navSize.coerceIn(0, NAV_SIZES.size - 1)]
 
+	/** A page's top space: [normal] dp at "Normal", half at "Small", almost none at "None". */
+	fun pageTopDp(normal: Int): Int = when (prefs.pageGap) {
+		0 -> 4
+		1 -> normal / 2
+		else -> normal
+	}
+
 	/** The top bar's height in dp (0 with the menu on the left). */
 	fun barHeightDp(): Int = if (prefs.navPosition == "left") 0 else navSize().bar
 

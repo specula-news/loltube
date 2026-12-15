@@ -166,6 +166,12 @@ object Ejs {
 		@JavascriptInterface
 		fun input(id: Int): String = call?.takeIf { it.id == id }?.input ?: ""
 
+		/** yt-dlp's scripts as one worker script (set once from the assets). */
+		@Volatile var source: String = ""
+
+		@JavascriptInterface
+		fun workerSource(): String = source
+
 		@JavascriptInterface
 		fun done(id: Int, json: String) {
 			call?.takeIf { it.id == id }?.let {
@@ -187,22 +193,35 @@ object Ejs {
 		"?"
 	}
 
-	/** The solver page: loads yt-dlp's scripts when they aren't there yet (a new or reloaded page), then runs one call. */
-	private fun script(id: Int, lib: String, core: String): String =
+	/**
+	 * yt-dlp's scripts as a worker: like Deno or Node (where yt-dlp runs them), a worker has no page, so YouTube's
+	 * player code run by the solver can't change the page (it switched on "Trusted Types" there, which then refused
+	 * every later run). Each call gets a new worker.
+	 */
+	private fun workerSource(lib: String, core: String): String =
+		"if (typeof structuredClone === 'undefined') { self.structuredClone = function (v) { return JSON.parse(JSON.stringify(v)); }; }\n" +
+			lib + "\n" +
+			"self.require = function (n) { var r = (lib.lib || lib)[n]; if (!r) { throw 'Missing library: ' + n; } return r; };\n" +
+			core + "\n" +
+			"self.onmessage = function (ev) {\n" +
+			"  function bad(e) { postMessage({ ok: false, error: String((e && e.stack) || e) }); }\n" +
+			"  try {\n" +
+			"    var f = jsc.default || jsc;\n" +
+			"    Promise.resolve(f(JSON.parse(ev.data))).then(function (out) { postMessage({ ok: true, out: JSON.stringify(out) }); }, bad);\n" +
+			"  } catch (e) { bad(e); }\n" +
+			"};\n"
+
+	/** The page side of one call: a new worker from yt-dlp's scripts, the input in, the answer out. */
+	private fun script(id: Int): String =
 		"(function () {\n" +
 			"var id = $id;\n" +
 			"function fail(e) { try { EjsBridge.fail(id, String((e && e.stack) || e)); } catch (x) {} }\n" +
 			"try {\n" +
-			"if (!window.__ejs) {\n" +
-			"if (typeof structuredClone === 'undefined') { window.structuredClone = function (v) { return JSON.parse(JSON.stringify(v)); }; }\n" +
-			lib + "\n" +
-			"window.require = function (n) { var r = (lib.lib || lib)[n]; if (!r) { throw 'Missing library: ' + n; } return r; };\n" +
-			core + "\n" +
-			"window.__ejs = jsc;\n" +
-			"}\n" +
-			// The same call yt-dlp makes: jsc.default(input).
-			"var f = window.__ejs.default || window.__ejs;\n" +
-			"Promise.resolve(f(JSON.parse(EjsBridge.input(id)))).then(function (out) { EjsBridge.done(id, JSON.stringify(out)); }, fail);\n" +
+			"if (!window.__ejsUrl) { window.__ejsUrl = URL.createObjectURL(new Blob([EjsBridge.workerSource()], { type: 'text/javascript' })); }\n" +
+			"var w = new Worker(window.__ejsUrl);\n" +
+			"w.onmessage = function (ev) { w.terminate(); var d = ev.data || {}; if (d.ok) { EjsBridge.done(id, d.out); } else { fail(d.error || 'no answer'); } };\n" +
+			"w.onerror = function (e) { w.terminate(); fail('worker: ' + ((e && e.message) || e)); };\n" +
+			"w.postMessage(EjsBridge.input(id));\n" +
 			"} catch (e) { fail(e); }\n" +
 			"return 'started';\n" +
 			"})();"
@@ -212,9 +231,12 @@ object Ejs {
 	private fun run(context: Context, input: String): JSONObject {
 		val call = Call(callIds.incrementAndGet(), input)
 		Bridge.call = call
-		val lib = context.assets.open("ejs/lib.min.js").bufferedReader().use { it.readText() }
-		val core = context.assets.open("ejs/core.min.js").bufferedReader().use { it.readText() }
-		val code = script(call.id, lib, core)
+		if (Bridge.source.isEmpty()) {
+			val lib = context.assets.open("ejs/lib.min.js").bufferedReader().use { it.readText() }
+			val core = context.assets.open("ejs/core.min.js").bufferedReader().use { it.readText() }
+			Bridge.source = workerSource(lib, core)
+		}
+		val code = script(call.id)
 		val started = System.currentTimeMillis()
 		main.post {
 			try {
@@ -268,7 +290,11 @@ object Ejs {
 			throw IOException("The solver took too long (WebView ${webViewVersion()})")
 		}
 		call.error?.let {
-			failedAt = System.currentTimeMillis()
+			// A clean page for the next run.
+			main.post {
+				webView?.destroy()
+				webView = null
+			}
 			throw IOException("Solver: ${it.take(300)} (WebView ${webViewVersion()})")
 		}
 		lastSeconds = (System.currentTimeMillis() - started) / 1000.0
@@ -285,8 +311,8 @@ object Ejs {
 		Thread {
 			try {
 				ensurePlayer(context)
-				if (preprocessed == null) solve(context, listOf("aBcDeFgHiJkLmNoP"), emptyList())
-				app.loltube.tv.Diag.log("solver ready (${"%.1f".format(lastSeconds)} s, WebView ${webViewVersion()})")
+				val (n, _) = solve(context, listOf("aBcDeFgHiJkLmNoP"), emptyList())
+				app.loltube.tv.Diag.log("solver ready: ${n.size} answer, ${"%.1f".format(lastSeconds)} s, WebView ${webViewVersion()}")
 			} catch (e: Exception) {
 				app.loltube.tv.Diag.log("solver warm-up: ${e.message}")
 			}

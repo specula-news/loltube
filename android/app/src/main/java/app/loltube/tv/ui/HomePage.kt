@@ -37,7 +37,7 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		orientation = LinearLayout.VERTICAL
 		clipChildren = false
 		clipToPadding = false
-		setPadding(Theme.dp(36), Theme.dp(26), Theme.dp(10), Theme.dp(120))
+		setPadding(Theme.dp(36), Theme.dp(main.pageTopDp(26)), Theme.dp(10), Theme.dp(120))
 	}
 	protected val header = FrameLayout(main).apply {
 		clipChildren = false
@@ -65,7 +65,7 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		scroll.addView(column, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		scroll.clipChildren = false
 		frame.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-		frame.addView(state.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerSpaceDp()) })
+		frame.addView(state.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerSpaceDp() - 26 + main.pageTopDp(26)) })
 	}
 
 	/** Room the state messages leave for the header. */
