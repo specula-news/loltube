@@ -40,9 +40,11 @@ object Menus {
 		body: String = "",
 		wide: Boolean = false,
 		onClose: (() -> Unit)? = null,
+		/** A narrow column at the right edge (about a fifth of the screen), the rest left undimmed (comments). */
+		side: Boolean = false,
 	): Dialog {
 		val dialog = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
-		val root = FrameLayout(activity).apply { setBackgroundColor(0x99000000.toInt()) }
+		val root = FrameLayout(activity).apply { setBackgroundColor(if (side) 0 else 0x99000000.toInt()) }
 		val panel = LinearLayout(activity).apply {
 			orientation = LinearLayout.VERTICAL
 			background = Theme.hud(20)
@@ -74,7 +76,7 @@ object Menus {
 		var first: View? = null
 		var checkedRow: View? = null
 		for (item in items) {
-			val row = row(activity, item)
+			val row = row(activity, item, side)
 			row.setOnClickListener {
 				if (!item.stay) dialog.dismiss()
 				item.action()
@@ -86,10 +88,19 @@ object Menus {
 			if (item.checked == true && checkedRow == null) checkedRow = row
 		}
 		panel.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-		val width = Theme.dp(if (wide) 620 else 440)
-		root.addView(panel, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).apply {
-			setMargins(Theme.dp(28), Theme.dp(28), Theme.dp(36), Theme.dp(28))
-		})
+		if (side) {
+			val screen = activity.resources.displayMetrics.widthPixels
+			val width = maxOf(screen / 5, Theme.dp(210))
+			panel.setPadding(Theme.dp(4), Theme.dp(16), Theme.dp(4), Theme.dp(10))
+			root.addView(panel, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END).apply {
+				setMargins(0, Theme.dp(16), Theme.dp(16), Theme.dp(16))
+			})
+		} else {
+			val width = Theme.dp(if (wide) 620 else 440)
+			root.addView(panel, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.END or Gravity.CENTER_VERTICAL).apply {
+				setMargins(Theme.dp(28), Theme.dp(28), Theme.dp(36), Theme.dp(28))
+			})
+		}
 		dialog.setContentView(root)
 		dialog.window?.let { w ->
 			w.setBackgroundDrawable(ColorDrawable(0))
@@ -103,14 +114,15 @@ object Menus {
 		return dialog
 	}
 
-	private fun row(activity: Activity, item: MenuItem): View {
+	private fun row(activity: Activity, item: MenuItem, narrow: Boolean = false): View {
 		val row = LinearLayout(activity).apply {
 			orientation = LinearLayout.HORIZONTAL
 			gravity = Gravity.CENTER_VERTICAL
 			isFocusable = true
 			isClickable = true
 			background = Theme.rowBackground()
-			setPadding(Theme.dp(16), Theme.dp(12), Theme.dp(16), Theme.dp(12))
+			if (narrow) setPadding(Theme.dp(10), Theme.dp(8), Theme.dp(10), Theme.dp(8))
+			else setPadding(Theme.dp(16), Theme.dp(12), Theme.dp(16), Theme.dp(12))
 		}
 		val colors = Theme.rowColors()
 		val faint = Theme.rowColors2()
@@ -122,12 +134,12 @@ object Menus {
 			}, LinearLayout.LayoutParams(Theme.dp(22), Theme.dp(22)).apply { rightMargin = Theme.dp(14) })
 		}
 		val texts = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-		texts.addView(Theme.text(activity, item.label, 16f, Theme.TEXT, Theme.medium, lines = 2).apply {
+		texts.addView(Theme.text(activity, item.label, if (narrow) 13f else 16f, Theme.TEXT, Theme.medium, lines = 2).apply {
 			setTextColor(colors)
 			isDuplicateParentStateEnabled = true
 		})
 		if (item.hint.isNotEmpty()) {
-			texts.addView(Theme.text(activity, item.hint, 12.5f, Theme.TEXT2, lines = 3).apply {
+			texts.addView(Theme.text(activity, item.hint, if (narrow) 12f else 12.5f, Theme.TEXT2, lines = if (narrow) 12 else 3).apply {
 				setTextColor(faint)
 				isDuplicateParentStateEnabled = true
 				setPadding(0, Theme.dp(3), 0, 0)

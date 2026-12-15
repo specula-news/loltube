@@ -70,7 +70,11 @@ object Details {
 		var commentsCount = ""
 		var date = ""
 		each(resp, 0) { n ->
-			if (like == null && n.has("likeStatus")) like = n.optString("likeStatus").ifEmpty { null }
+			// Only the video's own like button (or its like entity) says whether you liked it; other parts of the
+			// answer (up next, playlists) carry a likeStatus too and must not light up the Like button.
+			n.optJSONObject("likeStatusEntity")?.let { e ->
+				if (like == null && e.has("likeStatus")) like = e.optString("likeStatus").ifEmpty { null }
+			}
 			n.optJSONObject("likeButtonRenderer")?.let { l ->
 				if (likeCount.isEmpty()) {
 					likeCount = if (l.has("likeCount") && l.opt("likeCount") is Number) String.format("%,d", l.optLong("likeCount"))

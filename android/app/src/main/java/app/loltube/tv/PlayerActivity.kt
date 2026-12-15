@@ -135,6 +135,10 @@ class PlayerActivity : ComponentActivity() {
 	/** The last key pressed, and the Like/Dislike button you moved onto yourself (see [rate]). */
 	private var lastKey = 0
 	private var rateArmed: View? = null
+	private var rateArmedAt = 0L
+
+	/** When the player opened: OK still held from the preview box must not press anything. */
+	private val openedAt = android.os.SystemClock.uptimeMillis()
 	private val failedClients = HashSet<String>()
 	private var pendingSeek: Long = -1
 	private var lastWatchPing = 0L
@@ -385,9 +389,8 @@ class PlayerActivity : ComponentActivity() {
 		Theme.zoomOnFocus(b, 1.08f) { has ->
 			tintButton(b)
 			if (has) {
-				// Like / Dislike only count when you moved onto them yourself with ◀ ▶ (never by the selection
-				// landing there after a message or a menu closed); otherwise OK asks once more.
-				rateArmed = if (lastKey == KeyEvent.KEYCODE_DPAD_LEFT || lastKey == KeyEvent.KEYCODE_DPAD_RIGHT) b else null
+				// Moving onto Like / Dislike never counts as a first press (see rate()).
+				if (rateArmed === b) rateArmed = null
 				buttonLabel.text = labelFor(b)
 			}
 		}
@@ -1006,9 +1009,17 @@ class PlayerActivity : ComponentActivity() {
 	}
 
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-		if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
 		val code = event.keyCode
+		val ok = code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_NUMPAD_ENTER
+		// The OK that opened the player (pressed in the preview box) ends here: neither its release nor its repeats
+		// press anything in the player.
+		if (ok && event.downTime < openedAt) return true
+		if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
 		lastKey = code
+		if (ok && (event.repeatCount > 0 || android.os.SystemClock.uptimeMillis() - openedAt < 800)) {
+			// The OK that opened the player (held, or still repeating) is not a press in the player.
+			return true
+		}
 		when (code) {
 			KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_HEADSETHOOK -> {
 				togglePlay()
@@ -1190,13 +1201,21 @@ class PlayerActivity : ComponentActivity() {
 	private fun rate(like: Boolean) {
 		if (needSignIn(if (like) "like videos" else "dislike videos")) return
 		val button = if (like) likeButton else dislikeButton
-		if (rateArmed !== button) {
-			// Never a like by accident: the selection got here by itself, so OK has to be pressed once more.
+		// Never a like or dislike you didn't mean: OK has to be pressed twice on the button, within 4 seconds.
+		val now0 = android.os.SystemClock.uptimeMillis()
+		if (rateArmed !== button || now0 - rateArmedAt > 4_000) {
 			rateArmed = button
-			buttonLabel.text = if (like) "Press OK again to like this video" else "Press OK again to dislike this video"
+			rateArmedAt = now0
+			val undo = details?.like == (if (like) "LIKE" else "DISLIKE")
+			buttonLabel.text = when {
+				undo -> "Press OK again to take back your ${if (like) "like" else "dislike"}"
+				like -> "Press OK again to like this video"
+				else -> "Press OK again to dislike this video"
+			}
 			return
 		}
 		rateArmed = null
+		Diag.log("rate ${if (like) "like" else "dislike"} $videoId (pressed twice)")
 		val d = details
 		val id = videoId
 		val now = d?.like
@@ -1325,7 +1344,7 @@ class PlayerActivity : ComponentActivity() {
 				}
 			})
 		}
-		Menus.show(this, "Comments", items, subtitle = details?.commentsCount.orEmpty(), wide = true)
+		Menus.show(this, "Comments", items, subtitle = details?.commentsCount.orEmpty(), side = true)
 	}
 
 	private fun saveWatchLater() {
