@@ -150,7 +150,7 @@ class Preview(private val main: MainActivity) {
 			val left = loc[0] - rootLoc[0]
 			val top = loc[1] - rootLoc[1]
 			val bottom = top + card.height
-			val topLimit = if (main.prefs.navPosition == "left") Theme.dp(20) else Theme.dp(MainActivity.BAR_HEIGHT + 10)
+			val topLimit = Theme.dp(main.barHeightDp() + if (main.prefs.navPosition == "left") 20 else 10)
 			val below = h - bottom - Theme.dp(12)
 			val above = top - topLimit - Theme.dp(12)
 			val room = maxOf(below, above) - info - Theme.dp(8)

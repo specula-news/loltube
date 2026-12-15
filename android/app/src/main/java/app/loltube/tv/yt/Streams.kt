@@ -154,6 +154,11 @@ object Streams {
 		}
 		for (client in listOf(TV_SIMPLY, ANDROID, IOS, ANDROID_VR)) {
 			if (client.name in exclude) continue
+			// The solver failed a moment ago (it's tried again after two minutes): don't wait for it again.
+			if (client === TV_SIMPLY && System.currentTimeMillis() - Ejs.failedAt < 120_000L) {
+				problems.add("${client.name}: solver failed lately")
+				continue
+			}
 			try {
 				if (client === TV_SIMPLY) Ejs.ensurePlayer(appContext)
 				val j = request(client, videoId)
@@ -173,6 +178,7 @@ object Streams {
 						continue
 					}
 					info = unlock(info)
+					problems.add("${client.name}: OK, solver ${"%.1f".format(Ejs.lastSeconds)} s")
 				}
 				if (info.isLive && info.hlsUrl == null) {
 					problems.add("${client.name}: live without HLS")
@@ -189,7 +195,7 @@ object Streams {
 			}
 		}
 		lastProblems = problems.joinToString("; ")
-		throw IOException(firstReason ?: "YouTube gave no streams for this video")
+		throw IOException(firstReason ?: ("YouTube's streams didn't work: " + problems.joinToString("; ").take(300)))
 	}
 
 	private val N_PARAM = Regex("([?&])n=([^&]*)")

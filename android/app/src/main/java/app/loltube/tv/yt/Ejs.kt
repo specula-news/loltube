@@ -2,16 +2,20 @@ package app.loltube.tv.yt
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
+import android.webkit.WebViewClient
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Answers YouTube's player challenges ("n" in every stream address, and the signature when there is one) the way
@@ -31,7 +35,6 @@ object Ejs {
 
 	@SuppressLint("StaticFieldLeak")
 	private var webView: WebView? = null
-	private var scriptsLoaded = false
 	private val main = Handler(Looper.getMainLooper())
 
 	/** The current player's id and signature timestamp; downloads the player when it changed. Background thread. */
@@ -139,92 +142,154 @@ object Ejs {
 	}
 
 	/** One solver run: its input, and the answer when it comes. */
-	private class Call(val input: String) {
+	private class Call(val id: Int, val input: String) {
 		@Volatile var result: String? = null
 		@Volatile var error: String? = null
 		val done = CountDownLatch(1)
+
+		fun fail(message: String) {
+			if (error == null && result == null) error = message
+			done.countDown()
+		}
 	}
 
-	/** What the solver page calls; one object for the WebView's whole life (a new one would need a reload). */
+	private val callIds = AtomicInteger()
+
+	/** When the solver last failed; for a while after that the phone clients are used straight away. */
+	@Volatile var failedAt = 0L
+		private set
+
+	/** What the solver page calls. Answers carry the run's id, so a late answer from an old run is ignored. */
 	private object Bridge {
 		@Volatile var call: Call? = null
 
 		@JavascriptInterface
-		fun input(): String = call?.input ?: ""
+		fun input(id: Int): String = call?.takeIf { it.id == id }?.input ?: ""
 
 		@JavascriptInterface
-		fun done(json: String) {
-			call?.let {
+		fun done(id: Int, json: String) {
+			call?.takeIf { it.id == id }?.let {
 				it.result = json
 				it.done.countDown()
 			}
 		}
 
 		@JavascriptInterface
-		fun fail(message: String) {
-			call?.let {
-				it.error = message
-				it.done.countDown()
-			}
+		fun fail(id: Int, message: String) {
+			call?.takeIf { it.id == id }?.fail(message)
 		}
 	}
+
+	/** The WebView's version, for reports ("124.0.6367.179"). */
+	fun webViewVersion(): String = try {
+		if (Build.VERSION.SDK_INT >= 26) WebView.getCurrentWebViewPackage()?.versionName ?: "?" else "?"
+	} catch (e: Exception) {
+		"?"
+	}
+
+	/** The solver page: loads yt-dlp's scripts when they aren't there yet (a new or reloaded page), then runs one call. */
+	private fun script(id: Int, lib: String, core: String): String =
+		"(function () {\n" +
+			"var id = $id;\n" +
+			"function fail(e) { try { EjsBridge.fail(id, String((e && e.stack) || e)); } catch (x) {} }\n" +
+			"try {\n" +
+			"if (!window.__ejs) {\n" +
+			"if (typeof structuredClone === 'undefined') { window.structuredClone = function (v) { return JSON.parse(JSON.stringify(v)); }; }\n" +
+			lib + "\n" +
+			"window.require = function (n) { var r = (lib.lib || lib)[n]; if (!r) { throw 'Missing library: ' + n; } return r; };\n" +
+			core + "\n" +
+			"window.__ejs = jsc;\n" +
+			"}\n" +
+			// The same call yt-dlp makes: jsc.default(input).
+			"var f = window.__ejs.default || window.__ejs;\n" +
+			"Promise.resolve(f(JSON.parse(EjsBridge.input(id)))).then(function (out) { EjsBridge.done(id, JSON.stringify(out)); }, fail);\n" +
+			"} catch (e) { fail(e); }\n" +
+			"return 'started';\n" +
+			"})();"
 
 	/** Runs the solver on [input] in the hidden WebView. Background thread. */
 	@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 	private fun run(context: Context, input: String): JSONObject {
-		val call = Call(input)
+		val call = Call(callIds.incrementAndGet(), input)
 		Bridge.call = call
 		val lib = context.assets.open("ejs/lib.min.js").bufferedReader().use { it.readText() }
 		val core = context.assets.open("ejs/core.min.js").bufferedReader().use { it.readText() }
+		val code = script(call.id, lib, core)
+		val started = System.currentTimeMillis()
 		main.post {
 			try {
-				val start = { wv: WebView ->
-					val load = if (scriptsLoaded) "" else
-						"if (typeof structuredClone === 'undefined') { window.structuredClone = function (v) { return JSON.parse(JSON.stringify(v)); }; }\n" +
-							lib + "\nwindow.lib = lib;\n" +
-							"window.require = function (n) { var r = (window.lib.lib || window.lib)[n]; if (!r) { throw 'Missing library: ' + n; } return r; };\n" +
-							core + "\nwindow.jsc = jsc;\n"
-					scriptsLoaded = true
-					// The same call yt-dlp makes: jsc.default(input) gives the answers (possibly as a promise).
-					wv.evaluateJavascript(
-						load + "(function () { try { var f = window.jsc.default || window.jsc; " +
-							"Promise.resolve(f(JSON.parse(EjsBridge.input()))).then(function (out) { EjsBridge.done(JSON.stringify(out)); }, " +
-							"function (e) { EjsBridge.fail(String((e && e.stack) || e)); }); } " +
-							"catch (e) { EjsBridge.fail(String((e && e.stack) || e)); } })();",
-						null,
-					)
+				val go = { wv: WebView ->
+					wv.evaluateJavascript(code) { value ->
+						// A script the WebView can't even read (too old for it) gives no "started".
+						if (value == null || !value.contains("started")) call.fail("The solver didn't start (WebView ${webViewVersion()})")
+					}
 				}
 				val existing = webView
 				if (existing != null) {
-					start(existing)
+					go(existing)
 				} else {
 					val wv = WebView(context.applicationContext)
 					wv.settings.javaScriptEnabled = true
 					wv.addJavascriptInterface(Bridge, "EjsBridge")
-					wv.webViewClient = object : android.webkit.WebViewClient() {
+					var ready = false
+					wv.webViewClient = object : WebViewClient() {
 						override fun onPageFinished(view: WebView, url: String) {
-							view.webViewClient = android.webkit.WebViewClient()
+							if (ready || url.startsWith("about:")) return
+							ready = true
 							webView = view
-							start(view)
+							go(view)
+						}
+
+						@SuppressLint("NewApi")
+						override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+							if (webView === view) webView = null
+							try {
+								view.destroy()
+							} catch (e: Exception) {
+								// gone already
+							}
+							Bridge.call?.fail("The solver's page stopped (out of memory?)")
+							return true
 						}
 					}
-					scriptsLoaded = false
 					// A page has to be loaded before the bridge object is visible to scripts.
 					wv.loadDataWithBaseURL("https://localhost/", "<html><body></body></html>", "text/html", "utf-8", null)
 				}
 			} catch (e: Exception) {
-				Bridge.fail(e.toString())
+				call.fail(e.toString())
 			}
 		}
-		if (!call.done.await(60, TimeUnit.SECONDS)) {
+		if (!call.done.await(90, TimeUnit.SECONDS)) {
 			main.post {
 				webView?.destroy()
 				webView = null
-				scriptsLoaded = false
 			}
-			throw IOException("The solver took too long")
+			failedAt = System.currentTimeMillis()
+			throw IOException("The solver took too long (WebView ${webViewVersion()})")
 		}
-		call.error?.let { throw IOException("Solver: ${it.take(300)}") }
+		call.error?.let {
+			failedAt = System.currentTimeMillis()
+			throw IOException("Solver: ${it.take(300)} (WebView ${webViewVersion()})")
+		}
+		lastSeconds = (System.currentTimeMillis() - started) / 1000.0
+		failedAt = 0L
 		return JSONObject(call.result ?: throw IOException("Solver gave nothing"))
+	}
+
+	/** How long the last solver run took, for reports. */
+	@Volatile var lastSeconds = 0.0
+		private set
+
+	/** Gets the player and the solver ready in the background, so the first video doesn't wait for it. */
+	fun warmUp(context: Context) {
+		Thread {
+			try {
+				ensurePlayer(context)
+				if (preprocessed == null) solve(context, listOf("aBcDeFgHiJkLmNoP"), emptyList())
+				app.loltube.tv.Diag.log("solver ready (${"%.1f".format(lastSeconds)} s, WebView ${webViewVersion()})")
+			} catch (e: Exception) {
+				app.loltube.tv.Diag.log("solver warm-up: ${e.message}")
+			}
+		}.start()
 	}
 }

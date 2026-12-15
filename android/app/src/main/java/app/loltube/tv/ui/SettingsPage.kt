@@ -289,6 +289,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 	private fun buildLayout() {
 		header("Menu")
 		stepper("Menu position", "Buttons on top (like Lolflix), or a sidebar on the left", listOf("top" to "Top", "left" to "Left"), { prefs.navPosition }) { v -> look { prefs.navPosition = v } }
+		stepper("Menu size", "How thick the menu bar is (or how wide the sidebar): its icons and names too", listOf(0 to "Slim", 1 to "Small", 2 to "Medium", 3 to "Large"), { prefs.navSize }) { v -> look { prefs.navSize = v } }
 		toggle("Names next to the icons", "Off: icons only (Search, Settings and the account are always icons on top)", { prefs.navLabels }) { v -> look { prefs.navLabels = v } }
 		action("Pages in the menu", "Move them, or hide the ones you don't use", "${prefs.navOrder.size - prefs.navHidden.size} shown") { menuPages() }
 		stepper("Start in", "The page Loltube opens on", listOf("home" to "Home", "subscriptions" to "Subscriptions", "newest" to "Newest uploads", "library" to "Library"), { prefs.startPage }) { prefs.startPage = it }
@@ -301,7 +302,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		stepper("How strongly", "", listOf(20 to "Faint", 32 to "Light", 42 to "Normal", 60 to "Strong"), { prefs.backdropStrength }) { v -> look { prefs.backdropStrength = v } }
 		stepper("Space between rows", "", listOf(0 to "Compact", 1 to "Normal", 2 to "Roomy"), { prefs.rowSpacing }) { v -> look { prefs.rowSpacing = v } }
 		applyRow()
-		resetRow(listOf("navPosition", "navLabels", "navOrder", "navHidden", "startPage", "showClock", "backdrop", "backdropStrength", "rowSpacing"))
+		resetRow(listOf("navPosition", "navSize", "navLabels", "navOrder", "navHidden", "startPage", "showClock", "backdrop", "backdropStrength", "rowSpacing"))
 	}
 
 	private fun buildHome() {

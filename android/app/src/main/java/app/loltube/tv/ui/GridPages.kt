@@ -18,14 +18,19 @@ import androidx.recyclerview.widget.GridLayoutManager
 import app.loltube.tv.Diag
 import app.loltube.tv.MainActivity
 import app.loltube.tv.R
+import app.loltube.tv.yt.Ages
 import app.loltube.tv.yt.Auth
 import app.loltube.tv.yt.Feed
 import app.loltube.tv.yt.InnerTube
 import app.loltube.tv.yt.Item
 import app.loltube.tv.yt.Kind
 import app.loltube.tv.yt.Parse
+import app.loltube.tv.yt.Shelf
 import app.loltube.tv.yt.Tab
 import org.json.JSONObject
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /** A page with a heading and a grid of cards that loads more as you go down. */
 open class GridPage(main: MainActivity, protected val pageName: String, leftOffsetDp: Int = 0) : Page(main) {
@@ -157,31 +162,20 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 	}
 }
 
-/** The newest videos of every channel you subscribe to, newest first. */
+/**
+ * The newest videos of every channel you subscribe to, newest first. YouTube's TV answer comes in rows (each with
+ * more behind it) that aren't in date order, so everything up to about a month back is loaded first and then sorted
+ * as one list. At the end: "Refresh", which loads it again and goes back to the top.
+ */
 class NewestPage(main: MainActivity) : GridPage(main, "newest") {
 	override val navId = "newest"
-	private val refresh = pill(main, "Refresh", R.drawable.ic_refresh) { reloadToTop() }
+	private var refreshing = false
 
 	init {
-		header.addView(refresh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(10) })
-		adapter.footer = "Refresh: get the newest uploads" to { reloadToTop() }
+		adapter.footer = "Refresh: back to the top with the newest uploads" to { refreshToTop() }
 	}
 
-	override fun headerHeightDp(): Int = 160
-
-	override fun arrange(items: List<Item>): List<Item> = app.loltube.tv.yt.Ages.newestFirst(items)
-
-	/** About a month of uploads (or 300 videos), then "Refresh" at the end. */
-	override fun enough(): Boolean {
-		if (adapter.items.size >= 300) return true
-		val oldest = adapter.items.asReversed().firstNotNullOfOrNull { app.loltube.tv.yt.Ages.secondsAgo(it.meta) } ?: return false
-		return oldest > 31L * 86_400L
-	}
-
-	private fun reloadToTop() {
-		loaded = false
-		reload()
-	}
+	override fun arrange(items: List<Item>): List<Item> = Ages.newestFirst(items.filter { it.isVideo })
 
 	override fun onShow() {
 		if (!loaded) reload()
@@ -196,14 +190,123 @@ class NewestPage(main: MainActivity) : GridPage(main, "newest") {
 
 	override fun reload() {
 		titleView.text = "Newest uploads"
-		subView.text = "From the channels you subscribe to"
+		subView.text = "From the channels you subscribe to, newest first"
 		if (!Auth.signedIn) {
 			state.show("Sign in to see your subscriptions", "", "Sign in", { main.signIn() })
 			return
 		}
-		load({ Parse.feed(InnerTube.browse("FEsubscriptions")) }) {
+		load({ collect() }) {
 			state.show("No new videos", "Your subscriptions have nothing new, or YouTube sent nothing. A report was sent to your Li'Server.", "Try again", { reload() })
 		}
+	}
+
+	override fun onLoaded(feed: Feed) {
+		val n = adapter.items.size
+		subView.text = "$n videos from the channels you subscribe to, newest first · Refresh is at the end"
+	}
+
+	/** "Refresh" at the end: straight back to the top, and the list loaded again in place. */
+	private fun refreshToTop() {
+		if (refreshing) return
+		if (!Auth.signedIn || adapter.items.isEmpty()) {
+			reload()
+			return
+		}
+		refreshing = true
+		holdFocus()
+		grid.scrollToPosition(0)
+		grid.post { grid.post { focusTop() } }
+		subView.text = "Refreshing…"
+		main.background({ collect() }, fail = { e ->
+			refreshing = false
+			subView.text = "Couldn't refresh: ${e.message ?: "no answer"}"
+		}) { feed ->
+			refreshing = false
+			val items = feed.items()
+			if (items.isEmpty()) {
+				subView.text = "YouTube sent nothing new; the list stays as it was"
+				return@background
+			}
+			holdFocus()
+			setItems(items, null)
+			onLoaded(feed)
+			grid.post { grid.post { focusTop() } }
+		}
+	}
+
+	/** Keeps the selection on the page while the cards are swapped (else it could land on the menu and switch page). */
+	private fun holdFocus() {
+		titleView.isFocusable = true
+		titleView.requestFocus()
+	}
+
+	private fun focusTop() {
+		if (main.page === this && !focusFirst()) grid.postDelayed({ focusFirst() }, 120)
+		titleView.isFocusable = false
+	}
+
+	/** Every row of the Subscriptions answer, with the cards behind each row's end, up to about a month back. */
+	private fun collect(): Feed {
+		val first = Parse.feed(InnerTube.browse("FEsubscriptions"))
+		val all = LinkedHashMap<String, Item>()
+		fun add(list: List<Item>) {
+			for (i in list) if (i.isVideo) all.putIfAbsent(i.id, i)
+		}
+		add(first.items())
+		val pool = Executors.newFixedThreadPool(4)
+		var pages = 1
+		try {
+			var pageToken = first.continuation
+			var rowTokens = first.shelves.mapNotNull { it.continuation }
+			while (true) {
+				// The rest of each row, a few rows at a time.
+				var round = 0
+				while (rowTokens.isNotEmpty() && round < 3 && all.size < MAX) {
+					val jobs = rowTokens.map { t -> pool.submit(Callable { Parse.feed(InnerTube.more(t)) }) }
+					val next = ArrayList<String>()
+					for (j in jobs) {
+						try {
+							val f = j.get(25, TimeUnit.SECONDS)
+							add(f.items())
+							f.anyContinuation()?.let { next.add(it) }
+						} catch (e: Exception) {
+							Diag.log("newest row: ${e.message}")
+						}
+					}
+					rowTokens = next
+					round++
+				}
+				if (all.size >= MAX || pages >= MAX_PAGES || monthReached(all.values)) break
+				val token = pageToken ?: break
+				val f = Parse.feed(InnerTube.more(token))
+				pages++
+				add(f.items())
+				pageToken = f.continuation
+				rowTokens = f.shelves.mapNotNull { it.continuation }
+			}
+		} finally {
+			pool.shutdown()
+		}
+		val sorted = Ages.newestFirst(all.values.toList())
+		Diag.page("newest-list", JSONObject()
+			.put("pages", pages)
+			.put("rows", first.shelves.joinToString(" | ") { "${it.title} (${it.items.size})" })
+			.put("cards", sorted.size)
+			.put("first", sorted.take(6).joinToString(" | ") { it.meta })
+			.put("undated", sorted.count { Ages.secondsAgo(it.meta) == null }))
+		return Feed(listOf(Shelf("", sorted.toMutableList())), null, emptyList(), null, first.signedIn, first.shapes)
+	}
+
+	/** True when at least a third of what's loaded is older than a month: enough is loaded. */
+	private fun monthReached(items: Collection<Item>): Boolean {
+		val ages = items.mapNotNull { Ages.secondsAgo(it.meta) }
+		if (ages.isEmpty()) return false
+		return ages.count { it > 31L * 86_400L } * 3 >= ages.size
+	}
+
+	private companion object {
+		const val MAX = 300
+		const val MAX_PAGES = 10
 	}
 }
 

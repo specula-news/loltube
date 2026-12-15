@@ -48,6 +48,7 @@ object Diag {
 		o.put("hasAccountName", Auth.name.isNotEmpty())
 		o.put("locale", InnerTube.hl() + "-" + InnerTube.gl())
 		o.put("streams", Streams.lastProblems)
+		o.put("webView", app.loltube.tv.yt.Ejs.webViewVersion())
 		val p = JSONObject()
 		for ((k, v) in pages) p.put(k, v)
 		o.put("pages", p)

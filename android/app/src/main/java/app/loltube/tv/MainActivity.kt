@@ -115,6 +115,8 @@ class MainActivity : ComponentActivity() {
 		selectNav(if (navs.any { it.id == start }) start else navs.firstOrNull { it.id != "account" }?.id ?: "settings", focusPage = true)
 		updateAccountNav()
 		if (Auth.signedIn && Auth.name.isEmpty()) background({ Auth.loadAccount() }) {}
+		// YouTube's TV streams need the player's challenge answered: get that ready before the first video.
+		app.loltube.tv.yt.Ejs.warmUp(applicationContext)
 		LoltubeApp.takeLastCrash(this)?.let { crash -> root.post { showCrash(crash) } }
 		root.postDelayed({ checkUpdatesQuietly() }, 4000)
 		handleIntent(intent)
@@ -179,20 +181,21 @@ class MainActivity : ComponentActivity() {
 			clipToPadding = false
 		}
 		val left = prefs.navPosition == "left"
-		val sideWidth = if (prefs.navLabels) SIDE_WIDTH else SIDE_WIDTH_ICONS
+		val ns = navSize()
+		val sideWidth = sideWidthDp()
 		root.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply {
-			if (left) leftMargin = Theme.dp(sideWidth + 1) else topMargin = Theme.dp(BAR_HEIGHT + 1)
+			if (left) leftMargin = Theme.dp(sideWidth + 1) else topMargin = Theme.dp(ns.bar + 1)
 		})
 
 		bar = LinearLayout(this).apply {
 			orientation = if (left) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
 			gravity = if (left) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
 			setBackgroundColor(Theme.BAR)
-			if (left) setPadding(Theme.dp(12), Theme.dp(22), Theme.dp(12), Theme.dp(18)) else setPadding(Theme.dp(26), 0, Theme.dp(26), 0)
+			if (left) setPadding(Theme.dp(10), Theme.dp(ns.pad * 2 + 4), Theme.dp(10), Theme.dp(ns.pad * 2)) else setPadding(Theme.dp(26), 0, Theme.dp(26), 0)
 		}
 		val logo = ImageView(this).apply { setImageResource(R.drawable.ic_launcher) }
-		bar.addView(logo, LinearLayout.LayoutParams(Theme.dp(40), Theme.dp(40)).apply {
-			if (left) bottomMargin = Theme.dp(18) else rightMargin = Theme.dp(18)
+		bar.addView(logo, LinearLayout.LayoutParams(Theme.dp(ns.logo), Theme.dp(ns.logo)).apply {
+			if (left) bottomMargin = Theme.dp(ns.pad * 2) else rightMargin = Theme.dp(16)
 		})
 		val labels = prefs.navLabels
 		addNav("settings", "Settings", R.drawable.ic_settings, iconOnly = !left || !labels)
@@ -210,7 +213,7 @@ class MainActivity : ComponentActivity() {
 			addNav(id, label, icon, iconOnly = !labels)
 		}
 		bar.addView(View(this), if (left) LinearLayout.LayoutParams(1, 0, 1f) else LinearLayout.LayoutParams(0, 1, 1f))
-		clock = Theme.text(this, "", if (left) 17f else 21f, Theme.TEXT, Theme.bold)
+		clock = Theme.text(this, "", if (left) ns.text else ns.text + 4f, Theme.TEXT, Theme.bold)
 		bar.addView(clock, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
 			if (left) bottomMargin = Theme.dp(12) else rightMargin = Theme.dp(16)
 		})
@@ -221,9 +224,9 @@ class MainActivity : ComponentActivity() {
 				leftMargin = Theme.dp(sideWidth)
 			})
 		} else {
-			root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Theme.dp(BAR_HEIGHT)))
+			root.addView(bar, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Theme.dp(ns.bar)))
 			root.addView(View(this).apply { setBackgroundColor(Theme.DIVIDER) }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Theme.dp(1)).apply {
-				topMargin = Theme.dp(BAR_HEIGHT)
+				topMargin = Theme.dp(ns.bar)
 			})
 		}
 		setContentView(root)
@@ -231,9 +234,19 @@ class MainActivity : ComponentActivity() {
 
 	/** How wide the pages are: the screen, less the sidebar when the menu is on the left. */
 	fun contentWidthPx(): Int {
-		val side = if (prefs.navPosition == "left") Theme.dp((if (prefs.navLabels) SIDE_WIDTH else SIDE_WIDTH_ICONS) + 1) else 0
+		val side = if (prefs.navPosition == "left") Theme.dp(sideWidthDp() + 1) else 0
 		return resources.displayMetrics.widthPixels - side
 	}
+
+	/** A menu size: bar height, icon, text, padding, logo, sidebar width with and without names (dp / sp). */
+	class NavSize(val bar: Int, val icon: Int, val text: Float, val pad: Int, val logo: Int, val side: Int, val sideIcons: Int)
+
+	fun navSize(): NavSize = NAV_SIZES[prefs.navSize.coerceIn(0, NAV_SIZES.size - 1)]
+
+	/** The top bar's height in dp (0 with the menu on the left). */
+	fun barHeightDp(): Int = if (prefs.navPosition == "left") 0 else navSize().bar
+
+	private fun sideWidthDp(): Int = navSize().let { if (prefs.navLabels) it.side else it.sideIcons }
 
 	/** The page Loltube opens on (Settings › Layout & menu › Start in). */
 	private fun startPageId(): String = when (prefs.startPage) {
@@ -255,8 +268,9 @@ class MainActivity : ComponentActivity() {
 			isFocusable = true
 			isClickable = true
 			background = Theme.navBackground()
-			val h = if (iconOnly) 9 else 13
-			setPadding(Theme.dp(h), Theme.dp(9), Theme.dp(h), Theme.dp(9))
+			val ns = navSize()
+			val h = if (iconOnly) ns.pad else ns.pad + 4
+			setPadding(Theme.dp(h), Theme.dp(ns.pad), Theme.dp(h), Theme.dp(ns.pad))
 			contentDescription = label
 		}
 		val iconView = ImageView(this).apply {
@@ -264,13 +278,14 @@ class MainActivity : ComponentActivity() {
 			imageTintList = Theme.navColors()
 			isDuplicateParentStateEnabled = true
 		}
-		item.addView(iconView, LinearLayout.LayoutParams(Theme.dp(if (iconOnly) 24 else 21), Theme.dp(if (iconOnly) 24 else 21)))
-		val labelView = Theme.text(this, label, 17f, Theme.TEXT2, Theme.bold).apply {
+		val iconDp = if (iconOnly) navSize().icon else navSize().icon - 3
+		item.addView(iconView, LinearLayout.LayoutParams(Theme.dp(iconDp), Theme.dp(iconDp)))
+		val labelView = Theme.text(this, label, navSize().text, Theme.TEXT2, Theme.bold).apply {
 			setTextColor(Theme.navColors())
 			isDuplicateParentStateEnabled = true
 			visibility = if (iconOnly) View.GONE else View.VISIBLE
 		}
-		item.addView(labelView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = Theme.dp(9) })
+		item.addView(labelView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { leftMargin = Theme.dp(navSize().pad + 1) })
 		val nav = Nav(id, label, icon, item, iconView, labelView)
 		navs.add(nav)
 		item.setOnClickListener {
@@ -823,9 +838,13 @@ class MainActivity : ComponentActivity() {
 
 	companion object {
 		const val UPDATE_REPO = "specula-news/loltube"
-		const val BAR_HEIGHT = 70
-		const val SIDE_WIDTH = 232
-		const val SIDE_WIDTH_ICONS = 76
+		/** Menu sizes (Settings › Layout & menu › Menu size). */
+		val NAV_SIZES = listOf(
+			NavSize(44, 18, 13.5f, 5, 26, 196, 60),
+			NavSize(54, 20, 15f, 7, 32, 212, 66),
+			NavSize(62, 22, 16f, 8, 36, 222, 72),
+			NavSize(70, 24, 17f, 9, 40, 232, 76),
+		)
 		const val EXTRA_OPEN_PAGE = "open_page"
 		const val REQUEST_PLAYER = 7
 

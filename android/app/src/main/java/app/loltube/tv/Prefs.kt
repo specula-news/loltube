@@ -211,6 +211,11 @@ class Prefs(context: Context) {
 		get() = list("navHidden")
 		set(v) = putList("navHidden", v)
 
+	/** Menu size: 0 slim, 1 small, 2 medium, 3 large (the old size). */
+	var navSize: Int
+		get() = int("navSize", 1).coerceIn(0, 3)
+		set(v) = putInt("navSize", v)
+
 	/** Preview box size: 0 small, 1 medium, 2 large. */
 	var previewSize: Int
 		get() = int("previewSize", 1)
@@ -288,7 +293,7 @@ class Prefs(context: Context) {
 			"White" to 0xFFF5EDDD.toInt(),
 		)
 		val STYLE_KEYS = listOf("accent", "textScale", "cardSize", "cardRadius", "ringWidth", "focusZoom", "cardText", "cardChannel", "cardInfo", "cardDuration", "rowSpacing", "hideShorts")
-		val LAYOUT_KEYS = listOf("navPosition", "navLabels", "navOrder", "navHidden", "showClock", "backdrop", "backdropStrength", "startPage")
+		val LAYOUT_KEYS = listOf("navPosition", "navSize", "navLabels", "navOrder", "navHidden", "showClock", "backdrop", "backdropStrength", "startPage")
 		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "rowOrder", "hiddenRows")
 	}
 }
