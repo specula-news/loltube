@@ -259,6 +259,7 @@ object Parse {
 		val meta = t.optJSONObject("metadata")?.optJSONObject("tileMetadataRenderer")
 		val title = text(meta?.opt("title")).trim()
 		val lines = ArrayList<String>()
+		val lineParts = ArrayList<List<String>>()
 		val badges = ArrayList<String>()
 		val lineArr = meta?.optJSONArray("lines")
 		if (lineArr != null) {
@@ -271,8 +272,17 @@ object Parse {
 					if (s.isNotEmpty() && s != "•") parts.add(s)
 					li.optJSONObject("badge")?.optJSONObject("metadataBadgeRenderer")?.optString("label")?.takeIf { it.isNotBlank() }?.let { badges.add(it) }
 				}
-				if (parts.isNotEmpty()) lines.add(parts.joinToString(" • "))
+				if (parts.isNotEmpty()) {
+					lines.add(parts.joinToString(" • "))
+					lineParts.add(parts)
+				}
 			}
+		}
+		// One line with everything ("Channel • 2K views • 3 hours ago"): the channel first, the rest below it.
+		if (lineParts.size == 1 && lineParts[0].size > 1) {
+			lines.clear()
+			lines.add(lineParts[0][0])
+			lines.add(lineParts[0].drop(1).joinToString(" • "))
 		}
 		val header = t.optJSONObject("header")?.optJSONObject("tileHeaderRenderer")
 		val thumb = bestThumb(header?.optJSONObject("thumbnail"))

@@ -40,6 +40,7 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 	protected val grid = TvRecyclerView(main)
 	protected val state = StateBox(main)
 	private val cardWidth: Int
+	private var spanCount = 1
 	protected val adapter: CardAdapter
 	protected var continuation: String? = null
 	private var loadingMore = false
@@ -56,12 +57,13 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 		val available = screen - Theme.dp(72 + leftOffsetDp)
 		val gap = Theme.dp(18)
 		val span = maxOf(2, available / (main.cards.cardWidth + gap))
+		spanCount = span
 		cardWidth = available / span - gap
 		adapter = CardAdapter(main.cards, cardWidth, { main.open(it) }, { main.itemMenu(it) }, { onCardFocus(it) }) { more() }
 		adapter.onCardFocus = { item, card ->
 			main.setBackdrop(item)
-			val f = main.cards.frameOf(card)
-			if (f != null && item.isVideo) main.preview.focus(item.id, f, 1) { card.hasFocus() } else main.preview.stop()
+			val position = grid.getChildAdapterPosition(card)
+			main.preview.cardFocused(item, card, "grid:$pageName:${if (position >= 0) position / spanCount else -1}")
 		}
 		grid.layoutManager = GridLayoutManager(main, span)
 		grid.adapter = adapter
@@ -305,16 +307,23 @@ class SubscriptionsPage(main: MainActivity) : GridPage(main, "subscriptions", le
 	}
 
 	override fun onKey(event: KeyEvent): Boolean {
-		// RIGHT from the channel list goes into the grid (to its first card).
-		if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
-			val f = main.currentFocus
-			var v: Any? = f
-			while (v is View) {
-				if (v === channels) return super.focusFirst()
-				v = v.parent
-			}
+		val f = main.currentFocus
+		var inChannels = false
+		var v: Any? = f
+		while (v is View) {
+			if (v === channels) inChannels = true
+			v = v.parent
 		}
-		return false
+		if (!inChannels) return false
+		return when (event.keyCode) {
+			// RIGHT from the channel list goes into the grid (to its first card).
+			KeyEvent.KEYCODE_DPAD_RIGHT -> {
+				super.focusFirst()
+				true
+			}
+			KeyEvent.KEYCODE_DPAD_LEFT -> true
+			else -> false
+		}
 	}
 
 	override fun focusFirst(): Boolean {

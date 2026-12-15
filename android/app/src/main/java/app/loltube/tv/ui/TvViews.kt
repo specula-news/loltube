@@ -44,7 +44,25 @@ class TvRecyclerView @JvmOverloads constructor(
 				if (direction == View.FOCUS_DOWN) return focused
 			}
 		}
+		if (direction == View.FOCUS_RIGHT || direction == View.FOCUS_LEFT) {
+			val inside = result != null && isDescendant(result)
+			// The end of a line: stay, unless something sits right beside it (Subscriptions' channel list).
+			if (!inside && (result == null || !beside(focused, result))) return focused
+		}
 		return result
+	}
+
+	/** Whether [other] is level with [view] on screen (not up in the top bar). */
+	private fun beside(view: View, other: View): Boolean {
+		val a = IntArray(2)
+		val b = IntArray(2)
+		view.getLocationOnScreen(a)
+		other.getLocationOnScreen(b)
+		val aTop = a[1]
+		val aBottom = a[1] + view.height
+		val bTop = b[1]
+		val bBottom = b[1] + other.height
+		return bBottom > aTop && bTop < aBottom
 	}
 
 	private fun isDescendant(view: View): Boolean {

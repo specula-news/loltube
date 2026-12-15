@@ -44,6 +44,7 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 		val progressTrack: View,
 		val kind: TextView,
 		val title: TextView,
+		val channel: TextView,
 		val sub: TextView,
 		val width: Int,
 	) {
@@ -80,19 +81,21 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 		val fade = View(context).apply {
 			background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xF2000000.toInt(), 0x8C000000.toInt(), 0x00000000))
 		}
-		frame.addView(fade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (height * 0.62f).toInt(), Gravity.BOTTOM))
+		frame.addView(fade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (height * 0.78f).toInt(), Gravity.BOTTOM))
 		val box = LinearLayout(context).apply {
 			orientation = LinearLayout.VERTICAL
 			setPadding(Theme.dp(12), 0, Theme.dp(12), Theme.dp(15))
 		}
-		val kind = Theme.text(context, "", 9.5f, Theme.TEXT2, Theme.bold).apply { letterSpacing = 0.12f }
+		val kind = Theme.text(context, "", 9.5f, Theme.ACCENT, Theme.bold).apply { letterSpacing = 0.12f }
 		box.addView(kind)
 		val title = Theme.text(context, "", 15f, 0xFFFFFFFF.toInt(), Theme.bold, lines = 2).apply {
 			setLineSpacing(0f, 1.05f)
 			setPadding(0, Theme.dp(3), 0, 0)
 		}
 		box.addView(title)
-		val sub = Theme.text(context, "", 11.5f, 0xCCFFFFFF.toInt()).apply { setPadding(0, Theme.dp(3), 0, 0) }
+		val channel = Theme.text(context, "", 12.5f, 0xF0F5EDDD.toInt(), Theme.medium).apply { setPadding(0, Theme.dp(4), 0, 0) }
+		box.addView(channel)
+		val sub = Theme.text(context, "", 12f, 0xCCFFFFFF.toInt()).apply { setPadding(0, Theme.dp(2), 0, 0) }
 		box.addView(sub)
 		frame.addView(box, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
 		val duration = Theme.text(context, "", 11.5f, Theme.TEXT, Theme.bold).apply {
@@ -118,7 +121,7 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 			setMargins(Theme.dp(10), 0, 0, Theme.dp(7))
 		})
 		card.addView(frame, LinearLayout.LayoutParams(width, height))
-		card.tag = Holder(frame, image, duration, badge, progress, track, kind, title, sub, width)
+		card.tag = Holder(frame, image, duration, badge, progress, track, kind, title, channel, sub, width)
 		Theme.zoomOnFocus(card, zoom)
 		return card
 	}
@@ -183,16 +186,21 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 
 		h.kind.text = when (item.kind) {
 			Kind.CHANNEL -> "CHANNEL"
-			Kind.PLAYLIST -> "PLAYLIST" + if (item.channel.isNotEmpty()) "  ·  " + item.channel.uppercase() else ""
-			else -> item.channel.uppercase()
+			Kind.PLAYLIST -> "PLAYLIST"
+			Kind.LIVE -> "LIVE NOW"
+			Kind.SHORT -> "SHORT"
+			else -> ""
 		}
 		h.kind.visibility = if (h.kind.text.isNullOrEmpty()) View.GONE else View.VISIBLE
 		h.title.text = item.title
-		h.sub.text = if (item.kind == Kind.CHANNEL) item.channel else item.meta
+		h.channel.text = item.channel
+		h.channel.visibility = if (item.channel.isEmpty()) View.GONE else View.VISIBLE
+		h.sub.text = if (item.kind == Kind.CHANNEL) "" else item.meta
 		h.sub.visibility = if (h.sub.text.isNullOrEmpty()) View.GONE else View.VISIBLE
 		val center = if (round) Gravity.CENTER_HORIZONTAL else Gravity.START
 		h.kind.gravity = center
 		h.title.gravity = center
+		h.channel.gravity = center
 		h.sub.gravity = center
 		card.contentDescription = item.title
 

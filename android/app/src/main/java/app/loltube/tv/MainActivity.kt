@@ -86,8 +86,11 @@ class MainActivity : ComponentActivity() {
 	private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
 		if (now == null) return@OnGlobalFocusChangeListener
 		if (isIn(now, content)) page?.lastFocus = now
-		if (isIn(now, bar)) preview.stop()
+		if (!preview.isBox(now) && !isIn(now, content)) preview.stop()
 	}
+
+	/** Where the preview box is drawn (over the page). */
+	fun overlay(): FrameLayout = root
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -342,7 +345,7 @@ class MainActivity : ComponentActivity() {
 	}
 
 	private fun onBack() {
-		preview.stop()
+		if (preview.onBack()) return
 		val focus = currentFocus
 		if (focus != null && isIn(focus, content) && page?.onBack() == true) return
 		if (stack.size > 1) {
@@ -363,6 +366,7 @@ class MainActivity : ComponentActivity() {
 	}
 
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		if (preview.onKey(event)) return true
 		val focus = currentFocus
 		if (event.action == KeyEvent.ACTION_DOWN && focus != null) {
 			val inContent = isIn(focus, content)
@@ -444,12 +448,13 @@ class MainActivity : ComponentActivity() {
 		}
 	}
 
-	fun play(videoId: String, title: String = "", playlistId: String? = null, progress: Int = 0) {
+	fun play(videoId: String, title: String = "", playlistId: String? = null, progress: Int = 0, startMs: Long = 0L) {
 		preview.stop()
 		val i = Intent(this, PlayerActivity::class.java)
 			.putExtra(PlayerActivity.EXTRA_VIDEO, videoId)
 			.putExtra(PlayerActivity.EXTRA_TITLE, title)
 			.putExtra(PlayerActivity.EXTRA_PROGRESS, progress)
+			.putExtra(PlayerActivity.EXTRA_START_MS, startMs)
 		if (playlistId != null) i.putExtra(PlayerActivity.EXTRA_PLAYLIST, playlistId)
 		@Suppress("DEPRECATION")
 		startActivityForResult(i, REQUEST_PLAYER)

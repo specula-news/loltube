@@ -42,6 +42,7 @@ import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.SubtitleView
 import app.loltube.tv.ui.Cards
 import app.loltube.tv.ui.Images
 import app.loltube.tv.ui.MenuItem
@@ -95,6 +96,7 @@ class PlayerActivity : ComponentActivity() {
 	private lateinit var dislikeButton: ImageView
 	private lateinit var subscribeButton: ImageView
 	private lateinit var buttonLabel: TextView
+	private lateinit var subtitles: SubtitleView
 	private lateinit var metaView: TextView
 	private var details: app.loltube.tv.yt.VideoDetails? = null
 	private var qualityNote = ""
@@ -144,7 +146,7 @@ class PlayerActivity : ComponentActivity() {
 			finish()
 			return
 		}
-		load(videoId, 0L)
+		load(videoId, intent.getLongExtra(EXTRA_START_MS, 0L))
 		main.post(ticker)
 	}
 
@@ -177,10 +179,15 @@ class PlayerActivity : ComponentActivity() {
 			isFocusable = false
 		}
 		root.addView(playerView, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-		playerView.subtitleView?.let { sv ->
-			sv.setStyle(CaptionStyleCompat(Color.WHITE, 0x99000000.toInt(), Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_NONE, Color.BLACK, Theme.medium))
-			sv.setFractionalTextSize(0.0533f * prefs.captionSize / 100f)
+		// Subtitles: our own view, always centred at the bottom (YouTube's files place them at the left edge).
+		playerView.subtitleView?.visibility = View.GONE
+		subtitles = SubtitleView(this).apply {
+			setStyle(CaptionStyleCompat(Color.WHITE, 0xAA000000.toInt(), Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_NONE, Color.BLACK, Theme.medium))
+			setFractionalTextSize(0.0533f * prefs.captionSize / 100f)
+			setApplyEmbeddedStyles(false)
+			setBottomPaddingFraction(0.08f)
 		}
+		root.addView(subtitles, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 		spinner = ProgressBar(this).apply {
 			isIndeterminate = true
 			indeterminateTintList = android.content.res.ColorStateList.valueOf(Theme.ACCENT)
@@ -482,6 +489,19 @@ class PlayerActivity : ComponentActivity() {
 
 			override fun onIsPlayingChanged(isPlaying: Boolean) {
 				setPlayLabel(isPlaying)
+			}
+
+			override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+				subtitles.setCues(cueGroup.cues.map { cue ->
+					cue.buildUpon()
+						.setTextAlignment(android.text.Layout.Alignment.ALIGN_CENTER)
+						.setPosition(androidx.media3.common.text.Cue.DIMEN_UNSET)
+						.setPositionAnchor(androidx.media3.common.text.Cue.TYPE_UNSET)
+						.setLine(androidx.media3.common.text.Cue.DIMEN_UNSET, androidx.media3.common.text.Cue.TYPE_UNSET)
+						.setLineAnchor(androidx.media3.common.text.Cue.TYPE_UNSET)
+						.setSize(androidx.media3.common.text.Cue.DIMEN_UNSET)
+						.build()
+				})
 			}
 
 			override fun onPlayerError(error: PlaybackException) {
@@ -1175,6 +1195,7 @@ class PlayerActivity : ComponentActivity() {
 		const val EXTRA_TITLE = "title"
 		const val EXTRA_PLAYLIST = "playlist"
 		const val EXTRA_PROGRESS = "progress"
+		const val EXTRA_START_MS = "startMs"
 		const val RESULT_CHANNEL = "channel"
 		const val RESULT_CHANNEL_NAME = "channelName"
 		private const val CONTROLS_MS = 5000L

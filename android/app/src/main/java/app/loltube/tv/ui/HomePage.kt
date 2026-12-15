@@ -53,7 +53,9 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	private var loadingMore = false
 	protected var loaded = false
 
-	private class RowInfo(val shelf: Shelf, val strip: LinearLayout, val view: View)
+	private class RowInfo(val shelf: Shelf, val strip: LinearLayout, val view: View) {
+		var loading = false
+	}
 
 	private val rowInfos = ArrayList<RowInfo>()
 
@@ -97,6 +99,22 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 
 	override fun onHide() {
 		main.preview.stop()
+	}
+
+	/** LEFT / RIGHT at the start or end of a row stay in it (also while more cards are loading). */
+	override fun onKey(event: KeyEvent): Boolean {
+		val code = event.keyCode
+		if (code != KeyEvent.KEYCODE_DPAD_LEFT && code != KeyEvent.KEYCODE_DPAD_RIGHT) return false
+		val focus = main.currentFocus ?: return false
+		val strip = focus.parent as? LinearLayout ?: return false
+		val info = rowInfos.firstOrNull { it.strip === strip } ?: return false
+		val i = strip.indexOfChild(focus)
+		val next = if (code == KeyEvent.KEYCODE_DPAD_RIGHT) i + 1 else i - 1
+		if (next < 0 || next >= strip.childCount) {
+			if (code == KeyEvent.KEYCODE_DPAD_RIGHT) moreInRow(info)
+			return true
+		}
+		return false
 	}
 
 	/** Builds the rows from [feed]. */
@@ -146,8 +164,7 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	private fun addCard(info: RowInfo, item: Item) {
 		main.cards.addTo(strip = info.strip, item = item, onClick = { main.open(it) }, onLong = { main.itemMenu(it, rowExtras(info.shelf)) }) { focused, card ->
 			main.setBackdrop(focused)
-			val frameView = main.cards.frameOf(card)
-			if (frameView != null && focused.isVideo) main.preview.focus(focused.id, frameView, 1) { card.hasFocus() } else main.preview.stop()
+			main.preview.cardFocused(focused, card, info)
 			val index = info.strip.indexOfChild(card)
 			if (index >= info.strip.childCount - 4) moreInRow(info)
 			val rowIndex = rowInfos.indexOf(info)
@@ -156,9 +173,12 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	}
 
 	private fun moreInRow(info: RowInfo) {
+		if (info.loading) return
 		val token = info.shelf.continuation ?: return
 		info.shelf.continuation = null
-		main.background({ Parse.feed(InnerTube.more(token)) }, fail = {}) { feed ->
+		info.loading = true
+		main.background({ Parse.feed(InnerTube.more(token)) }, fail = { info.loading = false }) { feed ->
+			info.loading = false
 			val known = HashSet(info.shelf.items.map { it.id })
 			var items = feed.items().filter { known.add(it.id) }
 			if (main.prefs.hideShorts) items = items.filter { it.kind != Kind.SHORT }
@@ -360,9 +380,7 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 				val item = featured.getOrNull(index)
 				if (has && item != null) {
 					main.setBackdrop(item)
-					main.preview.focus(item.id, card, 1) { card.hasFocus() }
-				} else {
-					card.post { if (!card.hasFocus()) main.preview.leave(card) }
+					main.preview.cardFocused(item, b, "banner:$index", banner = card)
 				}
 				card.post { card.isSelected = card.hasFocus() }
 			}
@@ -397,9 +415,10 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 				width = Theme.dp(if (d == i) 16 else 7)
 			}
 		}
-		if (b.card.hasFocus()) {
+		val focused = main.currentFocus
+		if (b.card.hasFocus() && focused != null) {
 			main.setBackdrop(item)
-			main.preview.focus(item.id, b.card, 1) { b.card.hasFocus() }
+			main.preview.cardFocused(item, focused, "banner:$i", banner = b.card)
 		}
 	}
 
@@ -417,11 +436,11 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 
 	/** LEFT on Play / RIGHT on the last button move between the featured videos. */
 	override fun onKey(event: KeyEvent): Boolean {
-		val b = banner ?: return false
+		val b = banner ?: return super.onKey(event)
 		val count = featured.size
-		if (count < 2) return false
+		if (count < 2) return super.onKey(event)
 		val focused = main.currentFocus
-		val buttons = (b.play.parent as? ViewGroup) ?: return false
+		val buttons = (b.play.parent as? ViewGroup) ?: return super.onKey(event)
 		val last = buttons.getChildAt(buttons.childCount - 1)
 		return when {
 			event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && focused === last -> {
@@ -432,7 +451,7 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 				showFeatured((index - 1 + count) % count)
 				true
 			}
-			else -> false
+			else -> super.onKey(event)
 		}
 	}
 
