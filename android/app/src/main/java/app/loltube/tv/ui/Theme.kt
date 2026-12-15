@@ -20,8 +20,11 @@ object Theme {
 	const val SURFACE3 = 0xFF3B342A.toInt()
 	const val BORDER = 0xFF3B342A.toInt()
 	const val DIVIDER = 0xFF2E2820.toInt()
-	const val ACCENT = 0xFFF0A63A.toInt()
-	const val ACCENT_DIM = 0xFF382A18.toInt()
+	/** The accent colour (Settings › Colours & text); amber by default. */
+	var ACCENT = 0xFFF0A63A.toInt()
+		private set
+	var ACCENT_DIM = 0xFF382A18.toInt()
+		private set
 	/** Text on an amber background. */
 	const val ACCENT_DARK = 0xFF131110.toInt()
 	const val TEXT = 0xFFF5EDDD.toInt()
@@ -44,6 +47,36 @@ object Theme {
 		private set
 
 	private var density = 1f
+
+	/** Text size from Settings (1 = normal). */
+	var textScale = 1f
+		private set
+
+	/** Card corners and the selected card's ring, in dp. */
+	var cardRadius = 12
+		private set
+	var ringWidth = 4
+		private set
+
+	/** Reads the colours and sizes chosen in Settings. */
+	fun apply(prefs: app.loltube.tv.Prefs) {
+		val accent = app.loltube.tv.Prefs.ACCENTS.getOrNull(prefs.accent)?.second ?: 0xFFF0A63A.toInt()
+		ACCENT = accent
+		ACCENT_DIM = blend(accent, BG, 0.2f)
+		textScale = prefs.textScale.coerceIn(80, 150) / 100f
+		cardRadius = prefs.cardRadius.coerceIn(0, 24)
+		ringWidth = prefs.ringWidth.coerceIn(1, 8)
+	}
+
+	/** [a] over [b] at [amount] (0..1). */
+	private fun blend(a: Int, b: Int, amount: Float): Int {
+		fun ch(shift: Int): Int {
+			val x = (a shr shift) and 0xFF
+			val y = (b shr shift) and 0xFF
+			return (y + (x - y) * amount).toInt().coerceIn(0, 255)
+		}
+		return (0xFF shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
+	}
 
 	fun init(context: Context) {
 		density = context.resources.displayMetrics.density
@@ -114,14 +147,14 @@ object Theme {
 	fun primaryColors(): ColorStateList = ColorStateList.valueOf(ACCENT_DARK)
 
 	/** The ring around a selected card (Lolflix's card_focus). */
-	fun cardRing(): StateListDrawable = states3(rect(0, 12, HAIRLINE, 1), rect(0, 12, HAIRLINE, 1), rect(0, 12, ACCENT, 4))
+	fun cardRing(): StateListDrawable = states3(rect(0, cardRadius, HAIRLINE, 1), rect(0, cardRadius, HAIRLINE, 1), rect(0, cardRadius, ACCENT, ringWidth))
 
 	/** Lolflix's list rows (Settings, menus): plain, dim amber with an amber ring when selected. */
 	fun rowBackground(): StateListDrawable = states(rect(0, 12), rect(ACCENT_DIM, 12, ACCENT, 2))
 
 	fun rowColors(): ColorStateList = textColors(TEXT, ACCENT)
 
-	fun rowColors2(): ColorStateList = textColors(TEXT2, 0xCCF0A63A.toInt())
+	fun rowColors2(): ColorStateList = textColors(TEXT2, (ACCENT and 0x00FFFFFF) or (0xCC shl 24))
 
 	/** Panels and menus (Lolflix's bg_hud). */
 	fun hud(radiusDp: Int = 16): GradientDrawable = rect(HUD, radiusDp, BORDER, 1)
@@ -130,7 +163,7 @@ object Theme {
 		TextView(context).apply {
 			text = value
 			typeface = face
-			setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp)
+			setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp * textScale)
 			setTextColor(color)
 			includeFontPadding = false
 			if (lines > 0) {

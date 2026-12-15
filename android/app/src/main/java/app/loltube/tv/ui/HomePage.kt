@@ -117,6 +117,12 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		return false
 	}
 
+	override fun atLeftEdge(focus: View): Boolean {
+		val strip = focus.parent as? LinearLayout
+		if (strip != null && rowInfos.any { it.strip === strip }) return strip.indexOfChild(focus) == 0
+		return super.atLeftEdge(focus)
+	}
+
 	/** Builds the rows from [feed]. */
 	protected fun show(feed: Feed, order: Boolean) {
 		rows.removeAllViews()
@@ -307,7 +313,12 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 	private fun buildBanner() {
 		val metrics = main.resources.displayMetrics
 		val screenDp = metrics.heightPixels / metrics.density
-		val height = Theme.dp((screenDp * 0.6f).toInt().coerceIn(260, 470))
+		val factor = when (main.prefs.bannerSize) {
+			0 -> 0.45f
+			2 -> 0.75f
+			else -> 0.6f
+		}
+		val height = Theme.dp((screenDp * factor).toInt().coerceIn(200, 600))
 		val card = FrameLayout(main).apply {
 			background = Theme.rect(Theme.SURFACE2, 22)
 			outlineProvider = object : ViewOutlineProvider() {
@@ -431,10 +442,16 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 	private fun scheduleTurn() {
 		val b = banner ?: return
 		b.card.removeCallbacks(turn)
-		if (featured.size > 1) b.card.postDelayed(turn, TURN_MS)
+		val seconds = main.prefs.bannerSeconds
+		if (featured.size > 1 && seconds > 0) b.card.postDelayed(turn, seconds * 1000L)
 	}
 
 	/** LEFT on Play / RIGHT on the last button move between the featured videos. */
+	override fun atLeftEdge(focus: View): Boolean {
+		if (focus === banner?.play) return true
+		return super.atLeftEdge(focus)
+	}
+
 	override fun onKey(event: KeyEvent): Boolean {
 		val b = banner ?: return super.onKey(event)
 		val count = featured.size
@@ -490,8 +507,6 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 	}
 
 	companion object {
-		private const val TURN_MS = 10_000L
-
 		/** The row titles Home showed last (Settings › Home rows). */
 		var knownRows: List<String> = emptyList()
 	}

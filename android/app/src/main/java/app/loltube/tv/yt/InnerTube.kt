@@ -56,6 +56,13 @@ object InnerTube {
 		throw IOException("YouTube didn't accept the sign-in")
 	}
 
+	/** A visitor id for the stream requests (YouTube asks "are you a bot?" without one). */
+	fun ensureVisitor() {
+		if (visitorData != null) return
+		val body = JSONObject().put("browseId", "FEwhat_to_watch")
+		post("browse", body, auth = false)
+	}
+
 	fun browse(browseId: String, params: String? = null): JSONObject {
 		val body = JSONObject().put("browseId", browseId)
 		if (!params.isNullOrEmpty()) body.put("params", params)

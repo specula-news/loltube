@@ -128,6 +128,94 @@ class Prefs(context: Context) {
 		get() = bool("hideShorts", false)
 		set(v) = putBool("hideShorts", v)
 
+	// ── Look: colours, sizes, where things are ──
+	/** Accent colour: index into [ACCENTS]. */
+	var accent: Int
+		get() = int("accent", 0)
+		set(v) = putInt("accent", v)
+
+	/** Text size in percent. */
+	var textScale: Int
+		get() = int("textScale", 100)
+		set(v) = putInt("textScale", v)
+
+	/** Card corner rounding in dp. */
+	var cardRadius: Int
+		get() = int("cardRadius", 12)
+		set(v) = putInt("cardRadius", v)
+
+	/** The ring around the selected card, in dp. */
+	var ringWidth: Int
+		get() = int("ringWidth", 4)
+		set(v) = putInt("ringWidth", v)
+
+	/** "on": the title written on the picture (Lolflix); "under": below the picture. */
+	var cardText: String
+		get() = str("cardText", "on")
+		set(v) = putStr("cardText", v)
+
+	var cardChannel: Boolean
+		get() = bool("cardChannel", true)
+		set(v) = putBool("cardChannel", v)
+
+	/** Views and when it was uploaded. */
+	var cardInfo: Boolean
+		get() = bool("cardInfo", true)
+		set(v) = putBool("cardInfo", v)
+
+	var cardDuration: Boolean
+		get() = bool("cardDuration", true)
+		set(v) = putBool("cardDuration", v)
+
+	/** Space between rows: 0 compact, 1 normal, 2 roomy. */
+	var rowSpacing: Int
+		get() = int("rowSpacing", 1)
+		set(v) = putInt("rowSpacing", v)
+
+	/** Home banner height: 0 small, 1 medium, 2 large. */
+	var bannerSize: Int
+		get() = int("bannerSize", 1)
+		set(v) = putInt("bannerSize", v)
+
+	/** Seconds before the banner shows the next video (0 = it doesn't turn by itself). */
+	var bannerSeconds: Int
+		get() = int("bannerSeconds", 10)
+		set(v) = putInt("bannerSeconds", v)
+
+	/** The selected video's picture faded behind the pages. */
+	var backdrop: Boolean
+		get() = bool("backdrop", true)
+		set(v) = putBool("backdrop", v)
+
+	/** How strongly, in percent. */
+	var backdropStrength: Int
+		get() = int("backdropStrength", 42)
+		set(v) = putInt("backdropStrength", v)
+
+	/** "top" (Lolflix's buttons on top) or "left" (a sidebar). */
+	var navPosition: String
+		get() = str("navPosition", "top")
+		set(v) = putStr("navPosition", v)
+
+	/** Names next to the menu icons. */
+	var navLabels: Boolean
+		get() = bool("navLabels", true)
+		set(v) = putBool("navLabels", v)
+
+	/** The pages in the menu, in this order (Search and Settings are always there). */
+	var navOrder: List<String>
+		get() = list("navOrder").ifEmpty { listOf("home", "subscriptions", "newest", "library") }
+		set(v) = putList("navOrder", v)
+
+	var navHidden: List<String>
+		get() = list("navHidden")
+		set(v) = putList("navHidden", v)
+
+	/** Preview box size: 0 small, 1 medium, 2 large. */
+	var previewSize: Int
+		get() = int("previewSize", 1)
+		set(v) = putInt("previewSize", v)
+
 	/** Home rows you moved, by title (first = top). */
 	var rowOrder: List<String>
 		get() = list("rowOrder")
@@ -186,5 +274,21 @@ class Prefs(context: Context) {
 		val PLAYBACK_KEYS = listOf("maxHeight", "codec", "keepQuality", "hdr", "speed", "captions", "captionLang", "captionSize", "autoplay", "autoplaySeconds", "seekSeconds")
 		val SB_KEYS = listOf("sponsorBlock", "sbToast", "deArrow") + SB_DEFAULTS.keys.map { "sb_$it" }
 		val LOOK_KEYS = listOf("cardSize", "focusZoom", "showClock", "hideShorts", "rowOrder", "hiddenRows", "startPage", "previews", "previewDelay", "previewSound", "hero")
+
+		/** Accent colours: name to colour. */
+		val ACCENTS = listOf(
+			"Lolish amber" to 0xFFF0A63A.toInt(),
+			"Orange" to 0xFFFF8A3D.toInt(),
+			"Red" to 0xFFFF6B6B.toInt(),
+			"Pink" to 0xFFFF7AB6.toInt(),
+			"Purple" to 0xFFB794F6.toInt(),
+			"Blue" to 0xFF6CB4FF.toInt(),
+			"Teal" to 0xFF4FD1C5.toInt(),
+			"Green" to 0xFF8ED3A2.toInt(),
+			"White" to 0xFFF5EDDD.toInt(),
+		)
+		val STYLE_KEYS = listOf("accent", "textScale", "cardSize", "cardRadius", "ringWidth", "focusZoom", "cardText", "cardChannel", "cardInfo", "cardDuration", "rowSpacing", "hideShorts")
+		val LAYOUT_KEYS = listOf("navPosition", "navLabels", "navOrder", "navHidden", "showClock", "backdrop", "backdropStrength", "startPage")
+		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "rowOrder", "hiddenRows")
 	}
 }

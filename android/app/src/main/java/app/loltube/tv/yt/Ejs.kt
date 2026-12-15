@@ -1,0 +1,230 @@
+package app.loltube.tv.yt
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Answers YouTube's player challenges ("n" in every stream address, and the signature when there is one) the way
+ * yt-dlp does: with yt-dlp's own solver (assets/ejs, public domain) run on YouTube's current player script, here in
+ * a hidden WebView. Without this, YouTube's TV streams don't play; with it they play like in YouTube's own app.
+ */
+object Ejs {
+	private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
+	@Volatile private var playerId: String? = null
+	@Volatile private var playerCheckedAt = 0L
+	@Volatile var sts: Int = 0
+		private set
+	@Volatile private var preprocessed: String? = null
+	private val cache = HashMap<String, String>()
+	private val lock = Any()
+
+	@SuppressLint("StaticFieldLeak")
+	private var webView: WebView? = null
+	private var scriptsLoaded = false
+	private val main = Handler(Looper.getMainLooper())
+
+	/** The current player's id and signature timestamp; downloads the player when it changed. Background thread. */
+	fun ensurePlayer(context: Context) {
+		synchronized(lock) {
+			val now = System.currentTimeMillis()
+			if (playerId != null && sts > 0 && now - playerCheckedAt < 6 * 3600 * 1000L) return
+			val id = findPlayerId() ?: playerId ?: throw IOException("Couldn't find YouTube's player")
+			playerCheckedAt = now
+			if (id == playerId && sts > 0) return
+			val dir = File(context.cacheDir, "ejs").apply { mkdirs() }
+			val js = File(dir, "player-$id.js")
+			val text = if (js.exists() && js.length() > 100_000) js.readText() else {
+				val a = Http.get("https://www.youtube.com/s/player/$id/player_ias.vflset/en_US/base.js", mapOf("User-Agent" to UA), 30_000)
+				if (!a.ok || a.body.length < 100_000) throw IOException("Couldn't download YouTube's player (HTTP ${a.code})")
+				dir.listFiles()?.forEach { if (it.name.startsWith("player-")) it.delete() }
+				js.writeText(a.body)
+				a.body
+			}
+			val stamp = Regex("(?:signatureTimestamp|sts)\\s*[=:]\\s*(\\d{5})").find(text)?.groupValues?.get(1)?.toIntOrNull()
+				?: throw IOException("YouTube's player has no signature timestamp")
+			val pre = File(dir, "pre-$id.js")
+			preprocessed = if (pre.exists()) pre.readText() else null
+			cache.clear()
+			playerId = id
+			sts = stamp
+		}
+	}
+
+	private fun findPlayerId(): String? {
+		try {
+			val api = Http.get("https://www.youtube.com/iframe_api", mapOf("User-Agent" to UA), 12_000).body
+			Regex("player\\\\?/([0-9a-fA-F]{8})\\\\?/").find(api)?.groupValues?.get(1)?.let { return it }
+		} catch (e: Exception) {
+			// the embed page below
+		}
+		return try {
+			val html = Http.get("https://www.youtube.com/embed/dQw4w9WgXcQ", mapOf("User-Agent" to UA), 12_000).body
+			Regex("/s/player/([0-9a-fA-F]{8})/").find(html)?.groupValues?.get(1)
+		} catch (e: Exception) {
+			null
+		}
+	}
+
+	/**
+	 * Solves [n] and [sig] challenges with the current player. Returns (n answers, signature answers).
+	 * Background thread; throws when the solver can't.
+	 */
+	fun solve(context: Context, n: Collection<String>, sig: Collection<String>): Pair<Map<String, String>, Map<String, String>> = synchronized(lock) {
+		solveLocked(context, n, sig)
+	}
+
+	private fun solveLocked(context: Context, n: Collection<String>, sig: Collection<String>): Pair<Map<String, String>, Map<String, String>> {
+		ensurePlayer(context)
+		val nOut = HashMap<String, String>()
+		val sigOut = HashMap<String, String>()
+		val nTodo = ArrayList<String>()
+		val sigTodo = ArrayList<String>()
+		for (c in n.distinct()) {
+			val known = cache["n:$c"]
+			if (known != null) nOut[c] = known else nTodo.add(c)
+		}
+		for (c in sig.distinct()) {
+			val known = cache["s:$c"]
+			if (known != null) sigOut[c] = known else sigTodo.add(c)
+		}
+		if (nTodo.isEmpty() && sigTodo.isEmpty()) return nOut to sigOut
+
+		val requests = JSONArray()
+		if (nTodo.isNotEmpty()) requests.put(JSONObject().put("type", "n").put("challenges", JSONArray(nTodo)))
+		if (sigTodo.isNotEmpty()) requests.put(JSONObject().put("type", "sig").put("challenges", JSONArray(sigTodo)))
+		val id = playerId ?: throw IOException("No player")
+		val pre = preprocessed
+		val input = if (pre != null) {
+			JSONObject().put("type", "preprocessed").put("preprocessed_player", pre).put("requests", requests)
+		} else {
+			val js = File(File(context.cacheDir, "ejs"), "player-$id.js").readText()
+			JSONObject().put("type", "player").put("player", js).put("requests", requests).put("output_preprocessed", true)
+		}
+		val output = run(context, input.toString())
+		if (output.optString("type") != "result") throw IOException("Solver: ${output.optString("error").take(200)}")
+		output.optString("preprocessed_player").takeIf { it.isNotEmpty() }?.let { p ->
+			preprocessed = p
+			try {
+				File(File(context.cacheDir, "ejs"), "pre-$id.js").writeText(p)
+			} catch (e: Exception) {
+				// it's only kept to be quicker next time
+			}
+		}
+		val responses = output.optJSONArray("responses") ?: JSONArray()
+		var index = 0
+		for ((type, todo) in listOf("n" to nTodo, "sig" to sigTodo)) {
+			if (todo.isEmpty()) continue
+			val r = responses.optJSONObject(index++) ?: continue
+			if (r.optString("type") != "result") throw IOException("Solver ($type): ${r.optString("error").take(200)}")
+			val data = r.optJSONObject("data") ?: continue
+			for (c in todo) {
+				val v = data.optString(c)
+				if (v.isEmpty()) continue
+				if (type == "n") nOut[c] = v else sigOut[c] = v
+				cache[(if (type == "n") "n:" else "s:") + c] = v
+			}
+		}
+		return nOut to sigOut
+	}
+
+	/** One solver run: its input, and the answer when it comes. */
+	private class Call(val input: String) {
+		@Volatile var result: String? = null
+		@Volatile var error: String? = null
+		val done = CountDownLatch(1)
+	}
+
+	/** What the solver page calls; one object for the WebView's whole life (a new one would need a reload). */
+	private object Bridge {
+		@Volatile var call: Call? = null
+
+		@JavascriptInterface
+		fun input(): String = call?.input ?: ""
+
+		@JavascriptInterface
+		fun done(json: String) {
+			call?.let {
+				it.result = json
+				it.done.countDown()
+			}
+		}
+
+		@JavascriptInterface
+		fun fail(message: String) {
+			call?.let {
+				it.error = message
+				it.done.countDown()
+			}
+		}
+	}
+
+	/** Runs the solver on [input] in the hidden WebView. Background thread. */
+	@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
+	private fun run(context: Context, input: String): JSONObject {
+		val call = Call(input)
+		Bridge.call = call
+		val lib = context.assets.open("ejs/lib.min.js").bufferedReader().use { it.readText() }
+		val core = context.assets.open("ejs/core.min.js").bufferedReader().use { it.readText() }
+		main.post {
+			try {
+				val start = { wv: WebView ->
+					val load = if (scriptsLoaded) "" else
+						"if (typeof structuredClone === 'undefined') { window.structuredClone = function (v) { return JSON.parse(JSON.stringify(v)); }; }\n" +
+							lib + "\nwindow.lib = lib;\n" +
+							"window.require = function (n) { var r = (window.lib.lib || window.lib)[n]; if (!r) { throw 'Missing library: ' + n; } return r; };\n" +
+							core + "\nwindow.jsc = jsc;\n"
+					scriptsLoaded = true
+					// The same call yt-dlp makes: jsc.default(input) gives the answers (possibly as a promise).
+					wv.evaluateJavascript(
+						load + "(function () { try { var f = window.jsc.default || window.jsc; " +
+							"Promise.resolve(f(JSON.parse(EjsBridge.input()))).then(function (out) { EjsBridge.done(JSON.stringify(out)); }, " +
+							"function (e) { EjsBridge.fail(String((e && e.stack) || e)); }); } " +
+							"catch (e) { EjsBridge.fail(String((e && e.stack) || e)); } })();",
+						null,
+					)
+				}
+				val existing = webView
+				if (existing != null) {
+					start(existing)
+				} else {
+					val wv = WebView(context.applicationContext)
+					wv.settings.javaScriptEnabled = true
+					wv.addJavascriptInterface(Bridge, "EjsBridge")
+					wv.webViewClient = object : android.webkit.WebViewClient() {
+						override fun onPageFinished(view: WebView, url: String) {
+							view.webViewClient = android.webkit.WebViewClient()
+							webView = view
+							start(view)
+						}
+					}
+					scriptsLoaded = false
+					// A page has to be loaded before the bridge object is visible to scripts.
+					wv.loadDataWithBaseURL("https://localhost/", "<html><body></body></html>", "text/html", "utf-8", null)
+				}
+			} catch (e: Exception) {
+				Bridge.fail(e.toString())
+			}
+		}
+		if (!call.done.await(60, TimeUnit.SECONDS)) {
+			main.post {
+				webView?.destroy()
+				webView = null
+				scriptsLoaded = false
+			}
+			throw IOException("The solver took too long")
+		}
+		call.error?.let { throw IOException("Solver: ${it.take(300)}") }
+		return JSONObject(call.result ?: throw IOException("Solver gave nothing"))
+	}
+}

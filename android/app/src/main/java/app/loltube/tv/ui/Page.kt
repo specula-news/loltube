@@ -45,6 +45,18 @@ abstract class Page(val main: MainActivity) {
 
 	/** A key press while the page has the selection, before normal moving. True = handled. */
 	open fun onKey(event: KeyEvent): Boolean = false
+
+	/** With the menu on the left: true when LEFT from [focus] should go to the menu. */
+	open fun atLeftEdge(focus: View): Boolean {
+		val next = focus.focusSearch(View.FOCUS_LEFT) ?: return true
+		if (next === focus) return true
+		var v: Any? = next
+		while (v is View) {
+			if (v === view) return false
+			v = v.parent
+		}
+		return true
+	}
 }
 
 /** "Loading…", "Nothing here" with a button, or the content: one of them at a time. */

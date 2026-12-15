@@ -35,6 +35,12 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 
 	val zoom: Float get() = prefs.focusZoom.coerceIn(100, 130) / 100f
 
+	/** Titles below the picture instead of on it (Settings › Cards). */
+	val under: Boolean get() = prefs.cardText == "under"
+
+	/** A card's height for its layout: the picture, plus the text when it sits below. */
+	fun heightFor(width: Int): Int = if (under) ViewGroup.LayoutParams.WRAP_CONTENT else width * 9 / 16
+
 	private class Holder(
 		val frame: FrameLayout,
 		val image: ImageView,
@@ -63,15 +69,16 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 			isClickable = true
 			clipChildren = false
 			clipToPadding = false
-			layoutParams = ViewGroup.MarginLayoutParams(width, height)
+			layoutParams = ViewGroup.MarginLayoutParams(width, heightFor(width))
 		}
+		val radius = Theme.cardRadius
 		val frame = FrameLayout(context).apply {
-			background = Theme.rect(Theme.SURFACE2, 12)
+			background = Theme.rect(Theme.SURFACE2, radius)
 			foreground = Theme.cardRing()
 			isDuplicateParentStateEnabled = true
 			outlineProvider = object : ViewOutlineProvider() {
 				override fun getOutline(view: View, outline: Outline) {
-					outline.setRoundRect(0, 0, view.width, view.height, Theme.dpf(12f))
+					outline.setRoundRect(0, 0, view.width, view.height, Theme.dpf(radius.toFloat()))
 				}
 			}
 			clipToOutline = true
@@ -81,23 +88,24 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 		val fade = View(context).apply {
 			background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xF2000000.toInt(), 0x8C000000.toInt(), 0x00000000))
 		}
-		frame.addView(fade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (height * 0.78f).toInt(), Gravity.BOTTOM))
+		val onPicture = !under
+		if (onPicture) frame.addView(fade, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (height * 0.78f).toInt(), Gravity.BOTTOM))
 		val box = LinearLayout(context).apply {
 			orientation = LinearLayout.VERTICAL
-			setPadding(Theme.dp(12), 0, Theme.dp(12), Theme.dp(15))
+			if (onPicture) setPadding(Theme.dp(12), 0, Theme.dp(12), Theme.dp(15)) else setPadding(Theme.dp(2), Theme.dp(9), Theme.dp(2), 0)
 		}
 		val kind = Theme.text(context, "", 9.5f, Theme.ACCENT, Theme.bold).apply { letterSpacing = 0.12f }
 		box.addView(kind)
-		val title = Theme.text(context, "", 15f, 0xFFFFFFFF.toInt(), Theme.bold, lines = 2).apply {
+		val title = Theme.text(context, "", 15f, if (onPicture) 0xFFFFFFFF.toInt() else Theme.TEXT, Theme.bold, lines = 2).apply {
 			setLineSpacing(0f, 1.05f)
 			setPadding(0, Theme.dp(3), 0, 0)
 		}
 		box.addView(title)
-		val channel = Theme.text(context, "", 12.5f, 0xF0F5EDDD.toInt(), Theme.medium).apply { setPadding(0, Theme.dp(4), 0, 0) }
+		val channel = Theme.text(context, "", 12.5f, if (onPicture) 0xF0F5EDDD.toInt() else Theme.TEXT2, Theme.medium).apply { setPadding(0, Theme.dp(4), 0, 0) }
 		box.addView(channel)
-		val sub = Theme.text(context, "", 12f, 0xCCFFFFFF.toInt()).apply { setPadding(0, Theme.dp(2), 0, 0) }
+		val sub = Theme.text(context, "", 12f, if (onPicture) 0xCCFFFFFF.toInt() else Theme.TEXT3).apply { setPadding(0, Theme.dp(2), 0, 0) }
 		box.addView(sub)
-		frame.addView(box, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
+		if (onPicture) frame.addView(box, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
 		val duration = Theme.text(context, "", 11.5f, Theme.TEXT, Theme.bold).apply {
 			background = Theme.rect(Theme.TAG, 7)
 			setPadding(Theme.dp(7), Theme.dp(3), Theme.dp(7), Theme.dp(3))
@@ -121,6 +129,7 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 			setMargins(Theme.dp(10), 0, 0, Theme.dp(7))
 		})
 		card.addView(frame, LinearLayout.LayoutParams(width, height))
+		if (!onPicture) card.addView(box, LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT))
 		card.tag = Holder(frame, image, duration, badge, progress, track, kind, title, channel, sub, width)
 		Theme.zoomOnFocus(card, zoom)
 		return card
@@ -168,7 +177,7 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 				h.duration.text = "SHORT"
 				h.duration.visibility = View.VISIBLE
 			}
-			else -> if (item.duration.isNotEmpty()) {
+			else -> if (item.duration.isNotEmpty() && prefs.cardDuration) {
 				h.duration.text = item.duration
 				h.duration.visibility = View.VISIBLE
 			}
@@ -194,8 +203,8 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 		h.kind.visibility = if (h.kind.text.isNullOrEmpty()) View.GONE else View.VISIBLE
 		h.title.text = item.title
 		h.channel.text = item.channel
-		h.channel.visibility = if (item.channel.isEmpty()) View.GONE else View.VISIBLE
-		h.sub.text = if (item.kind == Kind.CHANNEL) "" else item.meta
+		h.channel.visibility = if (item.channel.isEmpty() || (!prefs.cardChannel && item.kind != Kind.CHANNEL)) View.GONE else View.VISIBLE
+		h.sub.text = if (item.kind == Kind.CHANNEL || !prefs.cardInfo) "" else item.meta
 		h.sub.visibility = if (h.sub.text.isNullOrEmpty()) View.GONE else View.VISIBLE
 		val center = if (round) Gravity.CENTER_HORIZONTAL else Gravity.START
 		h.kind.gravity = center
@@ -226,7 +235,7 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 			orientation = LinearLayout.VERTICAL
 			clipChildren = false
 			clipToPadding = false
-			setPadding(0, Theme.dp(18), 0, 0)
+			setPadding(0, Theme.dp(when (prefs.rowSpacing) { 0 -> 6; 2 -> 32; else -> 18 }), 0, 0)
 		}
 		if (title.isNotBlank()) row.addView(heading(context, title))
 		val scroller = HorizontalScrollView(context).apply {
@@ -241,7 +250,8 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 			orientation = LinearLayout.HORIZONTAL
 			clipChildren = false
 			clipToPadding = false
-			setPadding(Theme.dp(8), Theme.dp(18), Theme.dp(60), Theme.dp(18))
+			val v = when (prefs.rowSpacing) { 0 -> 12; 2 -> 22; else -> 18 }
+			setPadding(Theme.dp(8), Theme.dp(v), Theme.dp(60), Theme.dp(v))
 		}
 		scroller.addView(strip)
 		row.addView(scroller)
@@ -258,7 +268,7 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 			true
 		}
 		Theme.zoomOnFocus(card, zoom) { has -> if (has) onFocus?.invoke(item, card) }
-		val lp = LinearLayout.LayoutParams(cardWidth, cardWidth * 9 / 16)
+		val lp = LinearLayout.LayoutParams(cardWidth, heightFor(cardWidth))
 		lp.rightMargin = Theme.dp(22)
 		strip.addView(card, lp)
 		return card
@@ -282,6 +292,19 @@ class CardAdapter(
 	/** The selected card and its view (backdrop, previews). */
 	var onCardFocus: ((Item, View) -> Unit)? = null
 
+	/** A last card after everything, like "Refresh" at the end of Newest uploads. */
+	var footer: Pair<String, () -> Unit>? = null
+
+	private val showsFooter: Boolean get() = footer != null && !hasMore && items.isNotEmpty()
+
+	/** The list ended (no more to load): shows the footer card. */
+	fun ended() {
+		if (hasMore) {
+			hasMore = false
+			if (showsFooter) notifyItemInserted(items.size)
+		}
+	}
+
 	fun replace(list: List<Item>) {
 		items.clear()
 		items.addAll(list)
@@ -297,17 +320,55 @@ class CardAdapter(
 		notifyItemRangeInserted(start, add.size)
 	}
 
+	override fun getItemViewType(position: Int): Int = if (position >= items.size) 1 else 0
+
 	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+		if (viewType == 1) {
+			val box = LinearLayout(parent.context).apply {
+				orientation = LinearLayout.VERTICAL
+				gravity = Gravity.CENTER
+				isFocusable = true
+				isClickable = true
+				background = Theme.states3(
+					Theme.rect(Theme.SURFACE, Theme.cardRadius, Theme.BORDER, 1),
+					Theme.rect(Theme.SURFACE, Theme.cardRadius, Theme.BORDER, 1),
+					Theme.rect(Theme.ACCENT_DIM, Theme.cardRadius, Theme.ACCENT, Theme.ringWidth),
+				)
+			}
+			box.addView(ImageView(parent.context).apply {
+				setImageResource(app.loltube.tv.R.drawable.ic_refresh)
+				imageTintList = Theme.navColors()
+				isDuplicateParentStateEnabled = true
+			}, LinearLayout.LayoutParams(Theme.dp(34), Theme.dp(34)))
+			box.addView(Theme.text(parent.context, "", 16f, Theme.TEXT, Theme.bold, lines = 2).apply {
+				setTextColor(Theme.rowColors())
+				isDuplicateParentStateEnabled = true
+				gravity = Gravity.CENTER
+				setPadding(Theme.dp(10), Theme.dp(10), Theme.dp(10), 0)
+				tag = "footer"
+			})
+			box.layoutParams = RecyclerView.LayoutParams(width, width * 9 / 16).apply {
+				setMargins(Theme.dp(11), Theme.dp(14), Theme.dp(11), Theme.dp(14))
+			}
+			Theme.zoomOnFocus(box, cards.zoom)
+			return VH(box)
+		}
 		val card = cards.create(width)
-		card.layoutParams = RecyclerView.LayoutParams(width, width * 9 / 16).apply {
+		card.layoutParams = RecyclerView.LayoutParams(width, cards.heightFor(width)).apply {
 			setMargins(Theme.dp(11), Theme.dp(14), Theme.dp(11), Theme.dp(14))
 		}
 		return VH(card)
 	}
 
-	override fun getItemCount(): Int = items.size
+	override fun getItemCount(): Int = items.size + if (showsFooter) 1 else 0
 
 	override fun onBindViewHolder(holder: VH, position: Int) {
+		if (position >= items.size) {
+			val f = footer ?: return
+			holder.itemView.findViewWithTag<TextView>("footer")?.text = f.first
+			holder.itemView.setOnClickListener { f.second() }
+			return
+		}
 		val item = items[position]
 		cards.bind(holder.itemView, item)
 		holder.itemView.setOnClickListener { onClick(item) }

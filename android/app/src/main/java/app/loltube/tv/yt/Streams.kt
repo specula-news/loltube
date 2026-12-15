@@ -28,8 +28,16 @@ class Format(
 	val label: String,
 	val sampleRate: Int,
 	val channels: Int,
+	/** A signature to solve ("s") and where it goes ("sp"), for streams YouTube hands out locked. */
+	val sigS: String? = null,
+	val sigSp: String? = null,
 ) {
 	val isVideo: Boolean get() = mime.startsWith("video/")
+
+	fun withUrl(u: String): Format = Format(
+		itag, u, mime, codecs, width, height, fps, bitrate, initStart, initEnd, indexStart, indexEnd, durationMs,
+		audioTrackId, audioTrackName, audioDefault, hdr, label, sampleRate, channels,
+	)
 
 	/** av01, vp09, avc1, hev1, opus, mp4a */
 	val family: String
@@ -67,6 +75,9 @@ class StreamInfo(
 	val client: Client,
 ) {
 	val durationMs: Long get() = audios.firstOrNull { it.durationMs > 0 }?.durationMs ?: (lengthSec * 1000)
+
+	fun withFormats(v: List<Format>, a: List<Format>): StreamInfo =
+		StreamInfo(videoId, title, author, channelId, description, lengthSec, viewCount, isLive, hlsUrl, v, a, captions, storyboard, client)
 }
 
 /**
@@ -74,6 +85,10 @@ class StreamInfo(
  * addresses up to 4K and 8K. They play in Loltube's own player with the TV's video chip, not in a web page.
  */
 object Streams {
+	/** YouTube's simple TV app: needs the player challenges answered (see [Ejs]), then streams whole videos. */
+	val TV_SIMPLY = Client("TVHTML5_SIMPLY", "1.0", "75", InnerTube.TV_UA, emptyMap())
+
+	/** The phone apps: no challenges, but YouTube now stops their streams after about a minute. */
 	val ANDROID = Client(
 		"ANDROID", "20.10.38", "3", "com.google.android.youtube/20.10.38 (Linux; U; Android 11) gzip",
 		mapOf("androidSdkVersion" to 30, "osName" to "Android", "osVersion" to "11"),
@@ -91,6 +106,12 @@ object Streams {
 	/** The last answers' problems, for reports. */
 	@Volatile var lastProblems: String = ""
 
+	private lateinit var appContext: android.content.Context
+
+	fun init(context: android.content.Context) {
+		appContext = context.applicationContext
+	}
+
 	private fun request(client: Client, videoId: String): JSONObject {
 		val c = JSONObject()
 			.put("clientName", client.name)
@@ -104,6 +125,9 @@ object Streams {
 			.put("videoId", videoId)
 			.put("contentCheckOk", true)
 			.put("racyCheckOk", true)
+		if (client === TV_SIMPLY) {
+			body.put("playbackContext", JSONObject().put("contentPlaybackContext", JSONObject().put("signatureTimestamp", Ejs.sts).put("html5Preference", "HTML5_PREF_WANTS")))
+		}
 		val headers = mapOf(
 			"User-Agent" to client.userAgent,
 			"X-Youtube-Client-Name" to client.id,
@@ -115,12 +139,23 @@ object Streams {
 		return answer.json()
 	}
 
-	/** Streams for [videoId]; throws with YouTube's reason when no app gets any. Background thread. */
-	fun load(videoId: String): StreamInfo {
+	/**
+	 * Streams for [videoId], asked as YouTube's TV app first (challenges answered by [Ejs]), then as the phone apps.
+	 * [exclude]: apps whose streams already failed for this video. Throws with YouTube's reason when none gets any.
+	 * Background thread.
+	 */
+	fun load(videoId: String, exclude: Set<String> = emptySet()): StreamInfo {
 		val problems = ArrayList<String>()
 		var firstReason: String? = null
-		for (client in listOf(ANDROID, IOS, ANDROID_VR)) {
+		try {
+			InnerTube.ensureVisitor()
+		} catch (e: Exception) {
+			problems.add("visitor: ${e.message}")
+		}
+		for (client in listOf(TV_SIMPLY, ANDROID, IOS, ANDROID_VR)) {
+			if (client.name in exclude) continue
 			try {
+				if (client === TV_SIMPLY) Ejs.ensurePlayer(appContext)
 				val j = request(client, videoId)
 				val ps = j.optJSONObject("playabilityStatus")
 				val status = ps?.optString("status").orEmpty()
@@ -130,7 +165,15 @@ object Streams {
 					problems.add("${client.name}: $reason")
 					continue
 				}
-				val info = parse(j, videoId, client)
+				var info = parse(j, videoId, client)
+				if (client === TV_SIMPLY) {
+					// Live streams play fine from the phone clients, as before.
+					if (info.isLive) {
+						problems.add("${client.name}: live, the next client plays it")
+						continue
+					}
+					info = unlock(info)
+				}
 				if (info.isLive && info.hlsUrl == null) {
 					problems.add("${client.name}: live without HLS")
 					continue
@@ -149,6 +192,34 @@ object Streams {
 		throw IOException(firstReason ?: "YouTube gave no streams for this video")
 	}
 
+	private val N_PARAM = Regex("([?&])n=([^&]*)")
+
+	/** Answers the "n" (and signature) challenges of every stream address. */
+	private fun unlock(info: StreamInfo): StreamInfo {
+		val all = info.videos + info.audios
+		val ns = all.mapNotNull { f -> N_PARAM.find(f.url)?.groupValues?.get(2)?.let { Uri.decode(it) } }
+		val sigs = all.mapNotNull { it.sigS }
+		val (nMap, sMap) = Ejs.solve(appContext, ns, sigs)
+		fun fix(f: Format): Format? {
+			var u = f.url
+			val m = N_PARAM.find(u)
+			if (m != null) {
+				val solved = nMap[Uri.decode(m.groupValues[2])] ?: return null
+				u = u.replaceRange(m.range, m.groupValues[1] + "n=" + Uri.encode(solved))
+			}
+			val s = f.sigS
+			if (s != null) {
+				val solvedSig = sMap[s] ?: return null
+				u += "&" + (f.sigSp ?: "signature") + "=" + Uri.encode(solvedSig)
+			}
+			return f.withUrl(u)
+		}
+		val v = info.videos.mapNotNull { fix(it) }
+		val a = info.audios.mapNotNull { fix(it) }
+		if (v.isEmpty() || a.isEmpty()) throw IOException("The player challenges weren't answered")
+		return info.withFormats(v, a)
+	}
+
 	private fun range(o: JSONObject?): Pair<Long, Long>? {
 		if (o == null) return null
 		val s = o.optString("start").toLongOrNull() ?: return null
@@ -164,8 +235,18 @@ object Streams {
 		val af = sd?.optJSONArray("adaptiveFormats")
 		if (af != null) for (i in 0 until af.length()) {
 			val f = af.optJSONObject(i) ?: continue
-			val url = f.optString("url")
-			if (url.isEmpty()) continue
+			var url = f.optString("url")
+			var sigS: String? = null
+			var sigSp: String? = null
+			if (url.isEmpty()) {
+				val cipher = f.optString("signatureCipher").ifEmpty { f.optString("cipher") }
+				if (cipher.isEmpty()) continue
+				val q = Uri.parse("https://x/?$cipher")
+				url = q.getQueryParameter("url").orEmpty()
+				sigS = q.getQueryParameter("s")
+				sigSp = q.getQueryParameter("sp")
+				if (url.isEmpty() || sigS == null) continue
+			}
 			if (f.optBoolean("isDrc")) continue
 			val init = range(f.optJSONObject("initRange")) ?: continue
 			val index = range(f.optJSONObject("indexRange")) ?: continue
@@ -184,6 +265,7 @@ object Streams {
 				transfer.contains("SMPTEST2084") || transfer.contains("ARIB_STD_B67"),
 				f.optString("qualityLabel"),
 				f.optString("audioSampleRate").toIntOrNull() ?: 0, f.optInt("audioChannels", 2),
+				sigS, sigSp,
 			)
 			if (format.isVideo) videos.add(format) else if (mime.startsWith("audio/")) audios.add(format)
 		}

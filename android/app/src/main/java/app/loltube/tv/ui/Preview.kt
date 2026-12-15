@@ -150,17 +150,23 @@ class Preview(private val main: MainActivity) {
 			val left = loc[0] - rootLoc[0]
 			val top = loc[1] - rootLoc[1]
 			val bottom = top + card.height
-			val topLimit = Theme.dp(MainActivity.BAR_HEIGHT + 10)
+			val topLimit = if (main.prefs.navPosition == "left") Theme.dp(20) else Theme.dp(MainActivity.BAR_HEIGHT + 10)
 			val below = h - bottom - Theme.dp(12)
 			val above = top - topLimit - Theme.dp(12)
 			val room = maxOf(below, above) - info - Theme.dp(8)
-			bh = room.coerceIn(Theme.dp(130), Theme.dp(300))
+			val most = when (main.prefs.previewSize) {
+				0 -> 210
+				2 -> 380
+				else -> 300
+			}
+			bh = room.coerceIn(Theme.dp(120), Theme.dp(most))
 			bw = bh * 16 / 9
-			if (bw > w - Theme.dp(60)) {
-				bw = w - Theme.dp(60)
+			val edge = (w - main.contentWidthPx()).coerceAtLeast(0)
+			if (bw > w - edge - Theme.dp(60)) {
+				bw = w - edge - Theme.dp(60)
 				bh = bw * 9 / 16
 			}
-			x = (left + card.width / 2 - bw / 2).coerceIn(Theme.dp(30), w - Theme.dp(30) - bw)
+			x = (left + card.width / 2 - bw / 2).coerceIn(edge + Theme.dp(30), maxOf(edge + Theme.dp(30), w - Theme.dp(30) - bw))
 			val wantY = if (below >= above) bottom + Theme.dp(10) else top - Theme.dp(10) - info - bh - Theme.dp(20)
 			y = wantY.coerceIn(topLimit, maxOf(topLimit, h - bh - info - Theme.dp(24)))
 		}

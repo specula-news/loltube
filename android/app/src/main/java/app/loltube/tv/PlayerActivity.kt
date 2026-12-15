@@ -122,7 +122,8 @@ class PlayerActivity : ComponentActivity() {
 	private var upNext: List<Item> = emptyList()
 	private var watching: Watching? = null
 	private var loadJob: Job? = null
-	private var retried = false
+	private var retries = 0
+	private val failedClients = HashSet<String>()
 	private var pendingSeek: Long = -1
 	private var lastWatchPing = 0L
 
@@ -130,6 +131,7 @@ class PlayerActivity : ComponentActivity() {
 		super.onCreate(savedInstanceState)
 		prefs = Prefs(this)
 		Theme.init(this)
+		Theme.apply(prefs)
 		Images.init(this)
 		cards = Cards(this, prefs)
 		window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -299,9 +301,9 @@ class PlayerActivity : ComponentActivity() {
 	/** Lolflix's round player buttons: frosted circles, amber with a soft halo when selected. */
 	private fun addButton(label: String, icon: Int, primary: Boolean = false, onClick: () -> Unit): ImageView {
 		val size = Theme.dp(50)
-		val idle = if (primary) Theme.oval(0x33F0A63A).apply { setStroke(Theme.dp(2), Theme.ACCENT) }
+		val idle = if (primary) Theme.oval((Theme.ACCENT and 0xFFFFFF) or 0x33000000).apply { setStroke(Theme.dp(2), Theme.ACCENT) }
 		else Theme.oval(0x1FFFFFFF).apply { setStroke(Theme.dp(1), 0x33FFFFFF) }
-		val focused = android.graphics.drawable.LayerDrawable(arrayOf(Theme.oval(0x4DF0A63A), Theme.oval(Theme.ACCENT))).apply {
+		val focused = android.graphics.drawable.LayerDrawable(arrayOf(Theme.oval((Theme.ACCENT and 0xFFFFFF) or 0x4D000000), Theme.oval(Theme.ACCENT))).apply {
 			setLayerInset(1, Theme.dp(3), Theme.dp(3), Theme.dp(3), Theme.dp(3))
 		}
 		val b = ImageView(this).apply {
@@ -383,7 +385,8 @@ class PlayerActivity : ComponentActivity() {
 		timeBar.marks = emptyList()
 		watching = null
 		details = null
-		retried = false
+		retries = 0
+		failedClients.clear()
 		hideError()
 		hideCountdown()
 		spinner.visibility = View.VISIBLE
@@ -506,15 +509,18 @@ class PlayerActivity : ComponentActivity() {
 
 			override fun onPlayerError(error: PlaybackException) {
 				val http = findHttpCode(error)
-				Diag.problem(this@PlayerActivity, "playback error", "$videoId: ${error.errorCodeName} http=$http ${error.message}")
 				val si = info
-				if (!retried && si != null) {
-					// Addresses run out after some hours, or a server said no: ask YouTube again once.
-					retried = true
+				Diag.problem(this@PlayerActivity, "playback error", "$videoId: ${error.errorCodeName} http=$http client=${si?.client?.name} ${error.message} | ${Streams.lastProblems}")
+				if (retries < 3 && si != null) {
+					// A stream server said no (403) or the addresses ran out: ask YouTube again, as another app
+					// when this one's streams were refused, and go on from the same place.
+					retries++
+					if (http == 403) failedClients.add(si.client.name)
 					val pos = p.currentPosition
+					spinner.visibility = View.VISIBLE
 					scope.launch {
 						try {
-							val fresh = withContext(Dispatchers.IO) { Streams.load(si.videoId) }
+							val fresh = withContext(Dispatchers.IO) { Streams.load(si.videoId, failedClients.toSet()) }
 							info = fresh
 							chosenAudio = Playback.pickAudio(fresh, chosenAudio?.audioTrackId)
 							prepare(pos)

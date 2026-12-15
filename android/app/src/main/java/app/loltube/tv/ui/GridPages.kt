@@ -53,7 +53,7 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 		header.addView(titleView)
 		header.addView(subView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(6) })
 		frame.addView(header, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-		val screen = main.resources.displayMetrics.widthPixels
+		val screen = main.contentWidthPx()
 		val available = screen - Theme.dp(72 + leftOffsetDp)
 		val gap = Theme.dp(18)
 		val span = maxOf(2, available / (main.cards.cardWidth + gap))
@@ -86,8 +86,11 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 		return first?.requestFocus() == true
 	}
 
+	/** How a page orders what it loaded (Newest uploads: newest first). */
+	protected open fun arrange(items: List<Item>): List<Item> = items
+
 	protected fun setItems(items: List<Item>, token: String?) {
-		var list = items
+		var list = arrange(items)
 		if (main.prefs.hideShorts) list = list.filter { it.kind != Kind.SHORT }
 		continuation = token
 		adapter.hasMore = token != null
@@ -97,17 +100,25 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 		state.hide()
 	}
 
+	/** True when the page has loaded enough and should end with its footer instead of loading more. */
+	protected open fun enough(): Boolean = false
+
 	private fun more() {
 		val token = continuation ?: return
 		if (loadingMore) return
+		if (enough()) {
+			continuation = null
+			adapter.ended()
+			return
+		}
 		loadingMore = true
 		main.background({ loadMore(token) }, fail = { loadingMore = false }) { feed ->
 			loadingMore = false
 			continuation = feed.anyContinuation()
-			adapter.hasMore = continuation != null
-			var list = feed.items()
+			var list = arrange(feed.items())
 			if (main.prefs.hideShorts) list = list.filter { it.kind != Kind.SHORT }
 			adapter.append(list)
+			if (continuation == null) adapter.ended() else adapter.hasMore = true
 		}
 	}
 
@@ -149,6 +160,28 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 /** The newest videos of every channel you subscribe to, newest first. */
 class NewestPage(main: MainActivity) : GridPage(main, "newest") {
 	override val navId = "newest"
+	private val refresh = pill(main, "Refresh", R.drawable.ic_refresh) { reloadToTop() }
+
+	init {
+		header.addView(refresh, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(10) })
+		adapter.footer = "Refresh: get the newest uploads" to { reloadToTop() }
+	}
+
+	override fun headerHeightDp(): Int = 160
+
+	override fun arrange(items: List<Item>): List<Item> = app.loltube.tv.yt.Ages.newestFirst(items)
+
+	/** About a month of uploads (or 300 videos), then "Refresh" at the end. */
+	override fun enough(): Boolean {
+		if (adapter.items.size >= 300) return true
+		val oldest = adapter.items.asReversed().firstNotNullOfOrNull { app.loltube.tv.yt.Ages.secondsAgo(it.meta) } ?: return false
+		return oldest > 31L * 86_400L
+	}
+
+	private fun reloadToTop() {
+		loaded = false
+		reload()
+	}
 
 	override fun onShow() {
 		if (!loaded) reload()
@@ -324,6 +357,15 @@ class SubscriptionsPage(main: MainActivity) : GridPage(main, "subscriptions", le
 			KeyEvent.KEYCODE_DPAD_LEFT -> true
 			else -> false
 		}
+	}
+
+	override fun atLeftEdge(focus: View): Boolean {
+		var v: Any? = focus
+		while (v is View) {
+			if (v === channels) return true
+			v = v.parent
+		}
+		return super.atLeftEdge(focus)
 	}
 
 	override fun focusFirst(): Boolean {

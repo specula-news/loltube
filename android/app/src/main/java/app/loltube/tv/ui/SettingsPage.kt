@@ -51,17 +51,27 @@ class SettingsPage(main: MainActivity) : Page(main) {
 	private val sectionAbout = Theme.text(main, "", 13.5f, Theme.TEXT2, lines = 2).apply { setPadding(Theme.dp(14), Theme.dp(4), 0, Theme.dp(8)) }
 	private val rows = LinearLayout(main).apply { orientation = LinearLayout.VERTICAL }
 
-	private var current = Section.PLAYBACK
+	private var current = Section.entries.firstOrNull { it.name == lastSection } ?: Section.PLAYBACK
 	private var pendingSection: Section? = null
 
 	private enum class Section(val label: String, val icon: Int, val group: String?, val about: String) {
 		ACCOUNT("Account", R.drawable.ic_person, null, "Your YouTube sign-in"),
-		LOOK("Look", R.drawable.ic_cat_palette, "Appearance", "Card size and zoom, the clock and Shorts"),
+		COLOURS("Colours & text", R.drawable.ic_cat_palette, "Appearance", "Accent colour and text size"),
+		CARDS("Cards", R.drawable.ic_cat_stack, "Appearance", "Card size, where the title goes, what the cards show"),
+		LAYOUT("Layout & menu", R.drawable.ic_tune, "Appearance", "Menu on top or at the side, its pages and order, the background"),
 		HOME("Home & previews", R.drawable.ic_home, "Appearance", "The banner, previews and the rows on Home"),
 		PLAYBACK("Playback", R.drawable.ic_play, "Watching", "Picture quality, format, speed and the next video"),
 		SUBTITLES("Subtitles & audio", R.drawable.ic_subtitles, "Watching", "Subtitles, their language and size"),
 		SPONSOR("SponsorBlock & DeArrow", R.drawable.ic_next, "Watching", "Skip sponsor reads and more; honest titles"),
 		UPDATES("Updates & about", R.drawable.ic_refresh, "More", "Version, updates, Lolish's Manager and reports"),
+	}
+
+	/** A look setting changed: the screens are built again when you leave Settings (or with "Apply now"). */
+	private var lookChanged = false
+
+	private fun look(change: () -> Unit) {
+		change()
+		lookChanged = true
 	}
 
 	init {
@@ -82,6 +92,14 @@ class SettingsPage(main: MainActivity) : Page(main) {
 
 	override fun onHide() {
 		handler.removeCallbacksAndMessages(null)
+		if (lookChanged) {
+			lookChanged = false
+			// After the next page has opened, so Loltube comes back on that page with the new look.
+			main.overlay().post {
+				val next = main.page?.navId?.takeIf { it.isNotEmpty() && it != "settings" }
+				main.restartUi(next)
+			}
+		}
 	}
 
 	override fun onAccountChanged() {
@@ -107,6 +125,8 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && nav.findFocus() != null) return true
 		return false
 	}
+
+	override fun atLeftEdge(focus: View): Boolean = nav.findFocus() != null
 
 	private val showPending = Runnable {
 		val waiting = pendingSection ?: return@Runnable
@@ -170,6 +190,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 
 	private fun showSection(section: Section, focusList: Boolean) {
 		current = section
+		lastSection = section.name
 		pendingSection = section
 		for ((key, row) in navRows) row.isSelected = key == section
 		sectionTitle.text = section.label
@@ -177,7 +198,9 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		rows.removeAllViews()
 		when (section) {
 			Section.ACCOUNT -> buildAccount()
-			Section.LOOK -> buildLook()
+			Section.COLOURS -> buildColours()
+			Section.CARDS -> buildCards()
+			Section.LAYOUT -> buildLayout()
 			Section.HOME -> buildHome()
 			Section.PLAYBACK -> buildPlayback()
 			Section.SUBTITLES -> buildSubtitles()
@@ -230,26 +253,62 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		}
 	}
 
-	private fun buildLook() {
-		header("Cards")
-		stepper("Card size", "How big the video cards are", listOf(0 to "Small", 1 to "Medium", 2 to "Large", 3 to "Huge"), { prefs.cardSize }) {
-			prefs.cardSize = it
-			main.toast("Open the page again to see the new size")
+	private fun applyRow() {
+		header("")
+		action("Apply now", "Look changes are otherwise applied when you leave Settings") {
+			lookChanged = false
+			main.restartUi("settings")
 		}
-		stepper("Selected card grows", "", listOf(100 to "Not at all", 104 to "A little", 110 to "Some", 116 to "More", 122 to "A lot"), { prefs.focusZoom }) { prefs.focusZoom = it }
-		toggle("Hide Shorts", "No Shorts on Home, in subscriptions and in search", { prefs.hideShorts }) { prefs.hideShorts = it }
-		header("Extras")
-		toggle("Clock", "Top right corner of the top bar", { prefs.showClock }) {
+	}
+
+	private fun buildColours() {
+		header("Colour")
+		stepper("Accent colour", "Buttons, rings and highlights", Prefs.ACCENTS.mapIndexed { i, a -> i to a.first }, { prefs.accent }) { v -> look { prefs.accent = v } }
+		header("Text")
+		stepper("Text size", "All text in Loltube", listOf(90, 100, 110, 120, 130).map { it to "$it%" }, { prefs.textScale }) { v -> look { prefs.textScale = v } }
+		applyRow()
+		resetRow(listOf("accent", "textScale"))
+	}
+
+	private fun buildCards() {
+		header("Size and shape")
+		stepper("Card size", "How big the video cards are", listOf(0 to "Small", 1 to "Medium", 2 to "Large", 3 to "Huge"), { prefs.cardSize }) { v -> look { prefs.cardSize = v } }
+		stepper("Corners", "", listOf(0 to "Square", 6 to "Slightly round", 12 to "Round", 20 to "Very round"), { prefs.cardRadius }) { v -> look { prefs.cardRadius = v } }
+		stepper("Selected card grows", "", listOf(100 to "Not at all", 104 to "A little", 110 to "Some", 116 to "More", 122 to "A lot"), { prefs.focusZoom }) { v -> look { prefs.focusZoom = v } }
+		stepper("Ring around the selected card", "", listOf(2 to "Thin", 4 to "Normal", 6 to "Thick"), { prefs.ringWidth }) { v -> look { prefs.ringWidth = v } }
+		header("What the cards show")
+		stepper("Title", "On the picture (like Lolflix) or below it", listOf("on" to "On the picture", "under" to "Below the picture"), { prefs.cardText }) { v -> look { prefs.cardText = v } }
+		toggle("Channel name", "", { prefs.cardChannel }) { v -> look { prefs.cardChannel = v } }
+		toggle("Views and when it was uploaded", "", { prefs.cardInfo }) { v -> look { prefs.cardInfo = v } }
+		toggle("Length of the video", "", { prefs.cardDuration }) { v -> look { prefs.cardDuration = v } }
+		toggle("Hide Shorts", "No Shorts on Home, in subscriptions and in search", { prefs.hideShorts }) { v -> look { prefs.hideShorts = v } }
+		applyRow()
+		resetRow(listOf("cardSize", "cardRadius", "focusZoom", "ringWidth", "cardText", "cardChannel", "cardInfo", "cardDuration", "hideShorts"))
+	}
+
+	private fun buildLayout() {
+		header("Menu")
+		stepper("Menu position", "Buttons on top (like Lolflix), or a sidebar on the left", listOf("top" to "Top", "left" to "Left"), { prefs.navPosition }) { v -> look { prefs.navPosition = v } }
+		toggle("Names next to the icons", "Off: icons only (Search, Settings and the account are always icons on top)", { prefs.navLabels }) { v -> look { prefs.navLabels = v } }
+		action("Pages in the menu", "Move them, or hide the ones you don't use", "${prefs.navOrder.size - prefs.navHidden.size} shown") { menuPages() }
+		stepper("Start in", "The page Loltube opens on", listOf("home" to "Home", "subscriptions" to "Subscriptions", "newest" to "Newest uploads", "library" to "Library"), { prefs.startPage }) { prefs.startPage = it }
+		toggle("Clock", "In the menu", { prefs.showClock }) {
 			prefs.showClock = it
 			main.applyLook()
 		}
-		resetRow(Prefs.LOOK_KEYS.filter { it in listOf("cardSize", "focusZoom", "showClock", "hideShorts") })
+		header("Pages")
+		toggle("The selected video behind the page", "Its picture, faded, behind Home and the other pages", { prefs.backdrop }) { v -> look { prefs.backdrop = v } }
+		stepper("How strongly", "", listOf(20 to "Faint", 32 to "Light", 42 to "Normal", 60 to "Strong"), { prefs.backdropStrength }) { v -> look { prefs.backdropStrength = v } }
+		stepper("Space between rows", "", listOf(0 to "Compact", 1 to "Normal", 2 to "Roomy"), { prefs.rowSpacing }) { v -> look { prefs.rowSpacing = v } }
+		applyRow()
+		resetRow(listOf("navPosition", "navLabels", "navOrder", "navHidden", "startPage", "showClock", "backdrop", "backdropStrength", "rowSpacing"))
 	}
 
 	private fun buildHome() {
-		header("Start")
-		stepper("Start in", "The page Loltube opens on", listOf("home" to "Home", "subscriptions" to "Subscriptions", "newest" to "Newest uploads"), { prefs.startPage }) { prefs.startPage = it }
-		toggle("Banner on Home", "The big picture of a recommended video at the top of Home", { prefs.hero }) { prefs.hero = it }
+		header("Banner")
+		toggle("Banner on Home", "The big picture of a recommended video at the top of Home", { prefs.hero }) { v -> look { prefs.hero = v } }
+		stepper("Banner size", "", listOf(0 to "Small", 1 to "Medium", 2 to "Large"), { prefs.bannerSize }) { v -> look { prefs.bannerSize = v } }
+		stepper("Next video in the banner", "", listOf(0 to "Only when you press ◀ ▶", 5 to "Every 5 s", 10 to "Every 10 s", 20 to "Every 20 s"), { prefs.bannerSeconds }) { prefs.bannerSeconds = it }
 		header("Previews")
 		toggle("Preview a video when its card stays selected", "Plays in a box under the row and keeps playing while you move along it. Down, then OK: full screen. Back: stop.", { prefs.previews }) {
 			prefs.previews = it
@@ -258,10 +317,64 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		if (prefs.previews) {
 			stepper("Preview starts after", "", listOf(1, 2, 3, 4, 5, 6, 8, 10, 15).map { it to (if (it == 1) "1 second" else "$it seconds") }, { prefs.previewDelay }) { prefs.previewDelay = it }
 			toggle("Sound in previews", "", { prefs.previewSound }) { prefs.previewSound = it }
+			stepper("Preview box size", "", listOf(0 to "Small", 1 to "Medium", 2 to "Large"), { prefs.previewSize }) { prefs.previewSize = it }
 		}
 		header("Rows")
 		action("Home rows", "Move rows up or down, hide or show them", "${HomePage.knownRows.size} rows · ${prefs.hiddenRows.size} hidden") { homeRows() }
-		resetRow(listOf("startPage", "hero", "previews", "previewDelay", "previewSound", "rowOrder", "hiddenRows"))
+		applyRow()
+		resetRow(Prefs.HOME_KEYS)
+	}
+
+	/** Settings › Layout & menu › Pages in the menu: order and visibility. */
+	private fun menuPages() {
+		val names = mapOf("home" to "Home", "subscriptions" to "Subscriptions", "newest" to "Newest uploads", "library" to "Library")
+		val order = (prefs.navOrder + names.keys).distinct().filter { it in names }
+		val items = ArrayList<MenuItem>()
+		for (id in order) {
+			val hidden = id in prefs.navHidden
+			items.add(MenuItem(names[id] ?: id, if (hidden) "Hidden · OK: show or move" else "OK: move or hide", checked = !hidden) { pageMenu(id, order, names) })
+		}
+		items.add(MenuItem("Put the menu back as it was", icon = R.drawable.ic_refresh) {
+			look {
+				prefs.navOrder = emptyList()
+				prefs.navHidden = emptyList()
+			}
+			main.toast("Menu reset")
+			refresh()
+		})
+		Menus.show(main, "Pages in the menu", items, subtitle = "Search, Settings and your account are always there", wide = true, onClose = { refresh() })
+	}
+
+	private fun pageMenu(id: String, order: List<String>, names: Map<String, String>) {
+		val hidden = id in prefs.navHidden
+		fun move(delta: Int) {
+			val list = order.toMutableList()
+			val i = list.indexOf(id)
+			val j = i + delta
+			if (i >= 0 && j >= 0 && j < list.size) {
+				list[i] = list[j]
+				list[j] = id
+				look { prefs.navOrder = list }
+			}
+			menuPages()
+		}
+		Menus.show(main, names[id] ?: id, listOf(
+			MenuItem(if (hidden) "Show it in the menu" else "Hide it from the menu") {
+				val shown = order.count { it !in prefs.navHidden }
+				if (!hidden && shown <= 1) {
+					main.toast("Keep at least one page")
+				} else {
+					look { prefs.navHidden = if (hidden) prefs.navHidden - id else prefs.navHidden + id }
+				}
+				menuPages()
+			},
+			MenuItem("Move left / up") { move(-1) },
+			MenuItem("Move right / down") { move(1) },
+			MenuItem("First") {
+				look { prefs.navOrder = listOf(id) + order.filter { it != id } }
+				menuPages()
+			},
+		))
 	}
 
 	private fun buildPlayback() {
@@ -452,6 +565,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			Menus.show(main, "Reset ${current.label}?", listOf(
 				MenuItem("Reset") {
 					prefs.reset(keys)
+					if (current.group == "Appearance") lookChanged = true
 					main.toast("${current.label} reset")
 					refresh()
 				},
@@ -508,5 +622,10 @@ class SettingsPage(main: MainActivity) : Page(main) {
 				homeRows()
 			},
 		))
+	}
+
+	companion object {
+		/** The section you were in, so "Apply now" comes back to it. */
+		private var lastSection: String? = null
 	}
 }
