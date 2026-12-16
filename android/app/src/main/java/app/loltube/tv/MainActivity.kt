@@ -118,6 +118,24 @@ class MainActivity : ComponentActivity() {
 		// (The challenge solver only starts when a video needs it: the visionOS streams don't.)
 		LoltubeApp.takeLastCrash(this)?.let { crash -> root.post { showCrash(crash) } }
 		root.postDelayed({ checkUpdatesQuietly() }, 4000)
+		// Settings kept on Li'Server: the newer copy wins (once per start); changes are saved there as you make them.
+		LiSync.onApplied = {
+			if (!isFinishing && !isDestroyed) {
+				LiSync.appliedNote = "Your settings were loaded from Li'Server"
+				restartUi(page?.navId?.takeIf { it.isNotEmpty() })
+			}
+		}
+		LiSync.onMessage = { if (!isFinishing && !isDestroyed) toast(it) }
+		LiSync.appliedNote?.let { note ->
+			LiSync.appliedNote = null
+			root.postDelayed({ toast(note) }, 600)
+		}
+		root.postDelayed({
+			background({
+				refreshServer()
+				LiSync.startupSync()
+			}, fail = {}) {}
+		}, 2500)
 		Diag.log("opened: ${intent.action} ${intent.categories} flags=${Integer.toHexString(intent.flags)}")
 		handleIntent(intent)
 		tickClock()
@@ -671,7 +689,7 @@ class MainActivity : ComponentActivity() {
 	}
 
 	// ── Updates (Li'Server first, GitHub as its backup) ────────────────────────────
-	private fun refreshServer(): String? = UpdateServer.refresh(this, prefs.updateServer)
+	fun refreshServer(): String? = UpdateServer.refresh(this, prefs.updateServer)
 
 	private fun loltubeApk(r: Release): Asset? = r.assets.firstOrNull { it.name.endsWith(".apk") && it.name.startsWith("loltube") }
 

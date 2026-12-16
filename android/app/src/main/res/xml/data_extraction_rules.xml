@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 and newer: backups and moving to a new device leave out the Li'Server sign-in. -->
+<data-extraction-rules>
+	<cloud-backup>
+		<exclude domain="sharedpref" path="loltube_liserver.xml" />
+	</cloud-backup>
+	<device-transfer>
+		<exclude domain="sharedpref" path="loltube_liserver.xml" />
+	</device-transfer>
+</data-extraction-rules>

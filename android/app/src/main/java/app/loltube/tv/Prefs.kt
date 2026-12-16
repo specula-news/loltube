@@ -6,7 +6,7 @@ import org.json.JSONArray
 
 /** Loltube's settings. */
 class Prefs(context: Context) {
-	private val sp: SharedPreferences = context.getSharedPreferences("loltube_native", Context.MODE_PRIVATE)
+	private val sp: SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
 	private fun str(key: String, def: String): String = sp.getString(key, null) ?: def
 	private fun putStr(key: String, v: String) = sp.edit().putString(key, v).apply()
@@ -271,6 +271,9 @@ class Prefs(context: Context) {
 	}
 
 	companion object {
+		/** The settings file (Li'Server can keep a copy of it, see [LiSync]). */
+		const val FILE = "loltube_native"
+
 		val SB_DEFAULTS = mapOf(
 			"sponsor" to "skip",
 			"selfpromo" to "show",

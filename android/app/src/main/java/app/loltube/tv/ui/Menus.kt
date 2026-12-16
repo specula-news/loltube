@@ -165,7 +165,7 @@ object Menus {
 		show(activity, title, buttons, body = text, wide = true)
 
 	/** Asks for a line of text (an address, a name). */
-	fun input(activity: Activity, title: String, hint: String, initial: String, subtitle: String = "", onDone: (String) -> Unit) {
+	fun input(activity: Activity, title: String, hint: String, initial: String, subtitle: String = "", password: Boolean = false, onDone: (String) -> Unit) {
 		val dialog = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
 		val root = FrameLayout(activity).apply { setBackgroundColor(0x99000000.toInt()) }
 		val panel = LinearLayout(activity).apply {
@@ -179,7 +179,8 @@ object Menus {
 			setText(initial)
 			this.hint = hint
 			setSingleLine()
-			inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+			inputType = if (password) InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD else InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+			if (password) transformationMethod = android.text.method.PasswordTransformationMethod.getInstance()
 			imeOptions = EditorInfo.IME_ACTION_DONE
 			setTextColor(Theme.TEXT)
 			setHintTextColor(Theme.TEXT3)
@@ -194,16 +195,16 @@ object Menus {
 			val b = pill(activity, label, 0) { onClick() }
 			buttons.addView(b, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = Theme.dp(12) })
 		}
-		button("Save") {
+		button(if (password) "Sign in" else "Save") {
 			dialog.dismiss()
-			onDone(edit.text.toString().trim())
+			onDone(if (password) edit.text.toString() else edit.text.toString().trim())
 		}
 		button("Cancel") { dialog.dismiss() }
 		panel.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(18) })
 		edit.setOnEditorActionListener { _, actionId, event ->
 			if (actionId == EditorInfo.IME_ACTION_DONE || event?.keyCode == KeyEvent.KEYCODE_ENTER) {
 				dialog.dismiss()
-				onDone(edit.text.toString().trim())
+				onDone(if (password) edit.text.toString() else edit.text.toString().trim())
 				true
 			} else false
 		}

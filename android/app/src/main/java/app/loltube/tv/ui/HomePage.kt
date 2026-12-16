@@ -15,6 +15,7 @@ import android.widget.TextView
 import app.loltube.tv.Diag
 import app.loltube.tv.MainActivity
 import app.loltube.tv.R
+import app.loltube.tv.yt.Ages
 import app.loltube.tv.yt.Auth
 import app.loltube.tv.yt.Details
 import app.loltube.tv.yt.Feed
@@ -291,7 +292,7 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		}
 		setHeader(null)
 		banner = null
-		load({ Parse.feed(InnerTube.browse("FEwhat_to_watch")) }, order = true) {
+		load({ withRecentUploads(Parse.feed(InnerTube.browse("FEwhat_to_watch"))) }, order = true) {
 			state.show("Nothing on Home yet", "YouTube sent no rows. Try again, or send a report so it can be fixed.", "Try again", { onShow2() }, "Send a report" to { main.sendReport("home empty") })
 		}
 	}
@@ -472,31 +473,54 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		}
 	}
 
+	/**
+	 * Recently uploaded always first, Recommended second, then the other rows (in your order, else YouTube's).
+	 * YouTube sends its rows in a different order now and then; these two never move.
+	 */
 	override fun ordered(list: List<Shelf>): List<Shelf> {
 		val order = main.prefs.rowOrder
 		val hidden = main.prefs.hiddenRows.toSet()
 		knownRows = list.map { it.title }.filter { it.isNotBlank() }.distinct()
 		return list.withIndex()
 			.filter { it.value.title !in hidden }
-			.sortedBy { (i, s) -> order.indexOf(s.title).let { idx -> if (idx >= 0) idx else order.size + i } }
+			.sortedWith(compareBy<IndexedValue<Shelf>>({ pinRank(it.value.title) }, { (i, s) -> order.indexOf(s.title).let { idx -> if (idx >= 0) idx else order.size + i } }))
 			.map { it.value }
+	}
+
+	/**
+	 * When YouTube's Home has no "Recently uploaded" row this time, it is made from your subscriptions (newest
+	 * first), so it is always there on top.
+	 */
+	private fun withRecentUploads(feed: Feed): Feed {
+		if (feed.shelves.any { pinRank(it.title) == 0 }) return feed
+		return try {
+			val subs = Parse.feed(InnerTube.browse("FEsubscriptions"))
+			val items = Ages.newestFirst(subs.items().filter { it.isVideo }).take(40)
+			if (items.isEmpty()) feed
+			else Feed(listOf(Shelf(RECENT_TITLE, items.toMutableList())) + feed.shelves, feed.continuation, feed.tabs, feed.header, feed.signedIn, feed.shapes)
+		} catch (e: Exception) {
+			Diag.log("home recent uploads: ${e.message}")
+			feed
+		}
 	}
 
 	override fun rowExtras(shelf: Shelf): List<MenuItem> {
 		if (shelf.title.isBlank()) return emptyList()
+		val hide = MenuItem("Hide this row", "Settings › Home rows brings it back", icon = R.drawable.ic_swap) {
+			main.prefs.hiddenRows = main.prefs.hiddenRows + shelf.title
+			main.toast("Hidden: ${shelf.title}")
+			onShow2()
+		}
+		if (pinRank(shelf.title) < 2) return listOf(hide)
 		return listOf(
 			MenuItem("Move this row up", shelf.title, icon = R.drawable.ic_sort) { move(shelf.title, -1) },
 			MenuItem("Move this row down", shelf.title, icon = R.drawable.ic_sort) { move(shelf.title, 1) },
-			MenuItem("Hide this row", "Settings › Home rows brings it back", icon = R.drawable.ic_swap) {
-				main.prefs.hiddenRows = main.prefs.hiddenRows + shelf.title
-				main.toast("Hidden: ${shelf.title}")
-				onShow2()
-			},
+			hide,
 		)
 	}
 
 	private fun move(title: String, delta: Int) {
-		val titles = rowTitles().toMutableList()
+		val titles = rowTitles().filter { pinRank(it) == 2 }.toMutableList()
 		val i = titles.indexOf(title)
 		val j = i + delta
 		if (i < 0 || j < 0 || j >= titles.size) return
@@ -509,56 +533,20 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 	companion object {
 		/** The row titles Home showed last (Settings › Home rows). */
 		var knownRows: List<String> = emptyList()
-	}
-}
 
-/** History, Watch later, playlists. */
-class LibraryPage(main: MainActivity) : RowsPage(main, "library") {
-	override val navId = "library"
+		const val RECENT_TITLE = "Recently uploaded"
+		private val RECENT = listOf("recently uploaded", "recent uploads", "nyligen uppladdat", "nyligen uppladdade", "senast uppladdade", "senaste uppladdningar")
+		private val RECOMMENDED = listOf("recommended", "rekommenderat", "rekommenderade", "rekommendationer")
 
-	override fun onShow() {
-		if (!loaded) onShow2()
-	}
-
-	override fun onReturn() {
-		onShow2()
-	}
-
-	override fun onAccountChanged() {
-		loaded = false
-		if (main.page === this) onShow2()
-	}
-
-	override fun onShow2() {
-		setHeader(titleHeader("Library", "History, Watch later and your playlists"))
-		if (!Auth.signedIn) {
-			state.show("Sign in to see your library", "", "Sign in", { main.signIn() })
-			return
-		}
-		load({
-			val shelves = ArrayList<Shelf>()
-			fun add(title: String, browseId: String) {
-				try {
-					val f = Parse.feed(InnerTube.browse(browseId))
-					val items = f.items()
-					if (items.isNotEmpty()) shelves.add(Shelf(title, items.toMutableList(), f.anyContinuation()))
-				} catch (e: Exception) {
-					Diag.log("library $browseId: ${e.message}")
-				}
+		/** 0: Recently uploaded (always first), 1: Recommended (always second), 2: the rest. */
+		fun pinRank(title: String): Int {
+			val t = title.trim().lowercase(java.util.Locale.ROOT)
+			return when {
+				t.isEmpty() -> 2
+				RECENT.any { t.contains(it) } -> 0
+				RECOMMENDED.any { t == it || t.startsWith(it) } -> 1
+				else -> 2
 			}
-			add("History", "FEhistory")
-			add("Watch later", "VLWL")
-			add("Liked videos", "VLLL")
-			try {
-				val lib = Parse.feed(InnerTube.browse("FEmy_youtube"))
-				val have = shelves.map { it.title.lowercase() }.toSet()
-				for (s in lib.shelves) if (s.title.lowercase() !in have) shelves.add(s)
-			} catch (e: Exception) {
-				Diag.log("library FEmy_youtube: ${e.message}")
-			}
-			Feed(shelves, null, emptyList(), null, null, "library")
-		}, order = false) {
-			state.show("Your library is empty", "Videos you watch and save show up here.", "Try again", { onShow2() })
 		}
 	}
 }

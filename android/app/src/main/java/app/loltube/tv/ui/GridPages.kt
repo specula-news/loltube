@@ -49,6 +49,8 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 	protected val adapter: CardAdapter
 	protected var continuation: String? = null
 	private var loadingMore = false
+	/** Counts loads: an answer for a page you already left (another section, another channel) is dropped. */
+	private var loadGen = 0
 	protected var loaded = false
 
 	/** Previews of the selected card (off on Newest uploads, a long grid you scroll down through). */
@@ -122,8 +124,10 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 			return
 		}
 		loadingMore = true
+		val gen = loadGen
 		main.background({ loadMore(token) }, fail = { loadingMore = false }) { feed ->
 			loadingMore = false
+			if (gen != loadGen) return@background
 			continuation = feed.anyContinuation()
 			var list = arrange(feed.items())
 			if (main.prefs.hideShorts) list = list.filter { it.kind != Kind.SHORT }
@@ -136,10 +140,14 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 	protected fun load(work: () -> Feed, empty: () -> Unit) {
 		state.loading()
 		adapter.replace(emptyList())
+		continuation = null
+		val gen = ++loadGen
 		main.background(work, fail = { e ->
+			if (gen != loadGen) return@background
 			state.show("Couldn't load this", e.message ?: "", "Try again", { reload() }, "Send a report" to { main.sendReport("$pageName failed") })
 			if (main.page === this) focusFirst()
 		}) { feed ->
+			if (gen != loadGen) return@background
 			loaded = true
 			val items = feed.items()
 			Diag.page(pageName, JSONObject().put("signedIn", feed.signedIn).put("rows", feed.shelves.size).put("cards", items.size).put("tabs", feed.tabs.size).put("shapes", feed.shapes))
@@ -326,6 +334,9 @@ class PlaylistPage(main: MainActivity, private val playlistId: String, private v
 	}
 
 	override fun headerHeightDp(): Int = 170
+
+	/** Each video carries the playlist, so the player goes on with the next one in the list. */
+	override fun arrange(items: List<Item>): List<Item> = items.map { if (it.isVideo && it.playlistId == null) it.copy(playlistId = playlistId) else it }
 
 	override fun onShow() {
 		if (!loaded) reload()

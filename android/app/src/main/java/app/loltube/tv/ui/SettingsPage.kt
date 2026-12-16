@@ -10,6 +10,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import app.loltube.tv.BuildConfig
+import app.loltube.tv.LiSync
 import app.loltube.tv.MainActivity
 import app.loltube.tv.Prefs
 import app.loltube.tv.R
@@ -56,6 +57,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 
 	private enum class Section(val label: String, val icon: Int, val group: String?, val about: String) {
 		ACCOUNT("Account", R.drawable.ic_person, null, "Your YouTube sign-in"),
+		LISERVER("Li'Server & your settings", R.drawable.ic_cloud, null, "Your Li'Server user, and whether your settings stay on this TV or are kept on Li'Server"),
 		COLOURS("Colours & text", R.drawable.ic_cat_palette, "Appearance", "Accent colour and text size"),
 		CARDS("Cards", R.drawable.ic_cat_stack, "Appearance", "Card size, where the title goes, what the cards show"),
 		LAYOUT("Top bar & layout", R.drawable.ic_tune, "Appearance", "Top bar size and the space under it, menu on top or at the side, its pages, the background"),
@@ -198,6 +200,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		rows.removeAllViews()
 		when (section) {
 			Section.ACCOUNT -> buildAccount()
+			Section.LISERVER -> buildLiServer()
 			Section.COLOURS -> buildColours()
 			Section.CARDS -> buildCards()
 			Section.LAYOUT -> buildLayout()
@@ -250,6 +253,154 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			action("Sign in with another account", "A code for your phone or computer") { main.signIn() }
 		} else {
 			action("Sign in to YouTube", "Enter a code on your phone or computer, like YouTube's own TV app") { main.signIn() }
+		}
+	}
+
+	// ── Li'Server: your user there, and where your settings are kept ────────────────────────
+	private fun buildLiServer() {
+		val host = LiSync.base()?.removePrefix("https://")
+		header("Li'Server")
+		action(
+			"Li'Server address",
+			if (LiSync.address.isEmpty()) "The Li'Server your updates come from (Lolflix's, or Settings › Updates)" else "Typed here",
+			host ?: "Not set",
+		) { editLiAddress() }
+		if (LiSync.signedIn) {
+			action("Signed in as ${LiSync.user}", "On ${host ?: "your Li'Server"}. Your settings there are kept under this user.", "Sign out") {
+				Menus.show(main, "Sign out of Li'Server?", listOf(
+					MenuItem("Sign out", "Your settings stay on this TV; they are no longer saved on Li'Server") {
+						main.background({ LiSync.signOut() }) {
+							main.toast("Signed out of Li'Server")
+							refresh()
+						}
+					},
+					MenuItem("Cancel") {},
+				))
+			}
+		} else {
+			action("Sign in to Li'Server", "With your Li'Server user name and password (the same as on Li'Server's website)") { liSignIn { chooseWhere() } }
+		}
+		header("Your settings")
+		action(
+			"Where your settings are kept",
+			"On Li'Server they follow your user to every TV with Loltube, saved a few seconds after each change",
+			if (LiSync.onServer) "On Li'Server" else "On this TV only",
+		) { chooseWhere() }
+		if (LiSync.signedIn) {
+			action("Save to Li'Server now", LiSync.statusLine()) {
+				main.toast("Saving…")
+				main.background({ LiSync.upload() }) {
+					main.toast("Your settings are saved on Li'Server")
+					refresh()
+				}
+			}
+			action("Load from Li'Server", "Puts the settings saved there on this TV (replaces this TV's)") { loadFromServer() }
+		}
+		note("Only Loltube's settings are kept there (look, playback, Home rows, SponsorBlock…), never your YouTube sign-in. Every Li'Server user has their own. The update server and search history stay on each TV.")
+	}
+
+	private fun editLiAddress() {
+		Menus.input(
+			main, "Li'Server address", "https://your-server:5000", LiSync.address,
+			"Leave it empty to use the Li'Server your updates come from. Changing it signs you out of the old one.",
+		) { typed ->
+			if (typed.isNotEmpty() && UpdateServer.httpsBase(typed) == null) {
+				main.toast("Use an https address, like https://example.com:5000")
+			} else {
+				LiSync.setAddress(typed)
+				main.background({ main.refreshServer() }, fail = {}) { refresh() }
+			}
+		}
+	}
+
+	/** User name, then password; [then] runs once signed in. */
+	private fun liSignIn(then: (() -> Unit)? = null) {
+		main.background({ main.refreshServer() }, fail = {}) {
+			if (LiSync.base() == null) {
+				main.toast("Set your Li'Server's address first")
+				editLiAddress()
+				return@background
+			}
+			Menus.input(main, "Li'Server user name", "User name", LiSync.user, "Your user on ${LiSync.base()?.removePrefix("https://")}") { name ->
+				if (name.isEmpty()) return@input
+				Menus.input(main, "Password for $name", "Password", "", "Typed with the remote; it is only sent to your Li'Server.", password = true) { pass ->
+					if (pass.isEmpty()) return@input
+					main.toast("Signing in…")
+					main.background({ LiSync.signIn(name, pass) }, fail = { e -> main.toast(e.message ?: "Couldn't sign in") }) { who ->
+						main.toast("Signed in to Li'Server as $who")
+						refresh()
+						then?.invoke()
+					}
+				}
+			}
+		}
+	}
+
+	private fun chooseWhere() {
+		val user = LiSync.user
+		Menus.show(main, "Where your settings are kept", listOf(
+			MenuItem("On this TV only", "Nothing is saved on Li'Server", checked = !LiSync.onServer) {
+				LiSync.keepLocal()
+				refresh()
+			},
+			MenuItem(
+				if (LiSync.signedIn) "On Li'Server ($user)" else "On Li'Server",
+				if (LiSync.signedIn) "The same settings on every TV where you sign in as $user" else "Sign in to Li'Server first",
+				checked = LiSync.onServer,
+			) {
+				if (!LiSync.signedIn) liSignIn { keepOnServer() } else keepOnServer()
+			},
+		))
+	}
+
+	/** Switching to Li'Server: when it already has settings for you (from another TV), you choose which to keep. */
+	private fun keepOnServer() {
+		main.background({ LiSync.fetch() }, fail = { e -> main.toast(e.message ?: "Li'Server couldn't be reached") }) { remote ->
+			if (remote.settings == null) {
+				main.background({
+					LiSync.keepOnServer()
+					LiSync.upload()
+				}) {
+					main.toast("Your settings are now kept on Li'Server")
+					refresh()
+				}
+				return@background
+			}
+			val from = listOf(remote.device, if (remote.saved > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(remote.saved * 1000)) else "")
+				.filter { it.isNotBlank() }.joinToString(", ")
+			Menus.show(main, "Li'Server already has settings for ${LiSync.user}", listOf(
+				MenuItem("Use the ones on Li'Server", "This TV's settings are replaced") {
+					main.background({
+						LiSync.keepOnServer()
+						LiSync.apply(remote)
+					}) {}
+				},
+				MenuItem("Keep this TV's and save them there", "The ones on Li'Server are replaced") {
+					main.background({
+						LiSync.keepOnServer()
+						LiSync.upload()
+					}) {
+						main.toast("This TV's settings are saved on Li'Server")
+						refresh()
+					}
+				},
+				MenuItem("Cancel") {},
+			), subtitle = if (from.isEmpty()) "" else "Saved from $from")
+		}
+	}
+
+	private fun loadFromServer() {
+		main.background({ LiSync.fetch() }, fail = { e -> main.toast(e.message ?: "Li'Server couldn't be reached") }) { remote ->
+			if (remote.settings == null) {
+				main.toast("Li'Server has no settings saved for ${LiSync.user} yet")
+				return@background
+			}
+			val from = listOf(remote.device, if (remote.saved > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(remote.saved * 1000)) else "")
+				.filter { it.isNotBlank() }.joinToString(", ")
+			Menus.show(main, "Replace this TV's settings?", listOf(
+				MenuItem("Load them", "Loltube starts its screens again with them") { main.background({ LiSync.apply(remote) }) {} },
+				MenuItem("Cancel") {},
+			), subtitle = "With the ones saved on Li'Server" + if (from.isEmpty()) "" else " ($from)")
 		}
 	}
 
@@ -584,11 +735,23 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			return
 		}
 		val order = prefs.rowOrder
-		val sorted = known.withIndex().sortedBy { (i, t) -> order.indexOf(t).let { if (it >= 0) it else order.size + i } }.map { it.value }
+		val sorted = known.withIndex()
+			.sortedWith(compareBy<IndexedValue<String>>({ HomePage.pinRank(it.value) }, { (i, t) -> order.indexOf(t).let { if (it >= 0) it else order.size + i } }))
+			.map { it.value }
 		val items = ArrayList<MenuItem>()
 		for (t in sorted) {
 			val hidden = t in prefs.hiddenRows
-			items.add(MenuItem(t, if (hidden) "Hidden · OK shows it" else "OK: move or hide", checked = !hidden) { rowMenu(t, sorted) })
+			val pinned = when (HomePage.pinRank(t)) {
+				0 -> "Always first"
+				1 -> "Always second"
+				else -> null
+			}
+			val hint = when {
+				hidden -> "Hidden · OK shows it"
+				pinned != null -> "$pinned · OK: hide"
+				else -> "OK: move or hide"
+			}
+			items.add(MenuItem(t, hint, checked = !hidden) { rowMenu(t, sorted.filter { HomePage.pinRank(it) == 2 }) })
 		}
 		items.add(MenuItem("Put the rows back as YouTube orders them", icon = R.drawable.ic_refresh) {
 			prefs.rowOrder = emptyList()
@@ -612,11 +775,16 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			}
 			homeRows()
 		}
+		val showHide = MenuItem(if (hidden) "Show this row" else "Hide this row") {
+			prefs.hiddenRows = if (hidden) prefs.hiddenRows - title else prefs.hiddenRows + title
+			homeRows()
+		}
+		if (HomePage.pinRank(title) < 2) {
+			Menus.show(main, title, listOf(showHide), subtitle = "Recently uploaded is always first on Home, Recommended second")
+			return
+		}
 		Menus.show(main, title, listOf(
-			MenuItem(if (hidden) "Show this row" else "Hide this row") {
-				prefs.hiddenRows = if (hidden) prefs.hiddenRows - title else prefs.hiddenRows + title
-				homeRows()
-			},
+			showHide,
 			MenuItem("Move up") { move(-1) },
 			MenuItem("Move down") { move(1) },
 			MenuItem("To the top") {
