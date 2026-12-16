@@ -299,7 +299,7 @@ object LiSync {
 			a = request(method, path, body)
 		}
 		when {
-			a.code == 404 -> throw IOException("This Li'Server can't keep settings yet: update Li'Server")
+			a.code == 404 || a.code == 405 -> throw IOException("This Li'Server can't keep settings yet: Li'Server needs its update (build it again and restart it)")
 			a.code == 403 && a.body.contains("PasswordChange") -> throw IOException("Li'Server wants a new password for ${user}: change it on Li'Server's website first")
 			a.code !in 200..299 -> throw IOException(errorText(a, "Li'Server answered HTTP ${a.code}"))
 		}
