@@ -135,6 +135,28 @@ object Streams {
 		appContext = context.applicationContext
 	}
 
+	/**
+	 * Clients whose stream addresses YouTube refused (HTTP 403) while playing, and when. YouTube now and then starts
+	 * wanting a "PO token" from a client: its streams then stop after about a minute. Such a client is asked last for
+	 * the next 3 days, so the next videos start with one that plays the whole way (no reload after a minute).
+	 */
+	private fun cutOffs(): android.content.SharedPreferences? =
+		if (::appContext.isInitialized) appContext.getSharedPreferences("streams", android.content.Context.MODE_PRIVATE) else null
+
+	fun cutOff(key: String) {
+		cutOffs()?.edit()?.putLong("cut:$key", System.currentTimeMillis())?.apply()
+	}
+
+	private fun recentlyCutOff(key: String): Boolean {
+		val at = cutOffs()?.getLong("cut:$key", 0L) ?: 0L
+		return at > 0 && System.currentTimeMillis() - at < 72 * 3600_000L
+	}
+
+	/** A client that played a whole video again: no longer asked last. */
+	fun playedThrough(key: String) {
+		if (recentlyCutOff(key)) cutOffs()?.edit()?.remove("cut:$key")?.apply()
+	}
+
 	private fun request(client: Client, videoId: String): JSONObject {
 		val c = JSONObject()
 			.put("clientName", client.name)
@@ -181,7 +203,7 @@ object Streams {
 	 * [exclude]: apps whose streams already failed for this video. Throws with YouTube's reason when none gets any.
 	 * Background thread.
 	 */
-	fun load(videoId: String, exclude: Set<String> = emptySet()): StreamInfo {
+	fun load(videoId: String, exclude: Set<String> = emptySet(), quick: Boolean = false): StreamInfo {
 		val problems = ArrayList<String>()
 		var firstReason: String? = null
 		try {
@@ -190,7 +212,10 @@ object Streams {
 			problems.add("visitor: ${e.message}")
 		}
 		// yt-dlp's default clients first (no PO token needed), then the ones whose streams stop after a minute.
+		// [quick] (previews, a few seconds): the fastest first, whatever happened lately. Otherwise clients cut off
+		// after a minute lately go last.
 		val clients = listOf(VISIONOS, TV_SAMSUNG_AUTH, TV_SAMSUNG, ANDROID, IOS).filter { !it.auth || Auth.signedIn }
+			.let { all -> if (quick) all else all.sortedBy { if (recentlyCutOff(key(it))) 1 else 0 } }
 		for (client in clients) {
 			if (key(client) in exclude) continue
 			val solver = needsSolver(client)

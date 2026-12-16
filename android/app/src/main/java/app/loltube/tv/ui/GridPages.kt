@@ -101,9 +101,17 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 	/** How a page orders what it loaded (Newest uploads: newest first). */
 	protected open fun arrange(items: List<Item>): List<Item> = items
 
+	/** Which of the loaded cards are shown (Shorts hidden when you chose so; Subscriptions: the chosen section). */
+	protected open fun keep(list: List<Item>): List<Item> =
+		if (main.prefs.hideShorts) list.filter { it.kind != Kind.SHORT } else list
+
+	/** Everything loaded, before [keep]: the first cards ([fresh]) or more of them. */
+	protected open fun loadedRaw(list: List<Item>, fresh: Boolean) {}
+
 	protected fun setItems(items: List<Item>, token: String?) {
 		var list = arrange(items)
-		if (main.prefs.hideShorts) list = list.filter { it.kind != Kind.SHORT }
+		loadedRaw(list, true)
+		list = keep(list)
 		continuation = token
 		adapter.hasMore = token != null
 		adapter.replace(list)
@@ -130,7 +138,8 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 			if (gen != loadGen) return@background
 			continuation = feed.anyContinuation()
 			var list = arrange(feed.items())
-			if (main.prefs.hideShorts) list = list.filter { it.kind != Kind.SHORT }
+			loadedRaw(list, false)
+			list = keep(list)
 			adapter.append(list)
 			if (continuation == null) adapter.ended() else adapter.hasMore = true
 		}
@@ -373,9 +382,93 @@ class SubscriptionsPage(main: MainActivity) : GridPage(main, "subscriptions", le
 	private var selected: String? = null
 	private var pickJob: Runnable? = null
 
+	/** The sections above the cards: Videos, Shorts, Live (only when there is something live). */
+	private enum class Section(val label: String) { VIDEOS("Videos"), SHORTS("Shorts"), LIVE("Live") }
+	private var section = Section.VIDEOS
+	private val raw = ArrayList<Item>()
+	private val sectionBar = LinearLayout(main).apply { orientation = LinearLayout.HORIZONTAL }
+	private val sectionViews = LinkedHashMap<Section, View>()
+	/** More Shorts: the token of the subscriptions' Shorts row, loaded when the Shorts section is open. */
+	private var shortsToken: String? = null
+	private var shortsPages = 0
+	private var loadingShorts = false
+
 	init {
 		channelScroll.addView(channels, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-		frame.addView(channelScroll, FrameLayout.LayoutParams(Theme.dp(CHANNELS_DP + 20), ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(104 - 26 + main.pageTopDp(26)) })
+		frame.addView(channelScroll, FrameLayout.LayoutParams(Theme.dp(CHANNELS_DP + 20), ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerHeightDp() - 26 + main.pageTopDp(26)) })
+		for (s in Section.values()) {
+			val chip = Theme.text(main, s.label, 15f, Theme.TEXT2, Theme.bold).apply {
+				setTextColor(Theme.navColors())
+				background = Theme.navBackground()
+				isFocusable = true
+				isClickable = true
+				gravity = Gravity.CENTER
+				setPadding(Theme.dp(18), Theme.dp(7), Theme.dp(18), Theme.dp(7))
+				isSelected = s == section
+				setOnClickListener { showSection(s) }
+				setOnFocusChangeListener { v, has ->
+					if (has && s != section) v.postDelayed({ if (v.hasFocus()) showSection(s) }, 350)
+				}
+			}
+			sectionViews[s] = chip
+			sectionBar.addView(chip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = Theme.dp(8) })
+		}
+		sectionViews[Section.LIVE]?.visibility = View.GONE
+		header.addView(sectionBar, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(10) })
+	}
+
+	override fun headerHeightDp(): Int = 150
+
+	override fun keep(list: List<Item>): List<Item> = list.filter {
+		when (section) {
+			Section.VIDEOS -> it.kind == Kind.VIDEO
+			Section.SHORTS -> it.kind == Kind.SHORT
+			Section.LIVE -> it.kind == Kind.LIVE
+		}
+	}
+
+	override fun loadedRaw(list: List<Item>, fresh: Boolean) {
+		if (fresh) raw.clear()
+		val seen = raw.mapTo(HashSet()) { it.kind.name + it.id }
+		for (i in list) if (seen.add(i.kind.name + i.id)) raw.add(i)
+		sectionViews[Section.LIVE]?.visibility = if (raw.any { it.kind == Kind.LIVE } || section == Section.LIVE) View.VISIBLE else View.GONE
+	}
+
+	/** Another section: the same loaded cards, other ones shown (Shorts: more are loaded when there are few). */
+	private fun showSection(s: Section) {
+		if (s == section) return
+		section = s
+		for ((k, v) in sectionViews) v.isSelected = k == s
+		val list = keep(raw)
+		adapter.replace(list)
+		grid.scrollToPosition(0)
+		if (list.isEmpty()) state.show(if (s == Section.SHORTS) "No Shorts yet" else "Nothing here", "", null, null) else state.hide()
+		updateSub()
+		if (s == Section.SHORTS) moreShorts()
+	}
+
+	private fun moreShorts() {
+		val token = shortsToken ?: return
+		if (loadingShorts || shortsPages >= 4 || raw.count { it.kind == Kind.SHORT } >= 60) return
+		loadingShorts = true
+		main.background({ Parse.feed(InnerTube.more(token)) }, fail = { loadingShorts = false }) { feed ->
+			loadingShorts = false
+			shortsPages++
+			shortsToken = feed.anyContinuation()
+			val before = raw.size
+			loadedRaw(feed.items().filter { it.kind == Kind.SHORT }, false)
+			if (raw.size > before && section == Section.SHORTS) {
+				adapter.replace(keep(raw))
+				state.hide()
+				moreShorts()
+			}
+		}
+	}
+
+	private fun updateSub() {
+		val current = tabs.firstOrNull { it.params == selected }
+		val who = if (current == null || current.params == null) "Everything new" else current.title
+		subView.text = "$who · ${section.label}"
 	}
 
 	override fun onShow() {
@@ -407,8 +500,12 @@ class SubscriptionsPage(main: MainActivity) : GridPage(main, "subscriptions", le
 			tabs = feed.tabs
 			buildChannels()
 		}
-		val current = tabs.firstOrNull { it.params == selected }
-		subView.text = if (current == null || current.params == null) "Everything new, newest first" else current.title
+		// The subscriptions' Shorts row (only Shorts in it) has more behind it.
+		shortsToken = feed.shelves.firstOrNull { sh -> sh.items.isNotEmpty() && sh.items.all { it.kind == Kind.SHORT } }?.continuation
+		shortsPages = 0
+		updateSub()
+		if (keep(raw).isEmpty() && raw.isNotEmpty()) state.show(if (section == Section.SHORTS) "No Shorts yet" else "Nothing here", "", null, null)
+		if (section == Section.SHORTS) moreShorts()
 	}
 
 	private fun buildChannels() {

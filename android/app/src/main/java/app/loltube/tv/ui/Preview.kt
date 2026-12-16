@@ -55,11 +55,15 @@ class Preview(private val main: MainActivity) {
 			return
 		}
 		stop()
-		if (!main.prefs.previews || !item.isVideo) return
-		val r = Runnable { if (card.hasFocus() || card.isFocused) open(item, card, rowKey, banner) }
+		if (!main.prefs.previews || !item.isVideo || !onScreen()) return
+		val r = Runnable { if ((card.hasFocus() || card.isFocused) && onScreen()) open(item, card, rowKey, banner) }
 		pending = r
 		handler.postDelayed(r, main.prefs.previewDelay.coerceIn(1, 30) * 1000L)
 	}
+
+	/** Only while LolTube is on screen (resumed): a preview never plays behind the player or after you left. */
+	private fun onScreen(): Boolean =
+		main.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && !main.isFinishing
 
 	fun stop() {
 		pending?.let { handler.removeCallbacks(it) }
@@ -224,13 +228,16 @@ class Preview(private val main: MainActivity) {
 
 		job = main.scope.launch {
 			val si = try {
-				withContext(Dispatchers.IO) { Streams.load(item.id) }
+				withContext(Dispatchers.IO) { Streams.load(item.id, quick = true) }
 			} catch (e: Exception) {
 				Diag.log("preview ${item.id}: ${e.message}")
 				stop()
 				return@launch
 			}
-			if (box !== b) return@launch
+			if (box !== b || !onScreen()) {
+				if (box === b) stop()
+				return@launch
+			}
 			val videos = Playback.pickVideos(main, main.prefs, si, 1080, allowHdr = false)
 			val audio = Playback.pickAudio(si, null)
 			val source = try {

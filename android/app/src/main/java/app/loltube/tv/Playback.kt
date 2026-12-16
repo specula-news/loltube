@@ -59,10 +59,17 @@ object Playback {
 	}
 
 	/** The picture streams to offer: one format family the TV's chip plays, no taller than [maxHeight] (0 = any). */
+	/**
+	 * Video codecs whose decoder failed on this TV during this app run (the TV's VP9 decoder sometimes gives up in the
+	 * middle of a video): the next pick uses another codec.
+	 */
+	val failedFamilies: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
 	fun pickVideos(context: Context, prefs: Prefs, si: StreamInfo, maxHeight: Int, allowHdr: Boolean = true): List<Format> {
 		val caps = VideoCaps.get(context).optJSONObject("hw")
 		val hdrOk = allowHdr && prefs.hdr && displaySupportsHdr(context)
-		val base = si.videos.filter { hdrOk || !it.hdr }.ifEmpty { si.videos }
+		val usable = si.videos.filter { it.family !in failedFamilies }.ifEmpty { si.videos }
+		val base = usable.filter { hdrOk || !it.hdr }.ifEmpty { usable }
 		fun limit(family: String, fps: Int): Int {
 			val c = caps?.optJSONObject(family) ?: return 4320
 			val h = if (fps > 30) c.optInt("h60", 0) else c.optInt("h30", 0)

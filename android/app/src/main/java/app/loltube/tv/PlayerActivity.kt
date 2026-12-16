@@ -176,8 +176,29 @@ class PlayerActivity : ComponentActivity() {
 		goFullScreen()
 	}
 
+	/** Not on screen (Home pressed, another app, leaving): nothing may start playing until you come back. */
+	private var away = false
+
+	override fun onStart() {
+		super.onStart()
+		away = false
+	}
+
+	override fun onPause() {
+		super.onPause()
+		// Leaving for good: the sound stops now, not when Android gets round to destroying the player.
+		if (isFinishing) {
+			away = true
+			player?.let {
+				it.playWhenReady = false
+				it.stop()
+			}
+		}
+	}
+
 	override fun onStop() {
 		super.onStop()
+		away = true
 		reportWatching(force = true)
 		player?.pause()
 	}
@@ -547,7 +568,8 @@ class PlayerActivity : ComponentActivity() {
 		applyTrackParameters()
 		p.setMediaSource(source, startMs)
 		p.prepare()
-		p.playWhenReady = true
+		// A stream that arrived after you left (a slow answer, a switch to another client) never starts playing.
+		p.playWhenReady = !away && !isFinishing
 		p.setPlaybackSpeed(prefs.speed / 100f)
 		val top = chosenVideos.maxOfOrNull { it.height } ?: 0
 		qualityNote = if (si.isLive) "LIVE" else "${chosenVideos.firstOrNull()?.family?.uppercase().orEmpty()} up to ${top}p"
@@ -615,6 +637,23 @@ class PlayerActivity : ComponentActivity() {
 				val http = findHttpCode(error)
 				val si = info
 				Diag.problem(this@PlayerActivity, "playback error ${si?.client?.let { Streams.key(it) }}", "$videoId: ${error.errorCodeName} http=$http client=${si?.client?.let { Streams.key(it) }} pos=${p.currentPosition / 1000}s ${error.message} | ${Streams.lastProblems}")
+				if (away || isFinishing) return
+				// The TV's decoder gave up on this codec: same streams, another codec, from the same place.
+				val family = chosenVideos.firstOrNull()?.family
+				val decoder = error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
+					error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
+				if (decoder && family != null && family !in Playback.failedFamilies && si != null && retries < 5 &&
+					si.videos.any { it.family != family }) {
+					retries++
+					Playback.failedFamilies.add(family)
+					Diag.log("decoder failed on $family: trying another codec")
+					val pos = p.currentPosition
+					p.stop()
+					prepare(pos)
+					return
+				}
+				// Refused while playing: this client wants a PO token now; the next videos ask another one first.
+				if (http == 403 && si != null) Streams.cutOff(Streams.key(si.client))
 				switchClient("${error.errorCodeName}${if (http != null) " (HTTP $http)" else ""}", http == 403)
 			}
 		})
@@ -630,6 +669,7 @@ class PlayerActivity : ComponentActivity() {
 	private fun switchClient(why: String, dropCurrent: Boolean) {
 		val si = info
 		val p = player
+		if (away || isFinishing) return
 		if (si == null || p == null || retries >= 5) {
 			showError("Playback stopped", why)
 			return
@@ -780,6 +820,7 @@ class PlayerActivity : ComponentActivity() {
 
 	private fun ended() {
 		reportWatching(force = true)
+		info?.client?.let { Streams.playedThrough(Streams.key(it)) }
 		val next = upNext.firstOrNull()
 		if (!prefs.autoplay || next == null) {
 			showControls(playButton)
