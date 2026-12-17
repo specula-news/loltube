@@ -121,7 +121,8 @@ class MainActivity : ComponentActivity() {
 		// Settings kept on Li'Server: the newer copy wins (once per start); changes are saved there as you make them.
 		LiSync.onApplied = {
 			if (!isFinishing && !isDestroyed) {
-				LiSync.appliedNote = "Your settings were loaded from Li'Server"
+				LiSync.appliedNote = LiSync.applyNote ?: "Your settings were loaded from Li'Server"
+				LiSync.applyNote = null
 				restartUi(page?.navId?.takeIf { it.isNotEmpty() })
 			}
 		}

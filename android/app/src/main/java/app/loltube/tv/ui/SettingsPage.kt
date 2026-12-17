@@ -259,6 +259,14 @@ class SettingsPage(main: MainActivity) : Page(main) {
 	// ── Cloud (Li'Server): your settings there, what was saved and when, sync all your apps ─────────────
 	private fun buildLiServer() {
 		val host = LiSync.base()?.removePrefix("https://")
+		if (LiSync.trying) {
+			header("Trying")
+			action(
+				"Trying ${LiSync.tryingName}'s settings",
+				"Yours are kept on this TV and automatic sync is paused: nothing is saved as yours meanwhile",
+				"Go back",
+			) { tryingMenu() }
+		}
 		header("Account")
 		action(
 			"Li'Server address",
@@ -332,7 +340,102 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			action("Load from cloud", "Replaces this TV's settings with the copy on Li'Server (asks first)") { loadFromServer() }
 		}
 		action("Sync all my apps now", "LolTube, Lolflix and Loltab each save their changes, or take a newer copy from the cloud") { syncAll() }
+
+		header("Share")
+		if (LiSync.signedIn) {
+			action(
+				"Share my settings",
+				if (LiSync.sharing) {
+					"Shared since ${LiSync.format(LiSync.sharedAt)} · everyone with an account on ${host ?: "your Li'Server"} can try them · OK stops sharing"
+				} else {
+					"Let everyone with an account on ${host ?: "your Li'Server"} try your look and settings (never your sign-ins)"
+				},
+				if (LiSync.sharing) "On" else "Off",
+			) { toggleShare() }
+			action("Try someone's settings", "The look and settings others share on your Li'Server; you can go back to your own") { trySomeone() }
+			note("Never shared: your YouTube sign-in, passwords, servers, search history and this TV's picture settings (size, codec, HDR).")
+			askShare()
+		} else {
+			action("Share my settings", "Sign in to Li'Server first", "Sign in") { liSignIn() }
+		}
 		if (LiSync.signedIn) askCloud(force = false)
+	}
+
+	/** Whether Li'Server still has your shared copy (once when Cloud opens, at most every 30 s). */
+	private fun askShare() {
+		if (System.currentTimeMillis() - LiSync.shareCheckedAt < 30_000) return
+		val before = LiSync.sharing to LiSync.sharedAt
+		main.background({ LiSync.shareState() }, fail = {}) {
+			if ((LiSync.sharing to LiSync.sharedAt) != before && main.page === this && current == Section.LISERVER) refresh()
+		}
+	}
+
+	private fun toggleShare() {
+		if (LiSync.sharing) {
+			Menus.show(main, "Stop sharing your settings?", listOf(
+				MenuItem("Stop sharing", "Others can no longer try them; whoever is trying them keeps them until they go back") {
+					main.background({ LiSync.stopSharing() }, fail = { e -> main.toast(e.message ?: "Couldn't stop sharing") }) {
+						main.toast("Your settings are no longer shared")
+						if (main.page === this && current == Section.LISERVER) refresh()
+					}
+				},
+				MenuItem("Cancel") {},
+			))
+			return
+		}
+		if (LiSync.trying) {
+			main.toast("Go back to your own settings or keep ${LiSync.tryingName}'s first")
+			return
+		}
+		Menus.show(main, "Share your settings?", listOf(
+			MenuItem("Share them", "Your look, cards, layout, Home rows, playback, subtitles and SponsorBlock choices") {
+				main.toast("Sharing…")
+				main.background({ LiSync.shareNow() }, fail = { e -> main.toast(e.message ?: "Couldn't share") }) {
+					main.toast("Shared: everyone on your Li'Server can try them")
+					if (main.page === this && current == Section.LISERVER) refresh()
+				}
+			},
+			MenuItem("Cancel") {},
+		), body = "Everyone with an account on your Li'Server can try them and go back to their own. While shared, the copy follows your changes. Never shared: your YouTube sign-in, passwords, servers, search history and this TV's picture settings.")
+	}
+
+	private fun trySomeone() {
+		main.background({ LiSync.sharedCopies() }, fail = { e -> main.toast(e.message ?: "Li'Server couldn't be reached") }) { all ->
+			val others = all.filter { !it.mine }
+			if (others.isEmpty()) {
+				main.toast(if (all.isEmpty()) "Nobody shares their LolTube settings yet" else "Only you share your LolTube settings so far")
+				return@background
+			}
+			Menus.show(main, "Try someone's settings", others.map { copy ->
+				MenuItem(copy.name, "Shared ${LiSync.format(copy.saved * 1000)} · ${copy.keys} settings") { confirmTry(copy) }
+			} + MenuItem("Cancel") {})
+		}
+	}
+
+	private fun confirmTry(copy: LiSync.SharedCopy) {
+		Menus.show(main, "Try ${copy.name}'s settings?", listOf(
+			MenuItem("Try them", if (LiSync.trying) "Your own stay kept on this TV" else "Yours are kept on this TV; Settings › Cloud brings them back") {
+				main.toast("Loading ${copy.name}'s settings…")
+				main.background({ LiSync.trySettings(copy) }, fail = { e -> main.toast(e.message ?: "Couldn't load them") }) {}
+			},
+			MenuItem("Cancel") {},
+		), body = "LolTube starts its screens again with their look and settings. Your sign-ins, servers and this TV's picture settings stay as they are, and nothing is saved as yours until you choose Keep them.")
+	}
+
+	private fun tryingMenu() {
+		val name = LiSync.tryingName
+		Menus.show(main, "Trying $name's settings", listOf(
+			MenuItem("Go back to my own", "Your settings as they were before you tried $name's") {
+				main.background({ LiSync.goBackToOwn() }, fail = { e -> main.toast(e.message ?: "Couldn't bring them back") }) {}
+			},
+			MenuItem("Keep them", "They become your settings" + if (LiSync.onServer) " and are saved as yours on Li'Server" else "") {
+				main.background({ LiSync.keepTried() }, fail = { e -> main.toast(e.message ?: "Couldn't keep them") }) {
+					main.toast("$name's settings are yours now")
+					if (main.page === this && current == Section.LISERVER) refresh()
+				}
+			},
+			MenuItem("Cancel") {},
+		))
 	}
 
 	/** A row that only shows something. */
