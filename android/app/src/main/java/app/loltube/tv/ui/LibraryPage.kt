@@ -49,8 +49,11 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 		val playlistId: String? = null,
 	)
 
-	/** What the library pages hold besides History, Watch later and Liked videos. */
-	private class Found(val playlists: List<Item>, val others: List<Section>)
+	/**
+	 * What the library pages hold besides History, Watch later and Liked videos. [specials]: Liked videos and Watch
+	 * later as playlist cards (picture and count), shown first under Playlists like on YouTube.
+	 */
+	private class Found(val playlists: List<Item>, val others: List<Section>, val specials: List<Item> = emptyList())
 
 	private val menuScroll = TvScrollView(main)
 	private val menu = LinearLayout(main).apply {
@@ -102,7 +105,10 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 		val s = sections.firstOrNull { it.key == selected } ?: sections.first().also { selected = it.key }
 		subView.text = about(s)
 		if (s.key == "playlists") {
-			load({ Feed(listOf(Shelf("", discover().playlists.toMutableList())), null, emptyList(), null, null, "library-playlists") }) {
+			load({
+				val f = discover()
+				Feed(listOf(Shelf("", (f.specials + f.playlists).toMutableList())), null, emptyList(), null, null, "library-playlists")
+			}) {
 				state.show("No playlists yet", "Playlists you make or save on YouTube show up here.", "Look again", {
 					found = null
 					reload()
@@ -180,7 +186,8 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 			val seenTabs = HashSet<String>()
 			fun addPlaylist(i: Item) {
 				val pid = (i.playlistId ?: i.browseId?.removePrefix("VL") ?: i.id).trim()
-				if (pid.isEmpty() || pid == "WL" || pid == "LL") return
+				// Only real playlists (yours, saved ones, albums) with a name: never videos, mixes or other pages.
+				if (pid == "WL" || pid == "LL" || !isPlaylistId(pid, saysPlaylist = i.kind == Kind.PLAYLIST) || i.title.isBlank()) return
 				val known = lists[pid]
 				// Keep the one with a picture and a name.
 				if (known == null || (known.thumb == null && i.thumb != null) || (known.title.isBlank() && i.title.isNotBlank())) {
@@ -209,9 +216,14 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 				}
 			}
 			val pool = Executors.newFixedThreadPool(3)
+			val specials = ArrayList<Item>()
 			val shapes = ArrayList<String>()
 			val samples = ArrayList<String>()
 			try {
+				val specialJobs = listOf(
+					pool.submit(Callable { special("LL", "Liked videos") }),
+					pool.submit(Callable { special("WL", "Watch later") }),
+				)
 				val jobs = LIBRARY_PAGES.map { id -> id to pool.submit(Callable { pagesRaw(id, null) }) }
 				for ((id, job) in jobs) {
 					try {
@@ -229,12 +241,20 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 						Diag.log("library $id: ${e.message}")
 					}
 				}
+				for (j in specialJobs) {
+					try {
+						specials.add(j.get(30, TimeUnit.SECONDS))
+					} catch (e: Exception) {
+						Diag.log("library special: ${e.message}")
+					}
+				}
 			} finally {
 				pool.shutdown()
 			}
 			Diag.page("library-found", JSONObject().put("playlists", lists.size).put("others", others.size).put("pages", shapes.joinToString(" | "))
-				.put("names", lists.values.joinToString(", ") { it.title.take(30) }.take(400)).put("cards", samples.take(8).joinToString(" | ").take(1200)))
-			val f = Found(lists.values.toList(), others.distinctBy { it.key })
+				.put("names", lists.values.joinToString(", ") { it.title.take(30) }.take(400))
+				.put("specials", specials.joinToString(", ") { "${it.title}=${it.meta}${if (it.thumb == null) " (no picture)" else ""}" }).put("cards", samples.take(8).joinToString(" | ").take(1200)))
+			val f = Found(lists.values.toList(), others.distinctBy { it.key }, specials)
 			found = f
 			return f
 		}
@@ -276,12 +296,13 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 			val type = t.optString("contentType")
 			val cmd = if (lockup) t.optJSONObject("rendererContext")?.optJSONObject("commandContext")?.optJSONObject("onTap") else t.optJSONObject("onSelectCommand")
 			val fromCmd = deepString(cmd, "playlistId", 0) ?: deepString(cmd, "browseId", 0)?.takeIf { it.startsWith("VL") }
+			val saysPlaylist = type.contains("PLAYLIST", ignoreCase = true)
 			val pid = when {
-				isPlaylistId(contentId) -> contentId
-				type.contains("PLAYLIST", ignoreCase = true) -> fromCmd ?: contentId
+				isPlaylistId(contentId, saysPlaylist) -> contentId
+				saysPlaylist -> fromCmd ?: contentId
 				playlistPage -> fromCmd
 				else -> null
-			}?.removePrefix("VL")?.takeIf { isPlaylistId(it) }
+			}?.removePrefix("VL")?.takeIf { isPlaylistId(it, saysPlaylist) }
 			val title: String
 			val thumb: String?
 			if (lockup) {
@@ -299,7 +320,7 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 				val keys = cmd?.keys()?.asSequence()?.filter { it != "clickTrackingParams" }?.toList()?.joinToString("+").orEmpty()
 				samples.add("${title.take(24)} [type=${type.removePrefix("TILE_CONTENT_TYPE_")} id=${contentId.take(20)} cmd=$keys -> ${pid ?: "-"}]")
 			}
-			if (pid != null) out.add(Item(Kind.PLAYLIST, pid, title, "", "", thumb, browseId = "VL$pid", playlistId = pid))
+			if (pid != null && title.isNotBlank()) out.add(Item(Kind.PLAYLIST, pid, title, "", "", thumb, browseId = "VL$pid", playlistId = pid))
 		}
 		fun walk(n: Any?, depth: Int) {
 			if (n == null || depth > 50) return
@@ -323,10 +344,76 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 		return out
 	}
 
-	/** A playlist id: longer than a video id (11), only id letters, not a channel (UC…), not Watch later / Liked. */
-	private fun isPlaylistId(s: String?): Boolean {
+	/**
+	 * A real playlist id: yours and saved ones start with PL, albums with OLAK5uy_. A channel's uploads (UU…) or
+	 * favourites (FL…) only when the card itself says it is a playlist. Never a video id, a mix (RD…), a channel or
+	 * another page's id, never Watch later / Liked videos (they are listed on their own).
+	 */
+	private fun isPlaylistId(s: String?, saysPlaylist: Boolean = false): Boolean {
 		val id = s?.removePrefix("VL") ?: return false
-		return id.length >= 13 && !id.startsWith("UC") && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+		if (id.isEmpty() || !id.all { it.isLetterOrDigit() || it == '-' || it == '_' }) return false
+		return when {
+			id.startsWith("PL") && id.length >= 18 -> true
+			id.startsWith("OLAK5uy_") && id.length >= 20 -> true
+			saysPlaylist && (id.startsWith("UU") || id.startsWith("FL")) && id.length >= 20 -> true
+			else -> false
+		}
+	}
+
+	/**
+	 * Liked videos (LL) or Watch later (WL) as a playlist card: the first video's picture and the number of videos
+	 * (from the list's header when YouTube gives it, else the videos on its first page).
+	 */
+	private fun special(pid: String, title: String): Item {
+		val browse = "VL$pid"
+		return try {
+			val json = InnerTube.browse(browse, null)
+			val feed = Parse.feed(json)
+			val videos = feed.items().filter { it.isVideo }.toMutableList()
+			var count = videoCount(json, 0)
+			if (count == null) {
+				// No count in the header: count the videos on up to three more pages.
+				var token = feed.anyContinuation()
+				var n = 0
+				while (token != null && n < 3) {
+					val more = Parse.feed(InnerTube.more(token))
+					videos.addAll(more.items().filter { it.isVideo })
+					token = more.anyContinuation()
+					n++
+				}
+				val total = videos.distinctBy { it.id }.size
+				count = if (total == 0) "No videos yet" else "$total${if (token != null) "+" else ""} video${if (total == 1) "" else "s"}"
+			}
+			Item(Kind.PLAYLIST, pid, title, "Private playlist", count, videos.firstOrNull()?.pictureFallback(), browseId = browse, playlistId = pid)
+		} catch (e: Exception) {
+			Diag.log("library $browse: ${e.message}")
+			Item(Kind.PLAYLIST, pid, title, "Private playlist", "", null, browseId = browse, playlistId = pid)
+		}
+	}
+
+	/** "125 videos" from a playlist page's texts (its header), if YouTube gives it. */
+	private fun videoCount(node: Any?, depth: Int): String? {
+		if (node == null || depth > 40) return null
+		when (node) {
+			is JSONObject -> {
+				if (node.has("simpleText") || node.has("runs") || node.opt("content") is String) {
+					val t = (if (node.opt("content") is String) node.optString("content") else Parse.text(node)).trim()
+					if (t.length < 60) COUNT.find(t)?.let { m ->
+						val n = m.groupValues[1].filter { it.isDigit() }
+						if (n.isNotEmpty()) return "$n video${if (n == "1") "" else "s"}"
+					}
+				}
+				val keys = node.keys()
+				while (keys.hasNext()) {
+					val k = keys.next()
+					// Not inside the video cards: a video's title could start with "10 videos".
+					if (k in SKIP_FOR_COUNT) continue
+					videoCount(node.opt(k), depth + 1)?.let { return it }
+				}
+			}
+			is org.json.JSONArray -> for (i in 0 until node.length()) videoCount(node.opt(i), depth + 1)?.let { return it }
+		}
+		return null
 	}
 
 	/** The first text under [key] anywhere below [node] (a few levels). */
@@ -495,6 +582,9 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 	companion object {
 		const val MENU_DP = 250
 		private val LIBRARY_PAGES = listOf("FEmy_youtube", "FEplaylist_aggregation", "FElibrary")
+		private val SKIP_FOR_COUNT = setOf("responseContext", "frameworkUpdates", "tileRenderer", "videoRenderer", "playlistVideoRenderer",
+			"gridVideoRenderer", "compactVideoRenderer", "lockupViewModel", "reelItemRenderer", "shortsLockupViewModel")
+		private val COUNT = Regex("^([0-9][0-9 .,\u00a0]*)\\s*videos?\\b", RegexOption.IGNORE_CASE)
 		private val HISTORY = listOf("history", "historik")
 		private val LATER = listOf("watch later", "titta senare", "se senare")
 		private val LIKED = listOf("liked", "gillade", "gillar")

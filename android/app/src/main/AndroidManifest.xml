@@ -77,5 +77,14 @@
 		<receiver
 			android:name=".InstallReceiver"
 			android:exported="false" />
+
+		<!-- "Sync all my apps" (Cloud in Settings) from Lolflix, Loltab or LolTube: syncs LolTube's own settings. -->
+		<receiver
+			android:name=".CloudSyncReceiver"
+			android:exported="true">
+			<intent-filter>
+				<action android:name="app.lolish.action.CLOUD_SYNC" />
+			</intent-filter>
+		</receiver>
 	</application>
 </manifest>

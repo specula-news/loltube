@@ -57,7 +57,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 
 	private enum class Section(val label: String, val icon: Int, val group: String?, val about: String) {
 		ACCOUNT("Account", R.drawable.ic_person, null, "Your YouTube sign-in"),
-		LISERVER("Li'Server & your settings", R.drawable.ic_cloud, null, "Your Li'Server user, and whether your settings stay on this TV or are kept on Li'Server"),
+		LISERVER("Cloud (Li'Server)", R.drawable.ic_cloud, null, "Your settings in the cloud on your Li'Server: what was saved and when, and sync all your apps at once"),
 		COLOURS("Colours & text", R.drawable.ic_cat_palette, "Appearance", "Accent colour and text size"),
 		CARDS("Cards", R.drawable.ic_cat_stack, "Appearance", "Card size, where the title goes, what the cards show"),
 		LAYOUT("Top bar & layout", R.drawable.ic_tune, "Appearance", "Top bar size and the space under it, menu on top or at the side, its pages, the background"),
@@ -256,19 +256,19 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		}
 	}
 
-	// ── Li'Server: your user there, and where your settings are kept ────────────────────────
+	// ── Cloud (Li'Server): your settings there, what was saved and when, sync all your apps ─────────────
 	private fun buildLiServer() {
 		val host = LiSync.base()?.removePrefix("https://")
-		header("Li'Server")
+		header("Account")
 		action(
 			"Li'Server address",
 			if (LiSync.address.isEmpty()) "The Li'Server your updates come from (Lolflix's, or Settings › Updates)" else "Typed here",
 			host ?: "Not set",
 		) { editLiAddress() }
 		if (LiSync.signedIn) {
-			action("Signed in as ${LiSync.user}", "On ${host ?: "your Li'Server"}. Your settings there are kept under this user.", "Sign out") {
+			action("Account", "${LiSync.user} on ${host ?: "your Li'Server"}", "Sign out") {
 				Menus.show(main, "Sign out of Li'Server?", listOf(
-					MenuItem("Sign out", "Your settings stay on this TV; they are no longer saved on Li'Server") {
+					MenuItem("Sign out", "Your settings stay on this TV; they are no longer synced") {
 						main.background({ LiSync.signOut() }) {
 							main.toast("Signed out of Li'Server")
 							refresh()
@@ -278,25 +278,86 @@ class SettingsPage(main: MainActivity) : Page(main) {
 				))
 			}
 		} else {
-			action("Sign in to Li'Server", "With your Li'Server user name and password (the same as on Li'Server's website)") { liSignIn { chooseWhere() } }
+			action("Account", "Not signed in · OK signs in with your Li'Server user name and password", "Sign in") { liSignIn { chooseWhere() } }
 		}
-		header("Your settings")
+
+		header("Sync")
 		action(
-			"Where your settings are kept",
-			"On Li'Server they follow your user to every TV with Loltube, saved a few seconds after each change",
-			if (LiSync.onServer) "On Li'Server" else "On this TV only",
-		) { chooseWhere() }
-		if (LiSync.signedIn) {
-			action("Save to Li'Server now", LiSync.statusLine()) {
-				main.toast("Saving…")
-				main.background({ LiSync.upload() }) {
-					main.toast("Your settings are saved on Li'Server")
+			"Sync automatically",
+			"On: saved a few seconds after each change, and a newer copy from another TV is taken when LolTube starts. Off: this TV only.",
+			if (LiSync.onServer) "On" else "Off",
+		) {
+			when {
+				LiSync.onServer -> {
+					LiSync.keepLocal()
+					main.toast("Sync is off: your settings stay on this TV")
 					refresh()
 				}
+				!LiSync.signedIn -> liSignIn { keepOnServer() }
+				else -> keepOnServer()
 			}
-			action("Load from Li'Server", "Puts the settings saved there on this TV (replaces this TV's)") { loadFromServer() }
 		}
-		note("Only Loltube's settings are kept there (look, playback, Home rows, SponsorBlock…), never your YouTube sign-in. Every Li'Server user has their own. The update server and search history stay on each TV.")
+		info("Saved from this TV", "The last time this TV saved its settings to the cloud", LiSync.format(LiSync.savedFromHereAt))
+		val remote = LiSync.lastRemote
+		val remoteRow = row(
+			"Newest copy on Li'Server",
+			when {
+				!LiSync.signedIn -> "Sign in to see it"
+				remote == null -> "Asking Li'Server… (OK asks again)"
+				remote.settings == null -> "Nothing saved there yet (OK asks again)"
+				else -> "Saved from ${remote.device.ifBlank { "a TV" }} (OK asks again)"
+			},
+		)
+		setValue(remoteRow, when {
+			!LiSync.signedIn -> ""
+			remote == null -> "…"
+			remote.settings == null -> "None yet"
+			else -> LiSync.format(remote.saved * 1000)
+		})
+		remoteRow.row.setOnClickListener { askCloud(force = true) }
+		remoteRow.row.setOnKeyListener { _, keyCode, _ -> keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT }
+		info("Loaded on this TV", "The last time this TV took the copy from the cloud", LiSync.format(LiSync.loadedHereAt))
+		info("What is synced", "Look, cards, top bar & layout, Home rows, playback, subtitles, SponsorBlock & DeArrow", "${LiSync.syncedCount()} settings")
+		note("Never synced: your YouTube sign-in, passwords, search history and the update server. Every Li'Server user has their own copy.")
+
+		header("Now")
+		if (LiSync.signedIn) {
+			action("Save to cloud now", "Replaces the copy on Li'Server with this TV's settings") {
+				main.toast("Saving…")
+				main.background({ LiSync.upload() }, fail = { e -> main.toast(e.message ?: "Couldn't save") }) {
+					main.toast("Saved")
+					if (main.page === this) refresh()
+				}
+			}
+			action("Load from cloud", "Replaces this TV's settings with the copy on Li'Server (asks first)") { loadFromServer() }
+		}
+		action("Sync all my apps now", "LolTube, Lolflix and Loltab each save their changes, or take a newer copy from the cloud") { syncAll() }
+		if (LiSync.signedIn) askCloud(force = false)
+	}
+
+	/** A row that only shows something. */
+	private fun info(title: String, detail: String, value: String) {
+		val v = row(title, detail)
+		setValue(v, value)
+		v.row.setOnKeyListener { _, keyCode, _ -> keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT }
+	}
+
+	/** What the cloud has (once when Cloud opens, again with OK): the rows show its date and device. */
+	private fun askCloud(force: Boolean) {
+		if (!force && LiSync.lastRemote != null && System.currentTimeMillis() - LiSync.lastRemoteAt < 30_000) return
+		main.background({ LiSync.fetch() }, fail = { e -> if (force) main.toast(e.message ?: "Li'Server couldn't be reached") }) {
+			if (main.page === this && current == Section.LISERVER) refresh()
+		}
+	}
+
+	/** Sync this app now and ask Lolflix and Loltab to do the same. */
+	private fun syncAll() {
+		main.toast("Syncing…")
+		LiSync.askOtherApps(main)
+		main.background({ LiSync.smartSync() }, fail = { e -> main.toast("LolTube: ${e.message ?: "couldn't sync"}") }) { what ->
+			main.toast("LolTube: $what · Lolflix and Loltab were asked to sync too")
+			if (main.page === this && current == Section.LISERVER) refresh()
+		}
 	}
 
 	private fun editLiAddress() {
@@ -395,12 +456,15 @@ class SettingsPage(main: MainActivity) : Page(main) {
 				main.toast("Li'Server has no settings saved for ${LiSync.user} yet")
 				return@background
 			}
-			val from = listOf(remote.device, if (remote.saved > 0) java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(remote.saved * 1000)) else "")
-				.filter { it.isNotBlank() }.joinToString(", ")
-			Menus.show(main, "Replace this TV's settings?", listOf(
-				MenuItem("Load them", "Loltube starts its screens again with them") { main.background({ LiSync.apply(remote) }) {} },
+			Menus.show(main, "Load the copy from the cloud?", listOf(
+				MenuItem("Load it", "This TV's settings are replaced; LolTube starts its screens again with them") {
+					main.background({ LiSync.apply(remote) }, fail = { e -> main.toast(e.message ?: "Couldn't load it") }) {
+						main.toast("Loaded the copy from " + LiSync.format(remote.saved * 1000))
+					}
+				},
 				MenuItem("Cancel") {},
-			), subtitle = "With the ones saved on Li'Server" + if (from.isEmpty()) "" else " ($from)")
+			), subtitle = "Saved " + (if (remote.saved > 0) LiSync.format(remote.saved * 1000) else "on Li'Server") +
+				(if (remote.device.isNotBlank()) " from ${remote.device}" else ""))
 		}
 	}
 
