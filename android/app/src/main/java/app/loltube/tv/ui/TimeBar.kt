@@ -19,6 +19,13 @@ class TimeBar(context: Context) : View(context) {
 			invalidate()
 		}
 
+	/** Where chapters start: a small gap in the bar at each one (none at the very start). */
+	var chapters: List<Long> = emptyList()
+		set(value) {
+			field = value
+			invalidate()
+		}
+
 	private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 	private val rect = RectF()
 
@@ -56,6 +63,16 @@ class TimeBar(context: Context) : View(context) {
 			rect.set(x(s), cy - h / 2, maxOf(x(e), x(s) + Theme.dpf(2f)), cy + h / 2)
 			paint.color = color
 			canvas.drawRect(rect, paint)
+		}
+		if (chapters.isNotEmpty() && duration > 0) {
+			paint.color = 0xCC000000.toInt()
+			val gap = Theme.dpf(2.5f)
+			for (t in chapters) {
+				if (t <= 0 || t >= duration) continue
+				val cx = x(t)
+				rect.set(cx - gap / 2, cy - h / 2 - Theme.dpf(1f), cx + gap / 2, cy + h / 2 + Theme.dpf(1f))
+				canvas.drawRect(rect, paint)
+			}
 		}
 		if (isFocused) {
 			paint.color = 0xFFFFFFFF.toInt()

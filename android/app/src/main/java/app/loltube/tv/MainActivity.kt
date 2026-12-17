@@ -136,6 +136,8 @@ class MainActivity : ComponentActivity() {
 				LiSync.startupSync()
 			}, fail = {}) {}
 		}, 2500)
+		// Li'Server's Projects page: which version runs on this TV (once, ~10 s after start).
+		root.postDelayed({ background({ LiSync.hello() }, fail = {}) {} }, 10_000)
 		Diag.log("opened: ${intent.action} ${intent.categories} flags=${Integer.toHexString(intent.flags)}")
 		handleIntent(intent)
 		tickClock()

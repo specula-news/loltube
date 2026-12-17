@@ -210,13 +210,20 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 			}
 			val pool = Executors.newFixedThreadPool(3)
 			val shapes = ArrayList<String>()
+			val samples = ArrayList<String>()
 			try {
-				val jobs = LIBRARY_PAGES.map { id -> id to pool.submit(Callable { pages(id, null) }) }
+				val jobs = LIBRARY_PAGES.map { id -> id to pool.submit(Callable { pagesRaw(id, null) }) }
 				for ((id, job) in jobs) {
 					try {
-						val f = job.get(30, TimeUnit.SECONDS)
+						val got = job.get(30, TimeUnit.SECONDS)
+						val f = got.feed
 						shapes.add("$id: ${f.items().size} cards, ${f.tabs.size} tabs (${f.tabs.joinToString(", ") { it.title + "=" + it.browseId }.take(300)}) ${f.shapes.take(200)}")
 						read(f, 0)
+						// YouTube's TV app shows a playlist as a card that plays it (a "video" card with the playlist in
+						// its command, or the playlist's id as the card's id): read the raw cards too. On the playlists
+						// page every card is a playlist.
+						val playlistPage = id == "FEplaylist_aggregation"
+						for (raw in got.raw) for (p in rawPlaylists(raw, playlistPage, if (playlistPage) samples else null)) addPlaylist(p)
 					} catch (e: Exception) {
 						shapes.add("$id: ${e.message}")
 						Diag.log("library $id: ${e.message}")
@@ -225,26 +232,115 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 			} finally {
 				pool.shutdown()
 			}
-			Diag.page("library-found", JSONObject().put("playlists", lists.size).put("others", others.size).put("pages", shapes.joinToString(" | ")))
+			Diag.page("library-found", JSONObject().put("playlists", lists.size).put("others", others.size).put("pages", shapes.joinToString(" | "))
+				.put("names", lists.values.joinToString(", ") { it.title.take(30) }.take(400)).put("cards", samples.take(8).joinToString(" | ").take(1200)))
 			val f = Found(lists.values.toList(), others.distinctBy { it.key })
 			found = f
 			return f
 		}
 	}
 
+	/** A page (with up to a few more pages behind it) and YouTube's raw answers for it. */
+	private class Pages(val feed: Feed, val raw: List<JSONObject>)
+
 	/** A page and up to a few more pages behind it (many playlists). */
-	private fun pages(browseId: String, params: String?): Feed {
-		val first = Parse.feed(InnerTube.browse(browseId, params))
+	private fun pages(browseId: String, params: String?): Feed = pagesRaw(browseId, params).feed
+
+	private fun pagesRaw(browseId: String, params: String?): Pages {
+		val firstJson = InnerTube.browse(browseId, params)
+		val raw = arrayListOf(firstJson)
+		val first = Parse.feed(firstJson)
 		val shelves = ArrayList(first.shelves)
 		var token = first.anyContinuation()
 		var n = 0
 		while (token != null && n < 4) {
-			val more = Parse.feed(InnerTube.more(token))
+			val json = InnerTube.more(token)
+			raw.add(json)
+			val more = Parse.feed(json)
 			shelves.addAll(more.shelves)
 			token = more.anyContinuation()
 			n++
 		}
-		return Feed(shelves, null, first.tabs, first.header, first.signedIn, first.shapes)
+		return Pages(Feed(shelves, null, first.tabs, first.header, first.signedIn, first.shapes), raw)
+	}
+
+	/**
+	 * Playlist cards in a raw answer: a card whose id is a playlist's (longer than a video's 11 letters, not a
+	 * channel's UC…), a card of the playlist kind, or on the playlists page any card whose command names a playlist.
+	 * [samples] gets a short line per card of the playlists page, for reports.
+	 */
+	private fun rawPlaylists(json: JSONObject, playlistPage: Boolean, samples: MutableList<String>?): List<Item> {
+		val out = ArrayList<Item>()
+		fun card(t: JSONObject, lockup: Boolean) {
+			val contentId = t.optString("contentId")
+			val type = t.optString("contentType")
+			val cmd = if (lockup) t.optJSONObject("rendererContext")?.optJSONObject("commandContext")?.optJSONObject("onTap") else t.optJSONObject("onSelectCommand")
+			val fromCmd = deepString(cmd, "playlistId", 0) ?: deepString(cmd, "browseId", 0)?.takeIf { it.startsWith("VL") }
+			val pid = when {
+				isPlaylistId(contentId) -> contentId
+				type.contains("PLAYLIST", ignoreCase = true) -> fromCmd ?: contentId
+				playlistPage -> fromCmd
+				else -> null
+			}?.removePrefix("VL")?.takeIf { isPlaylistId(it) }
+			val title: String
+			val thumb: String?
+			if (lockup) {
+				val md = t.optJSONObject("metadata")?.optJSONObject("lockupMetadataViewModel")
+				title = Parse.text(md?.opt("title")).trim()
+				val image = t.optJSONObject("contentImage")
+				val tv = image?.optJSONObject("thumbnailViewModel")
+					?: image?.optJSONObject("collectionThumbnailViewModel")?.optJSONObject("primaryThumbnail")?.optJSONObject("thumbnailViewModel")
+				thumb = Parse.bestThumb(tv?.optJSONObject("image"))
+			} else {
+				title = Parse.text(t.optJSONObject("metadata")?.optJSONObject("tileMetadataRenderer")?.opt("title")).trim()
+				thumb = Parse.bestThumb(t.optJSONObject("header")?.optJSONObject("tileHeaderRenderer")?.optJSONObject("thumbnail"))
+			}
+			if (samples != null && samples.size < 12) {
+				val keys = cmd?.keys()?.asSequence()?.filter { it != "clickTrackingParams" }?.toList()?.joinToString("+").orEmpty()
+				samples.add("${title.take(24)} [type=${type.removePrefix("TILE_CONTENT_TYPE_")} id=${contentId.take(20)} cmd=$keys -> ${pid ?: "-"}]")
+			}
+			if (pid != null) out.add(Item(Kind.PLAYLIST, pid, title, "", "", thumb, browseId = "VL$pid", playlistId = pid))
+		}
+		fun walk(n: Any?, depth: Int) {
+			if (n == null || depth > 50) return
+			when (n) {
+				is org.json.JSONArray -> for (i in 0 until n.length()) walk(n.opt(i), depth + 1)
+				is JSONObject -> {
+					val keys = n.keys()
+					while (keys.hasNext()) {
+						val k = keys.next()
+						when (k) {
+							"tileRenderer" -> n.optJSONObject(k)?.let { card(it, false) }
+							"lockupViewModel" -> n.optJSONObject(k)?.let { card(it, true) }
+							"responseContext", "frameworkUpdates", "trackingParams" -> {}
+							else -> walk(n.opt(k), depth + 1)
+						}
+					}
+				}
+			}
+		}
+		walk(json, 0)
+		return out
+	}
+
+	/** A playlist id: longer than a video id (11), only id letters, not a channel (UC…), not Watch later / Liked. */
+	private fun isPlaylistId(s: String?): Boolean {
+		val id = s?.removePrefix("VL") ?: return false
+		return id.length >= 13 && !id.startsWith("UC") && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }
+	}
+
+	/** The first text under [key] anywhere below [node] (a few levels). */
+	private fun deepString(node: Any?, key: String, depth: Int): String? {
+		if (node == null || depth > 10) return null
+		when (node) {
+			is JSONObject -> {
+				node.optString(key).takeIf { it.isNotEmpty() && node.opt(key) is String }?.let { return it }
+				val keys = node.keys()
+				while (keys.hasNext()) deepString(node.opt(keys.next()), key, depth + 1)?.let { return it }
+			}
+			is org.json.JSONArray -> for (i in 0 until node.length()) deepString(node.opt(i), key, depth + 1)?.let { return it }
+		}
+		return null
 	}
 
 	/** What a tab of the library page is: one of the built-in lists, a playlist, a page of playlists, or something else. */

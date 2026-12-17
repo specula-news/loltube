@@ -107,6 +107,32 @@ object LiSync {
 		return (named?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER} ${Build.MODEL}").trim().take(60)
 	}
 
+	// ── Hello: which version runs on this TV (Li'Server's Projects page shows it) ──
+	@Volatile private var helloSent = false
+
+	/**
+	 * Tells your Li'Server, once per app run, that Loltube runs here and which version: app, version, a random id
+	 * for this installation (made once, kept on this TV only), the TV's make and model and Android version. No sign-in
+	 * and nothing personal. Every failure (no address, an older Li'Server, no network) is ignored. Off the main thread.
+	 */
+	fun hello() {
+		if (helloSent) return
+		helloSent = true
+		try {
+			val install = sp.getString("install", null)?.takeIf { it.isNotEmpty() }
+				?: java.util.UUID.randomUUID().toString().also { sp.edit().putString("install", it).apply() }
+			val body = JSONObject()
+				.put("app", APP)
+				.put("version", BuildConfig.VERSION_NAME)
+				.put("install", install)
+				.put("device", "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(60))
+				.put("android", Build.VERSION.RELEASE)
+			request("POST", "/api/apps/hello", body, withSession = false)
+		} catch (e: Exception) {
+			// an older Li'Server (404) or none reachable: nothing to do
+		}
+	}
+
 	// ── Signing in ───────────────────────────────────────────────────────────────
 	/** Signs in with your Li'Server user; returns the user name Li'Server knows you by. */
 	fun signIn(userName: String, password: String): String {

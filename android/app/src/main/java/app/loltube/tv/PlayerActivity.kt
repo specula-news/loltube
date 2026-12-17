@@ -107,6 +107,9 @@ class PlayerActivity : ComponentActivity() {
 	private lateinit var subtitles: SubtitleView
 	private lateinit var metaView: TextView
 	private var details: app.loltube.tv.yt.VideoDetails? = null
+	/** The video's chapters (none: empty, and the Chapters button is hidden). */
+	private var chapters: List<app.loltube.tv.yt.Chapter> = emptyList()
+	private lateinit var chaptersButton: ImageView
 	private var qualityNote = ""
 	private lateinit var relatedPanel: LinearLayout
 	private lateinit var relatedStrip: LinearLayout
@@ -319,6 +322,8 @@ class PlayerActivity : ComponentActivity() {
 		playButton = addButton(centerGroup, "Pause", R.drawable.ic_pause, primary = true) { togglePlay() }
 		addButton(centerGroup, "Comments", R.drawable.ic_comment) { commentsPanel() }
 		addButton(centerGroup, "Next video", R.drawable.ic_next) { playNext() }
+		chaptersButton = addButton(rightGroup, "Chapters", R.drawable.ic_chapters) { chaptersMenu() }
+		chaptersButton.visibility = View.GONE
 		addButton(rightGroup, "Description", R.drawable.ic_description) { descriptionPanel() }
 		addButton(rightGroup, "Save to Watch later", R.drawable.ic_watch_later) { saveWatchLater() }
 		addButton(rightGroup, "Subtitles", R.drawable.ic_subtitles) { captionMenu() }
@@ -447,7 +452,10 @@ class PlayerActivity : ComponentActivity() {
 				if (d?.subscribed == true) "Subscribed  ·  $name" else "Subscribe to $name"
 			}
 			playButton -> if (player?.isPlaying == true) "Pause" else "Play"
-			else -> b.contentDescription?.toString().orEmpty()
+			else -> if (::chaptersButton.isInitialized && b === chaptersButton) {
+				val now = chapters.getOrNull(chapterAt(player?.currentPosition ?: 0L))?.title?.takeIf { it.isNotBlank() }
+				if (now != null) "Chapters  ·  $now" else "Chapters"
+			} else b.contentDescription?.toString().orEmpty()
 		}
 	}
 
@@ -479,6 +487,7 @@ class PlayerActivity : ComponentActivity() {
 		segments = emptyList()
 		skipped.clear()
 		timeBar.marks = emptyList()
+		setChapters(emptyList())
 		watching = null
 		details = null
 		retries = 0
@@ -768,10 +777,22 @@ class PlayerActivity : ComponentActivity() {
 				} catch (e: Exception) {
 					null
 				}
+				// Chapters: from YouTube's answer, else from the time stamps in the description.
+				val si = info
+				val dur = si?.durationMs ?: 0L
+				val found = try {
+					app.loltube.tv.yt.Chapters.fromNext(json, dur).ifEmpty { app.loltube.tv.yt.Chapters.fromDescription(si?.description, dur) }
+				} catch (e: Exception) {
+					emptyList()
+				}
 				runOnUiThread {
 					if (id == videoId) {
 						details = parsedDetails
 						updateInfo()
+						if (found.isNotEmpty()) {
+							setChapters(found)
+							Diag.log("chapters $id: ${found.size}")
+						}
 					}
 				}
 				val feed = Parse.feed(json)
@@ -955,10 +976,63 @@ class PlayerActivity : ComponentActivity() {
 		scrubThumb.visibility = View.INVISIBLE
 	}
 
+	// ── Chapters ─────────────────────────────────────────────────────────────────
+	private fun setChapters(list: List<app.loltube.tv.yt.Chapter>) {
+		chapters = list
+		timeBar.chapters = list.map { it.startMs }
+		chaptersButton.visibility = if (list.isEmpty()) View.GONE else View.VISIBLE
+	}
+
+	/** The chapter playing at [pos] (its index), or -1. */
+	private fun chapterAt(pos: Long): Int {
+		var found = -1
+		for ((i, c) in chapters.withIndex()) if (c.startMs <= pos) found = i else break
+		return found
+	}
+
+	/** Next / previous chapter at the top, then every chapter: OK goes there. */
+	private fun chaptersMenu() {
+		if (chapters.isEmpty()) return
+		val p = player ?: return
+		val pos = if (pendingSeek >= 0) pendingSeek else p.currentPosition
+		val now = chapterAt(pos)
+		val items = ArrayList<MenuItem>()
+		chapters.getOrNull(now + 1)?.let { next ->
+			items.add(MenuItem("Next chapter", next.title.ifBlank { time(next.startMs) }, icon = R.drawable.ic_next) { goToChapter(next) })
+		}
+		if (now >= 0) {
+			// Within the first seconds of a chapter: the one before it; otherwise the start of this one.
+			val target = if (pos - chapters[now].startMs < 3_000 && now > 0) chapters[now - 1] else chapters[now]
+			items.add(MenuItem(if (target === chapters[now]) "Start of this chapter" else "Previous chapter",
+				target.title.ifBlank { time(target.startMs) }, icon = R.drawable.ic_replay) { goToChapter(target) })
+		}
+		for ((i, c) in chapters.withIndex()) {
+			items.add(MenuItem("${time(c.startMs)}   ${c.title.ifBlank { "Chapter ${i + 1}" }}", checked = i == now) { goToChapter(c) })
+		}
+		Menus.show(this, "Chapters", items, subtitle = "${chapters.size} chapters")
+	}
+
+	private fun goToChapter(c: app.loltube.tv.yt.Chapter) {
+		val p = player ?: return
+		main.removeCallbacks(seekRunnable)
+		pendingSeek = -1
+		p.seekTo(c.startMs)
+		if (pausedForScrub) {
+			pausedForScrub = false
+			p.play()
+		}
+		val dur = p.duration.takeIf { it > 0 } ?: return
+		timeBar.update(c.startMs, p.bufferedPosition, dur)
+		posView.text = time(c.startMs)
+		showScrub(c.startMs, dur)
+		main.postDelayed(hideScrub, 1_500)
+	}
+
 	/** The time bubble (and YouTube's preview picture) over the timeline at [pos]. */
 	private fun showScrub(pos: Long, dur: Long) {
 		main.removeCallbacks(hideScrub)
-		scrubBubble.text = time(pos)
+		val chapter = chapters.getOrNull(chapterAt(pos))?.title?.takeIf { it.isNotBlank() }
+		scrubBubble.text = if (chapter != null) "${time(pos)}  ·  ${if (chapter.length > 42) chapter.take(40) + "…" else chapter}" else time(pos)
 		scrubBubble.visibility = View.VISIBLE
 		scrubBubble.post {
 			val left = timeBar.left + Theme.dpf(10f)
