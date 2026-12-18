@@ -15,10 +15,10 @@ import android.widget.TextView
 import app.loltube.tv.Diag
 import app.loltube.tv.MainActivity
 import app.loltube.tv.R
-import app.loltube.tv.yt.Ages
 import app.loltube.tv.yt.Auth
 import app.loltube.tv.yt.Details
 import app.loltube.tv.yt.Feed
+import app.loltube.tv.yt.HomeMix
 import app.loltube.tv.yt.InnerTube
 import app.loltube.tv.yt.Item
 import app.loltube.tv.yt.Kind
@@ -237,6 +237,22 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 
 	protected fun rowTitles(): List<String> = rowInfos.map { it.shelf.title }.filter { it.isNotBlank() }
 
+	/**
+	 * Puts [items] into the row [match] picks (Home fills in its top rows when the last sources answer). Not while the
+	 * selection is in that row; false then, or when there is no such row.
+	 */
+	protected fun refillRow(match: (Shelf) -> Boolean, items: List<Item>): Boolean {
+		val info = rowInfos.firstOrNull { match(it.shelf) } ?: return false
+		if (main.currentFocus?.parent === info.strip) return false
+		val list = if (main.prefs.hideShorts) items.filter { it.kind != Kind.SHORT } else items
+		if (list.isEmpty()) return false
+		info.shelf.items.clear()
+		info.shelf.items.addAll(list)
+		info.strip.removeAllViews()
+		for (i in list) addCard(info, i)
+		return true
+	}
+
 	/** Loads [work] into rows; [empty] says what to show when there are none. */
 	protected fun load(work: () -> Feed, order: Boolean, empty: () -> Unit) {
 		lastWork = work
@@ -380,12 +396,20 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		}
 		setHeader(null)
 		banner = null
-		load({ withRecentUploads(Parse.feed(InnerTube.browse("FEwhat_to_watch"))) }, order = true) {
+		mixGen++
+		load({ mix(Parse.feed(InnerTube.browse("FEwhat_to_watch"))) }, order = true) {
 			state.show("Nothing on Home yet", "YouTube sent no rows. Try again, or send a report so it can be fixed.", "Try again", { onShow2() }, "Send a report" to { main.sendReport("home empty") })
 		}
 	}
 
+	override fun refresh(fromEnd: Boolean) {
+		HomeMix.clear()             // asked again: history, the channels' new uploads, related videos
+		mixGen++
+		super.refresh(fromEnd)
+	}
+
 	override fun onShelves(shelves: List<Shelf>) {
+		fillInLater()
 		featured = if (main.prefs.hero) shelves.flatMap { s -> s.items.filter { it.kind == Kind.VIDEO } }.distinctBy { it.id }.take(8) else emptyList()
 		index = 0
 		if (featured.isEmpty()) {
@@ -575,20 +599,66 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 			.map { it.value }
 	}
 
+	private var mixGen = 0
+	@Volatile private var lastHome: Feed? = null
+	@Volatile private var lastSubs: Feed? = null
+
 	/**
-	 * When YouTube's Home has no "Recently uploaded" row this time, it is made from your subscriptions (newest
-	 * first), so it is always there on top.
+	 * Home's two top rows from everything you watch, not only your subscriptions (HomeMix): Recently uploaded = your
+	 * subscriptions + the channels of your recommendations + the channels you watch most, newest first; Recommended =
+	 * YouTube's picks mixed with videos related to what you watched last. Sources that answer late fill the rows in
+	 * afterwards ([fillInLater]).
 	 */
-	private fun withRecentUploads(feed: Feed): Feed {
-		if (feed.shelves.any { pinRank(it.title) == 0 }) return feed
-		return try {
-			val subs = Parse.feed(InnerTube.browse("FEsubscriptions"))
-			val items = Ages.newestFirst(subs.items().filter { it.isVideo }).take(40)
-			if (items.isEmpty()) feed
-			else Feed(listOf(Shelf(RECENT_TITLE, items.toMutableList())) + feed.shelves, feed.continuation, feed.tabs, feed.header, feed.signedIn, feed.shapes)
+	private fun mix(feed: Feed): Feed {
+		lastHome = feed
+		HomeMix.warmUp()                 // watch history, while the Subscriptions page is asked
+		val subs = try {
+			Parse.feed(InnerTube.browse("FEsubscriptions"))
 		} catch (e: Exception) {
-			Diag.log("home recent uploads: ${e.message}")
-			feed
+			Diag.log("home subscriptions: ${e.message}")
+			null
+		}
+		lastSubs = subs
+		val (recent, rec) = rows(feed, subs, 3_500)
+		val recentTitle = feed.shelves.firstOrNull { pinRank(it.title) == 0 }?.title ?: RECENT_TITLE
+		val recTitle = feed.shelves.firstOrNull { pinRank(it.title) == 1 }?.title ?: RECOMMENDED_TITLE
+		val out = ArrayList<Shelf>()
+		if (recent.isNotEmpty()) out.add(Shelf(recentTitle, recent.toMutableList()))
+		if (rec.isNotEmpty()) out.add(Shelf(recTitle, rec.toMutableList()))
+		out.addAll(feed.shelves.filter { pinRank(it.title) == 2 })
+		return Feed(out, feed.continuation, feed.tabs, feed.header, feed.signedIn, feed.shapes)
+	}
+
+	/** The two rows from Home's answer and the Subscriptions page. */
+	private fun rows(feed: Feed, subs: Feed?, budgetMs: Long): Pair<List<Item>, List<Item>> {
+		val ytRecent = feed.shelves.filter { pinRank(it.title) == 0 }.flatMap { it.items }
+		val ytRec = feed.shelves.filter { pinRank(it.title) == 1 }.flatMap { it.items }
+		val other = feed.shelves.filter { pinRank(it.title) == 2 }.flatMap { it.items }
+		val subItems = ytRecent + (subs?.items()?.filter { it.isVideo } ?: emptyList())
+		val subChannels = HashSet<String>()
+		subs?.tabs?.forEach { if (it.browseId.startsWith("UC")) subChannels.add(it.browseId) }
+		subItems.forEach { it.channelId?.let { id -> subChannels.add(id) } }
+		val end = System.currentTimeMillis() + budgetMs
+		val r = HomeMix.recent(subItems, subChannels, ytRec + other, budgetMs)
+		val c = HomeMix.recommended(ytRec, other, r.items.mapTo(HashSet()) { it.id }, maxOf(0L, end - System.currentTimeMillis()))
+		Diag.log(r.diag)
+		Diag.log(c.diag)
+		return r.items to c.items
+	}
+
+	/** Sources that hadn't answered in time: when they have, the two rows are filled in (not while you're in them). */
+	private fun fillInLater() {
+		if (!HomeMix.hasPending) return
+		val gen = mixGen
+		main.background({
+			HomeMix.awaitPending(12_000)
+			val feed = lastHome ?: return@background null
+			rows(feed, lastSubs, 0)
+		}, fail = {}) { got ->
+			if (got == null || gen != mixGen || main.page !== this) return@background
+			val a = refillRow({ pinRank(it.title) == 0 }, got.first)
+			val b = refillRow({ pinRank(it.title) == 1 }, got.second)
+			Diag.log("home filled in: recent ${if (a) got.first.size else "-"}, recommended ${if (b) got.second.size else "-"}")
 		}
 	}
 
@@ -623,6 +693,7 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		var knownRows: List<String> = emptyList()
 
 		const val RECENT_TITLE = "Recently uploaded"
+		const val RECOMMENDED_TITLE = "Recommended"
 		private val RECENT = listOf("recently uploaded", "recent uploads", "nyligen uppladdat", "nyligen uppladdade", "senast uppladdade", "senaste uppladdningar")
 		private val RECOMMENDED = listOf("recommended", "rekommenderat", "rekommenderade", "rekommendationer")
 

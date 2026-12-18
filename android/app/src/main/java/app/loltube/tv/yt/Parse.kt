@@ -321,10 +321,34 @@ object Parse {
 				val vid = cmd?.videoId ?: contentId
 				Item(
 					kind, vid, title, lines.firstOrNull().orEmpty(), lines.drop(1).joinToString(" • "), thumb, duration, progress,
-					playlistId = cmd?.playlistId, badges = badges,
+					channelId = channelIn(t), playlistId = cmd?.playlistId, badges = badges,
 				)
 			}
 		}
+	}
+
+	private val CHANNEL_ID = Regex("^UC[0-9A-Za-z_-]{22}$")
+
+	/**
+	 * The channel a video card belongs to: the first channel page (browseId UC…) its menu ("Go to channel") or byline
+	 * points to. Null when the card doesn't say.
+	 */
+	fun channelIn(node: Any?, depth: Int = 0): String? {
+		if (node == null || depth > 14) return null
+		if (node is JSONArray) {
+			for (i in 0 until node.length()) channelIn(node.opt(i), depth + 1)?.let { return it }
+			return null
+		}
+		if (node !is JSONObject) return null
+		node.optJSONObject("browseEndpoint")?.optString("browseId")?.let { if (CHANNEL_ID.matches(it)) return it }
+		val keys = node.keys()
+		while (keys.hasNext()) {
+			val k = keys.next()
+			if (k == "thumbnail" || k == "thumbnails" || k == "image" || k == "trackingParams" || k == "accessibility") continue
+			val v = node.opt(k)
+			if (v is JSONObject || v is JSONArray) channelIn(v, depth + 1)?.let { return it }
+		}
+		return null
 	}
 
 	/** The newer card (search, some rows). */
@@ -379,7 +403,7 @@ object Parse {
 			}
 			else -> Item(
 				kind, cmd?.videoId ?: id, title, rows.firstOrNull().orEmpty(), rows.drop(1).joinToString(" • "), thumb, duration, progress,
-				playlistId = cmd?.playlistId, badges = badges,
+				channelId = channelIn(md) ?: channelIn(l.optJSONObject("rendererContext")), playlistId = cmd?.playlistId, badges = badges,
 			)
 		}
 	}
