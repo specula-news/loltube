@@ -97,6 +97,11 @@ class Prefs(context: Context) {
 		get() = int("cardSize", 1)
 		set(v) = putInt("cardSize", v)
 
+	/** The card size on one grid page (Newest uploads, Subscriptions…): -1 = the same as [cardSize]. */
+	fun pageCardSize(page: String): Int = int("cardSize_$page", -1).coerceIn(-1, 3)
+
+	fun setPageCardSize(page: String, v: Int) = putInt("cardSize_$page", v.coerceIn(-1, 3))
+
 	/** How much the selected card grows, in percent. */
 	var focusZoom: Int
 		get() = int("focusZoom", 110)

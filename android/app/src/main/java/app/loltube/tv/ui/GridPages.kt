@@ -44,7 +44,8 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 	protected val subView = Theme.text(main, "", 14f, Theme.TEXT2, lines = 2)
 	protected val grid = TvRecyclerView(main)
 	protected val state = StateBox(main)
-	private val cardWidth: Int
+	private val leftDp = leftOffsetDp
+	private var cardWidth = 0
 	private var spanCount = 1
 	protected val adapter: CardAdapter
 	protected var continuation: String? = null
@@ -69,13 +70,10 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 		header.addView(titleView)
 		header.addView(subView, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Theme.dp(6) })
 		frame.addView(header, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-		val screen = main.contentWidthPx()
-		val available = screen - Theme.dp(72 + leftOffsetDp)
-		val gap = Theme.dp(18)
-		val span = maxOf(2, available / (main.cards.cardWidth + gap))
+		val (span, width) = measure()
 		spanCount = span
-		cardWidth = available / span - gap
-		adapter = CardAdapter(main.cards, cardWidth, { main.open(it) }, { main.itemMenu(it) }, { onCardFocus(it) }) { more() }
+		cardWidth = width
+		adapter = CardAdapter(main.cards, cardWidth, { main.open(it) }, { main.itemMenu(it, cardMenu()) }, { onCardFocus(it) }) { more() }
 		adapter.onCardFocus = { item, card ->
 			main.setBackdrop(item)
 			val position = grid.getChildAdapterPosition(card)
@@ -98,6 +96,66 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 	}
 
 	protected open fun headerHeightDp(): Int = 104
+
+	/** How many cards fit in a row and how wide each is, with this page's card size. */
+	private fun measure(): Pair<Int, Int> {
+		val available = main.contentWidthPx() - Theme.dp(72 + leftDp)
+		val gap = Theme.dp(18)
+		val span = maxOf(2, available / (main.cards.widthForPage(pageName) + gap))
+		return span to (available / span - gap)
+	}
+
+	/** Hold OK on a card: "Card size on this page" (not on Search). */
+	protected open fun cardMenu(): List<MenuItem> {
+		if (!refreshable) return emptyList()
+		val own = main.prefs.pageCardSize(pageName)
+		val now = if (own < 0) "${SIZE_NAMES[main.prefs.cardSize.coerceIn(0, 3)]}, as in Settings" else SIZE_NAMES[own]
+		return listOf(MenuItem("Card size on this page", now, icon = R.drawable.ic_cat_stack) { sizeMenu() })
+	}
+
+	private fun sizeMenu() {
+		val own = main.prefs.pageCardSize(pageName)
+		val global = SIZE_NAMES[main.prefs.cardSize.coerceIn(0, 3)]
+		val items = ArrayList<MenuItem>()
+		items.add(MenuItem("Same as Settings ($global)", checked = own < 0) { setCardSize(-1) })
+		SIZE_NAMES.forEachIndexed { i, name -> items.add(MenuItem(name, checked = own == i) { setCardSize(i) }) }
+		val where = titleView.text?.toString().orEmpty().ifEmpty { "this page" }
+		Menus.show(main, "Card size on $where", items, subtitle = "Only this page. Settings › Cards › Card size sets the others.")
+	}
+
+	/** A card size for this page only (-1: as in Settings); the grid is laid out again where you are. */
+	fun setCardSize(size: Int) {
+		main.prefs.setPageCardSize(pageName, size)
+		relayout()
+	}
+
+	private fun relayout() {
+		val (span, width) = measure()
+		if (span == spanCount && width == cardWidth) return
+		val lm = grid.layoutManager as? GridLayoutManager ?: return
+		val pos = lm.findFirstVisibleItemPosition().coerceAtLeast(0)
+		val focusPos = main.currentFocus?.let { f ->
+			if (!grid.hasFocus()) null else grid.findContainingItemView(f)?.let { v -> grid.getChildAdapterPosition(v) }?.takeIf { it >= 0 }
+		}
+		// The cards are made again: the selection waits on the ↻ meanwhile (else it could land on the menu).
+		val hadFocus = focusPos != null
+		if (hadFocus && refreshable) refreshChip.view.requestFocus()
+		spanCount = span
+		cardWidth = width
+		lm.spanCount = span
+		adapter.width = width
+		grid.adapter = null
+		grid.recycledViewPool.clear()
+		grid.adapter = adapter
+		val target = focusPos ?: pos
+		grid.scrollToPosition(target)
+		if (hadFocus) grid.post {
+			grid.post {
+				if (lm.findViewByPosition(target)?.requestFocus() != true) focusFirst()
+			}
+		}
+		Diag.log("$pageName card size: ${main.prefs.pageCardSize(pageName)} → $span per row")
+	}
 
 	override fun onHide() {
 		main.preview.stop()
@@ -237,6 +295,10 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 			v = v.parent
 		}
 		return false
+	}
+
+	companion object {
+		val SIZE_NAMES = listOf("Small", "Medium", "Large", "Huge")
 	}
 }
 

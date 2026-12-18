@@ -24,14 +24,20 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 	private val deArrowPool = Executors.newFixedThreadPool(3)
 
 	val cardWidth: Int
-		get() = Theme.dp(
-			when (prefs.cardSize) {
-				0 -> 220
-				2 -> 340
-				3 -> 420
-				else -> 280
-			}
-		)
+		get() = widthFor(prefs.cardSize)
+
+	/** The width of a card size (0 Small, 1 Medium, 2 Large, 3 Huge). */
+	fun widthFor(size: Int): Int = Theme.dp(
+		when (size) {
+			0 -> 220
+			2 -> 340
+			3 -> 420
+			else -> 280
+		}
+	)
+
+	/** The card width on a grid page: its own size when one is chosen there, else Settings › Cards. */
+	fun widthForPage(page: String): Int = prefs.pageCardSize(page).let { if (it < 0) cardWidth else widthFor(it) }
 
 	val zoom: Float get() = prefs.focusZoom.coerceIn(100, 130) / 100f
 
@@ -287,7 +293,8 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 /** A grid of cards that asks for more when you get near its end. */
 class CardAdapter(
 	private val cards: Cards,
-	private val width: Int,
+	/** The cards' width (changes with the page's card size; the grid makes new cards then). */
+	var width: Int,
 	private val onClick: (Item) -> Unit,
 	private val onLong: (Item) -> Unit,
 	private val onFocus: (Item) -> Unit,

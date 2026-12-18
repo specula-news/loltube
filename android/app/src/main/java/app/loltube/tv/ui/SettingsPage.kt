@@ -591,6 +591,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 	private fun buildCards() {
 		header("Size and shape")
 		stepper("Card size", "How big the video cards are", listOf(0 to "Small", 1 to "Medium", 2 to "Large", 3 to "Huge"), { prefs.cardSize }) { v -> look { prefs.cardSize = v } }
+		stepper("Card size on Newest uploads", "Its own size, or the same as above (hold OK on a card there to change it too)", listOf(-1 to "Same as above", 0 to "Small", 1 to "Medium", 2 to "Large", 3 to "Huge"), { prefs.pageCardSize("newest") }) { v -> look { prefs.setPageCardSize("newest", v) } }
 		stepper("Corners", "", listOf(0 to "Square", 6 to "Slightly round", 12 to "Round", 20 to "Very round"), { prefs.cardRadius }) { v -> look { prefs.cardRadius = v } }
 		stepper("Selected card grows", "", listOf(100 to "Not at all", 104 to "A little", 110 to "Some", 116 to "More", 122 to "A lot"), { prefs.focusZoom }) { v -> look { prefs.focusZoom = v } }
 		stepper("Ring around the selected card", "", listOf(2 to "Thin", 4 to "Normal", 6 to "Thick"), { prefs.ringWidth }) { v -> look { prefs.ringWidth = v } }
