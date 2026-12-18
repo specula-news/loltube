@@ -642,6 +642,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		}
 		header("Rows")
 		action("Home rows", "Move rows up or down, hide or show them", "${HomePage.knownRows.size} rows · ${prefs.hiddenRows.size} hidden") { homeRows() }
+		action("Hidden channels", "Kept out of Recently uploaded and Recommended. Hide one: hold OK on its card on Home", "${prefs.hiddenChannels.size} hidden") { hiddenChannels() }
 		applyRow()
 		resetRow(Prefs.HOME_KEYS)
 	}
@@ -928,6 +929,27 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			refresh()
 		})
 		Menus.show(main, "Home rows", items, subtitle = "Changes show the next time Home loads", wide = true, onClose = { refresh() })
+	}
+
+	private fun hiddenChannels() {
+		val list = prefs.hiddenChannels
+		if (list.isEmpty()) {
+			main.toast("No hidden channels. Hold OK on a video on Home to hide its channel.")
+			return
+		}
+		val items = list.map { e ->
+			val name = e.substringAfter('|', "").ifBlank { e.substringBefore('|') }
+			MenuItem(name, "OK: show it again") {
+				prefs.hiddenChannels = prefs.hiddenChannels - e
+				main.toast("$name shows again (the next time Home loads, or press ↻)")
+				refresh()
+			}
+		} + MenuItem("Show all of them again", icon = R.drawable.ic_refresh) {
+			prefs.hiddenChannels = emptyList()
+			main.toast("All channels show again (the next time Home loads, or press ↻)")
+			refresh()
+		}
+		Menus.show(main, "Hidden channels", items, subtitle = "Not in Recently uploaded or Recommended on Home", wide = true, onClose = { refresh() })
 	}
 
 	private fun rowMenu(title: String, sorted: List<String>) {

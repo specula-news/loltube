@@ -189,6 +189,27 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 
 	protected open fun rowExtras(shelf: Shelf): List<MenuItem> = emptyList()
 
+	/** Extra choices for one card when OK is held on it (Home: hide its channel from the top rows). */
+	protected open fun cardExtras(item: Item, shelf: Shelf): List<MenuItem> = emptyList()
+
+	/** Takes the cards [drop] picks out of the rows [match] picks; the selection goes to the card now in that place. */
+	protected fun dropFromRows(match: (Shelf) -> Boolean, drop: (Item) -> Boolean) {
+		for (info in rowInfos.filter { match(it.shelf) }) {
+			val old = info.shelf.items.toList()
+			val first = old.indexOfFirst(drop)
+			if (first < 0) continue
+			val keep = old.filterNot(drop)
+			info.shelf.items.clear()
+			info.shelf.items.addAll(keep)
+			info.strip.removeAllViews()
+			for (i in keep) addCard(info, i)
+			if (keep.isNotEmpty()) {
+				val strip = info.strip
+				strip.postDelayed({ strip.getChildAt(minOf(first, strip.childCount - 1))?.requestFocus() }, 150)
+			}
+		}
+	}
+
 	private fun addRow(shelf: Shelf) {
 		val (row, strip) = main.cards.row(shelf.title)
 		val info = RowInfo(shelf, strip, row)
@@ -198,7 +219,7 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	}
 
 	private fun addCard(info: RowInfo, item: Item) {
-		main.cards.addTo(strip = info.strip, item = item, onClick = { main.open(it) }, onLong = { main.itemMenu(it, rowExtras(info.shelf)) }) { focused, card ->
+		main.cards.addTo(strip = info.strip, item = item, onClick = { main.open(it) }, onLong = { main.itemMenu(it, cardExtras(it, info.shelf) + rowExtras(info.shelf)) }) { focused, card ->
 			main.setBackdrop(focused)
 			main.preview.cardFocused(focused, card, info)
 			val index = info.strip.indexOfChild(card)
@@ -604,8 +625,8 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 	@Volatile private var lastSubs: Feed? = null
 
 	/**
-	 * Home's two top rows from everything you watch, not only your subscriptions (HomeMix): Recently uploaded = your
-	 * subscriptions + the channels of your recommendations + the channels you watch most, newest first; Recommended =
+	 * Home's two top rows from what you watch (HomeMix): Recently uploaded = your subscriptions + the channels you
+	 * watch (from your history), newest first - never channels you only got recommended; Recommended =
 	 * YouTube's picks mixed with videos related to what you watched last. Sources that answer late fill the rows in
 	 * afterwards ([fillInLater]).
 	 */
@@ -634,13 +655,15 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		val ytRecent = feed.shelves.filter { pinRank(it.title) == 0 }.flatMap { it.items }
 		val ytRec = feed.shelves.filter { pinRank(it.title) == 1 }.flatMap { it.items }
 		val other = feed.shelves.filter { pinRank(it.title) == 2 }.flatMap { it.items }
-		val subItems = ytRecent + (subs?.items()?.filter { it.isVideo } ?: emptyList())
+		val subsPage = subs?.items()?.filter { it.isVideo } ?: emptyList()
+		// subscribed = the Subscriptions page's channels (not the channels of YouTube's own row: it shows others too)
 		val subChannels = HashSet<String>()
 		subs?.tabs?.forEach { if (it.browseId.startsWith("UC")) subChannels.add(it.browseId) }
-		subItems.forEach { it.channelId?.let { id -> subChannels.add(id) } }
+		subsPage.forEach { it.channelId?.let { id -> subChannels.add(id) } }
+		val hidden = HomeMix.hidden(main.prefs.hiddenChannels)
 		val end = System.currentTimeMillis() + budgetMs
-		val r = HomeMix.recent(subItems, subChannels, ytRec + other, budgetMs)
-		val c = HomeMix.recommended(ytRec, other, r.items.mapTo(HashSet()) { it.id }, maxOf(0L, end - System.currentTimeMillis()))
+		val r = HomeMix.recent(ytRecent, subsPage, subChannels, hidden, budgetMs)
+		val c = HomeMix.recommended(ytRec, other, r.items.mapTo(HashSet()) { it.id }, hidden, maxOf(0L, end - System.currentTimeMillis()))
 		Diag.log(r.diag)
 		Diag.log(c.diag)
 		return r.items to c.items
@@ -660,6 +683,24 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 			val b = refillRow({ pinRank(it.title) == 1 }, got.second)
 			Diag.log("home filled in: recent ${if (a) got.first.size else "-"}, recommended ${if (b) got.second.size else "-"}")
 		}
+	}
+
+	/** Hold OK on a video card: keep its channel out of Recently uploaded and Recommended. */
+	override fun cardExtras(item: Item, shelf: Shelf): List<MenuItem> {
+		if (!item.isVideo || (item.channel.isBlank() && item.channelId == null)) return emptyList()
+		return listOf(MenuItem("Don't show this channel in Recently uploaded / Recommended", item.channel, icon = R.drawable.ic_swap) { hideChannel(item) })
+	}
+
+	private fun hideChannel(item: Item) {
+		val id = HomeMix.channelIdOf(item).orEmpty()
+		val prefs = main.prefs
+		val already = prefs.hiddenChannels.any { e ->
+			(id.isNotEmpty() && e.substringBefore('|') == id) || (item.channel.isNotBlank() && e.substringAfter('|', "") == item.channel)
+		}
+		if (!already) prefs.hiddenChannels = prefs.hiddenChannels + "$id|${item.channel}"
+		main.toast("${item.channel.ifBlank { "This channel" }} won't show in Recently uploaded or Recommended. Settings › Home › Hidden channels brings it back.")
+		val hidden = HomeMix.hidden(prefs.hiddenChannels)
+		dropFromRows({ pinRank(it.title) < 2 }) { hidden.has(it) }
 	}
 
 	override fun rowExtras(shelf: Shelf): List<MenuItem> {

@@ -9,9 +9,10 @@ import java.util.concurrent.ThreadFactory
 import java.util.concurrent.TimeUnit
 
 /**
- * Home's two top rows from everything you watch, not only your subscriptions:
- * - Recently uploaded: new videos from your subscriptions, from the channels in your recommendations and from the
- *   channels you watch most (watch history), newest first.
+ * Home's two top rows from what you watch:
+ * - Recently uploaded: new videos from your subscriptions and from the channels you watch (watch history: 2+ videos,
+ *   or one watched mostly through), newest first. Not channels you were only recommended. Hidden channels never.
+ * - Channels you hid (hold OK on a card) stay out of both rows.
  * - Recommended: YouTube's picks for you, filled up with videos related to what you watched last.
  * Everything blocks (call it from a background thread); the pieces are kept for a while, [clear] forgets them
  * (the refresh button). Small and few: one page of history, the newest uploads of at most [MAX_CHANNELS] channels.
@@ -93,30 +94,62 @@ object HomeMix {
 
 	class Result(val items: List<Item>, val diag: String)
 
+	/** Channels you hid from Home's two rows (hold OK on a card): by id, and by name for cards that don't say their id. */
+	class Hidden(val ids: Set<String>, val names: Set<String>) {
+		fun has(i: Item): Boolean {
+			val id = i.channelId ?: channelOfName[i.channel]
+			return (id != null && id in ids) || (i.channel.isNotBlank() && i.channel in names)
+		}
+	}
+
+	/** [entries]: Prefs.hiddenChannels, "channelId|name" (the id may be empty). */
+	fun hidden(entries: List<String>): Hidden {
+		val ids = HashSet<String>()
+		val names = HashSet<String>()
+		for (e in entries) {
+			val id = e.substringBefore('|')
+			val name = e.substringAfter('|', "")
+			if (id.isNotEmpty()) ids.add(id)
+			if (name.isNotEmpty()) names.add(name)
+		}
+		return Hidden(ids, names)
+	}
+
+	/** A card's channel id when it is known (the card's own, or found earlier for that channel name). */
+	fun channelIdOf(i: Item): String? = i.channelId ?: channelOfName[i.channel]
+
 	/**
-	 * Recently uploaded. [subs]: the subscription videos already at hand (YouTube's own row + the Subscriptions page).
-	 * [home]: Home's cards (their channels count as "relevant"). Waits at most [budgetMs] for the other channels.
+	 * Recently uploaded: only channels you follow or watch (owner, 18 Dec: "lots of Forbes which I never watch").
+	 * [subsPage]: the Subscriptions page's videos; [subChannels]: your subscribed channels; [ytRow]: YouTube's own
+	 * Recently uploaded row - its videos stay only when their channel is subscribed or one you watch. The channels you
+	 * watch come from your history: 2 or more videos of it, or one watched mostly through. Waits at most [budgetMs] for
+	 * their new uploads.
 	 */
-	fun recent(subs: List<Item>, subChannels: Set<String>, home: List<Item>, budgetMs: Long): Result {
+	fun recent(ytRow: List<Item>, subsPage: List<Item>, subChannels: Set<String>, hidden: Hidden, budgetMs: Long): Result {
 		val end = System.currentTimeMillis() + budgetMs
 		val hist = historyItems()
 		startRelated(hist.take(RELATED_FROM).map { it.id })          // Recommended's part, meanwhile
-		// the channels of your recommendations, in their order, and the channels you watch most
-		val homeCh = channelsOf(home, subChannels, MAX_CHANNELS / 2)
-		val histCh = channelsOf(hist, subChannels + homeCh.map { it.first }, MAX_CHANNELS - homeCh.size, byCount = true)
-		val up = fetchUploads(homeCh + histCh, maxOf(0L, end - System.currentTimeMillis()))
-		val homeIds = homeCh.mapTo(HashSet()) { it.first }
-		val homeUp = up.filter { it.channelId in homeIds }
-		val histUp = up.filter { it.channelId !in homeIds }
+		val histCh = channelsOf(hist, subChannels + hidden.ids, MAX_CHANNELS, byCount = true, minCount = 2, orWatched = 70)
+			.filter { it.second !in hidden.names }
+		val watchedIds = histCh.mapTo(HashSet()) { it.first }
+		val watchedNames = histCh.mapTo(HashSet()) { it.second }
+		val subNames = subsPage.mapNotNullTo(HashSet()) { it.channel.takeIf { n -> n.isNotBlank() } }
+		val relevant = { i: Item ->
+			val id = i.channelId ?: channelOfName[i.channel]
+			(id != null && (id in subChannels || id in watchedIds)) || i.channel in subNames || i.channel in watchedNames
+		}
+		val rowKept = ytRow.filter { it.isVideo && relevant(it) }
+		val rowDropped = ytRow.count { it.isVideo } - rowKept.size
+		val up = fetchUploads(histCh, maxOf(0L, end - System.currentTimeMillis()))
 		val seen = HashSet<String>()
 		val counts = IntArray(3)
 		val all = ArrayList<Pair<Item, Int>>()
-		for (i in subs) if (seen.add(i.id)) all.add(i to 0)
-		for (i in homeUp) if (seen.add(i.id)) all.add(i to 1)
-		for (i in histUp) if (seen.add(i.id)) all.add(i to 2)
+		for (i in subsPage) if (seen.add(i.id)) all.add(i to 0)
+		for (i in rowKept) if (seen.add(i.id)) all.add(i to 1)
+		for (i in up) if (seen.add(i.id)) all.add(i to 2)
 		val maxAge = RECENT_DAYS * 86_400
 		val kept = all.filter { (i, _) ->
-			i.kind != Kind.SHORT && !upcoming(i) && i.kind != Kind.CHANNEL && i.kind != Kind.PLAYLIST &&
+			i.kind != Kind.SHORT && !upcoming(i) && i.kind != Kind.CHANNEL && i.kind != Kind.PLAYLIST && !hidden.has(i) &&
 				(Ages.secondsAgo(i.meta)?.let { it <= maxAge } ?: true)
 		}
 		val sorted = kept.withIndex()
@@ -124,17 +157,17 @@ object HomeMix {
 			.map { it.value }
 			.take(MAX_RECENT)
 		for ((_, src) in sorted) counts[src]++
-		return Result(sorted.map { it.first }, "recent: subs ${counts[0]}, home ${counts[1]} (${homeCh.size} channels), history ${counts[2]} (${histCh.size} channels)")
+		return Result(sorted.map { it.first }, "recent: subs ${counts[0]}, history ${counts[2]} (${histCh.size} channels), youtube row ${counts[1]} kept/dropped $rowDropped")
 	}
 
 	/**
 	 * Recommended: YouTube's own picks ([yt]: its Recommended row, [homeOther]: its other rows), mixed with videos
 	 * related to what you watched last; without Shorts, ones you watched to the end and what Recently uploaded shows.
 	 */
-	fun recommended(yt: List<Item>, homeOther: List<Item>, skip: Set<String>, budgetMs: Long): Result {
+	fun recommended(yt: List<Item>, homeOther: List<Item>, skip: Set<String>, hidden: Hidden, budgetMs: Long): Result {
 		val hist = historyItems()
 		val rel = relatedTo(hist.take(RELATED_FROM).map { it.id }, budgetMs)
-		val ok = { i: Item -> i.isVideo && i.kind != Kind.SHORT && i.progress < 90 && !upcoming(i) && i.id !in skip }
+		val ok = { i: Item -> i.isVideo && i.kind != Kind.SHORT && i.progress < 90 && !upcoming(i) && i.id !in skip && !hidden.has(i) }
 		val sources = listOf(yt.filter(ok), rel.filter(ok), homeOther.filter(ok))
 		val seen = HashSet<String>()
 		val counts = IntArray(3)
@@ -170,19 +203,27 @@ object HomeMix {
 
 	private val UPCOMING = listOf("premieres", "scheduled", "upcoming", "waiting", "premiär", "schemalagd", "kommande", "väntar")
 
-	/** (channel id, name) of the cards' channels, in order or by how often they come up; not the ones in [except]. */
-	private fun channelsOf(items: List<Item>, except: Set<String>, max: Int, byCount: Boolean = false): List<Pair<String, String>> {
+	/**
+	 * (channel id, name) of the cards' channels, in order or by how often they come up; not the ones in [except].
+	 * [minCount]: only channels with at least this many different videos, or one watched at least [orWatched] %.
+	 */
+	private fun channelsOf(items: List<Item>, except: Set<String>, max: Int, byCount: Boolean = false,
+	                       minCount: Int = 1, orWatched: Int = 101): List<Pair<String, String>> {
 		if (max <= 0) return emptyList()
 		val names = LinkedHashMap<String, Pair<String?, Int>>()        // key (id or name) -> (id, count)
+		val videos = HashMap<String, HashSet<String>>()                 // key -> its different videos
+		val best = HashMap<String, Int>()                               // key -> the most of one of its videos watched
 		for (i in items) {
 			if (!i.isVideo) continue
 			val id = i.channelId ?: channelOfName[i.channel]
 			val key = id ?: i.channel.takeIf { it.isNotBlank() } ?: continue
 			val old = names[key]
 			names[key] = (id ?: old?.first) to ((old?.second ?: 0) + 1)
+			videos.getOrPut(key) { HashSet() }.add(i.id)
+			best[key] = maxOf(best[key] ?: 0, i.progress)
 		}
-		var list = names.entries.toList()
-		if (byCount) list = list.withIndex().sortedWith(compareBy({ -it.value.value.second }, { it.index })).map { it.value }
+		var list = names.entries.filter { e -> (videos[e.key]?.size ?: 0) >= minCount || (best[e.key] ?: 0) >= orWatched }
+		if (byCount) list = list.withIndex().sortedWith(compareBy({ -(videos[it.value.key]?.size ?: 0) }, { it.index })).map { it.value }
 		val out = ArrayList<Pair<String, String>>()
 		val unresolved = ArrayList<String>()
 		for (e in list) {
