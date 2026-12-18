@@ -78,13 +78,10 @@ object InnerTube {
 
 	fun more(token: String): JSONObject = post("browse", JSONObject().put("continuation", token))
 
-	/**
-	 * Home exactly as YouTube's TV app (and SmartTube, and youtube.com/tv that TizenTube runs) asks for it: browseId
-	 * "default" with the TV app's info. Its rows, "Recently uploaded" among them, come in YouTube's order and length.
-	 */
+	/** Home exactly as YouTube's TV app asks for it (as SmartTube and youtube.com/tv do): its rows, as YouTube sends them. */
 	fun home(): JSONObject = post("browse", JSONObject().put("browseId", "default"), clientExtra = tvAppInfo())
 
-	/** More of Home ([home]): the next rows, or more videos of one row. */
+	/** More of [home]: the next rows, or more videos of one row. */
 	fun homeMore(token: String): JSONObject = post("browse", JSONObject().put("continuation", token), clientExtra = tvAppInfo())
 
 	fun search(query: String): JSONObject = post("search", JSONObject().put("query", query))

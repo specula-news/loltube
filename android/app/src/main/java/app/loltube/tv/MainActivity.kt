@@ -856,6 +856,17 @@ class MainActivity : ComponentActivity() {
 		}) { toast("Report sent to Li'Server") }
 	}
 
+	private val quietSent = HashSet<String>()
+
+	/** A report without a word on screen, once per [why] per app run (e.g. which rows Home got). */
+	fun quietReport(why: String, extra: String = "") {
+		if (!synchronized(quietSent) { quietSent.add(why) }) return
+		background({
+			refreshServer()
+			Net.postReport(Diag.report(this, why, extra).toString())
+		}, fail = {}) {}
+	}
+
 	@Suppress("DEPRECATION")
 	private fun goFullScreen() {
 		try {

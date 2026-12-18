@@ -241,14 +241,6 @@ class Prefs(context: Context) {
 		get() = list("hiddenRows")
 		set(v) = putList("hiddenRows", v)
 
-	/**
-	 * Channels kept out of Home's Recently uploaded and Recommended (hold OK on a card), as "channelId|name" (the id is
-	 * empty when a card didn't say it). Synced with your other settings, never shared.
-	 */
-	var hiddenChannels: List<String>
-		get() = list("hiddenChannels")
-		set(v) = putList("hiddenChannels", v)
-
 	private fun list(key: String): List<String> = try {
 		val a = JSONArray(str(key, "[]"))
 		(0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }
