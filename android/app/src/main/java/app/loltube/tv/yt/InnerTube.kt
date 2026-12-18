@@ -20,19 +20,26 @@ object InnerTube {
 
 	fun gl(): String = Locale.getDefault().country.ifEmpty { "US" }
 
-	private fun tvContext(): JSONObject {
+	private fun tvContext(clientExtra: JSONObject? = null): JSONObject {
 		val client = JSONObject()
 			.put("clientName", TV_NAME)
 			.put("clientVersion", TV_VERSION)
 			.put("hl", hl())
 			.put("gl", gl())
 		visitorData?.let { client.put("visitorData", it) }
+		clientExtra?.let { extra -> extra.keys().forEach { k -> client.put(k, extra.get(k)) } }
 		return JSONObject().put("client", client)
 	}
 
+	/** What YouTube's TV app says about itself when it asks for its Home (SmartTube sends the same). */
+	private fun tvAppInfo(): JSONObject = JSONObject()
+		.put("tvAppInfo", JSONObject().put("appQuality", "TV_APP_QUALITY_FULL_ANIMATION").put("zylonLeftNav", true))
+		.put("webpSupport", false)
+		.put("animatedWebpSupport", true)
+
 	/** Sends [body] to [endpoint] ("browse", "search", "next"…) as the TV app; signed in when [auth] and possible. */
-	fun post(endpoint: String, body: JSONObject, auth: Boolean = true): JSONObject {
-		body.put("context", tvContext())
+	fun post(endpoint: String, body: JSONObject, auth: Boolean = true, clientExtra: JSONObject? = null): JSONObject {
+		body.put("context", tvContext(clientExtra))
 		var token = if (auth) Auth.token() else null
 		for (attempt in 0..1) {
 			val headers = HashMap<String, String>()
@@ -70,6 +77,15 @@ object InnerTube {
 	}
 
 	fun more(token: String): JSONObject = post("browse", JSONObject().put("continuation", token))
+
+	/**
+	 * Home exactly as YouTube's TV app (and SmartTube, and youtube.com/tv that TizenTube runs) asks for it: browseId
+	 * "default" with the TV app's info. Its rows, "Recently uploaded" among them, come in YouTube's order and length.
+	 */
+	fun home(): JSONObject = post("browse", JSONObject().put("browseId", "default"), clientExtra = tvAppInfo())
+
+	/** More of Home ([home]): the next rows, or more videos of one row. */
+	fun homeMore(token: String): JSONObject = post("browse", JSONObject().put("continuation", token), clientExtra = tvAppInfo())
 
 	fun search(query: String): JSONObject = post("search", JSONObject().put("query", query))
 

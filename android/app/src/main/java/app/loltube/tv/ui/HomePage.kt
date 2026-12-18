@@ -234,22 +234,33 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		val token = info.shelf.continuation ?: return
 		info.shelf.continuation = null
 		info.loading = true
-		main.background({ Parse.feed(InnerTube.more(token)) }, fail = { info.loading = false }) { feed ->
+		main.background({ Parse.feed(moreJson(token)) }, fail = { info.loading = false }) { feed ->
 			info.loading = false
 			val known = HashSet(info.shelf.items.map { it.id })
 			var items = feed.items().filter { known.add(it.id) }
 			if (main.prefs.hideShorts) items = items.filter { it.kind != Kind.SHORT }
+			items = items.filter { keepInRow(info.shelf, it) }
 			info.shelf.items.addAll(items)
 			for (i in items) addCard(info, i)
 			info.shelf.continuation = feed.anyContinuation()
+			onRowGrew(info.shelf, items.size)
 		}
 	}
+
+	/** More of this page (next rows, or more videos of a row); Home asks the way the TV app does. */
+	protected open fun moreJson(token: String): org.json.JSONObject = InnerTube.more(token)
+
+	/** Whether a card that came with "more of this row" is shown (Home: not your hidden channels). */
+	protected open fun keepInRow(shelf: Shelf, item: Item): Boolean = true
+
+	/** A row got [added] more cards from YouTube. */
+	protected open fun onRowGrew(shelf: Shelf, added: Int) {}
 
 	private fun moreRows() {
 		val token = feedContinuation ?: return
 		if (loadingMore) return
 		loadingMore = true
-		main.background({ Parse.feed(InnerTube.more(token)) }, fail = { loadingMore = false }) { feed ->
+		main.background({ Parse.feed(moreJson(token)) }, fail = { loadingMore = false }) { feed ->
 			loadingMore = false
 			feedContinuation = feed.continuation
 			for (s in filter(feed.shelves)) addRow(s)
@@ -418,7 +429,7 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		setHeader(null)
 		banner = null
 		mixGen++
-		load({ mix(Parse.feed(InnerTube.browse("FEwhat_to_watch"))) }, order = true) {
+		load({ mix(homeFeed()) }, order = true) {
 			state.show("Nothing on Home yet", "YouTube sent no rows. Try again, or send a report so it can be fixed.", "Try again", { onShow2() }, "Send a report" to { main.sendReport("home empty") })
 		}
 	}
@@ -623,53 +634,110 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 	private var mixGen = 0
 	@Volatile private var lastHome: Feed? = null
 	@Volatile private var lastSubs: Feed? = null
+	@Volatile private var homeTv = true                 // Home came as the TV app's ("default"); its "more" asks the same way
+	@Volatile private var recentFromYouTube = true      // Recently uploaded is YouTube's own row (not the fallback list)
+	private var recentPages = 1
 
-	/**
-	 * Home's two top rows from what you watch (HomeMix): Recently uploaded = your subscriptions + the channels you
-	 * watch (from your history), newest first - never channels you only got recommended; Recommended =
-	 * YouTube's picks mixed with videos related to what you watched last. Sources that answer late fill the rows in
-	 * afterwards ([fillInLater]).
-	 */
-	private fun mix(feed: Feed): Feed {
-		lastHome = feed
-		HomeMix.warmUp()                 // watch history, while the Subscriptions page is asked
-		val subs = try {
-			Parse.feed(InnerTube.browse("FEsubscriptions"))
+	override fun moreJson(token: String): JSONObject = if (homeTv) InnerTube.homeMore(token) else InnerTube.more(token)
+
+	/** Home as YouTube's TV app gets it (SmartTube, TizenTube); the older FEwhat_to_watch only if that fails. */
+	private fun homeFeed(): Feed {
+		val tv = try {
+			Parse.feed(InnerTube.home()).takeIf { it.shelves.isNotEmpty() }
 		} catch (e: Exception) {
-			Diag.log("home subscriptions: ${e.message}")
+			Diag.log("home (TV app's): ${e.message}")
 			null
 		}
+		homeTv = tv != null
+		if (tv != null) return tv
+		Diag.log("home: the TV app's Home sent no rows, asking FEwhat_to_watch")
+		return Parse.feed(InnerTube.browse("FEwhat_to_watch"))
+	}
+
+	/**
+	 * Recently uploaded = YouTube's own "Recently uploaded" row, as the TV apps show it: its order, its length (more
+	 * pages load as the selection nears the end of the row), only the channels you hid left out. If Home's first answer
+	 * doesn't have that row, up to two more pages of Home are looked through; only when YouTube has none at all does the
+	 * row come from your subscriptions and the channels you watch (HomeMix). Recommended: YouTube's picks mixed with
+	 * videos related to what you watched last (HomeMix). Sources that answer late fill those in afterwards.
+	 */
+	private fun mix(first: Feed): Feed {
+		HomeMix.warmUp()                 // watch history (Recommended's related videos), meanwhile
+		val shelves = ArrayList(first.shelves)
+		var cont = first.continuation
+		var pages = 0
+		var yt = shelves.firstOrNull { pinRank(it.title) == 0 && it.items.isNotEmpty() }
+		while (yt == null && cont != null && pages < 2) {
+			val more = try {
+				Parse.feed(moreJson(cont))
+			} catch (e: Exception) {
+				Diag.log("home page ${pages + 2}: ${e.message}")
+				break
+			}
+			pages++
+			shelves.addAll(more.shelves)
+			cont = more.continuation
+			yt = more.shelves.firstOrNull { pinRank(it.title) == 0 && it.items.isNotEmpty() }
+		}
+		val feed = Feed(shelves, cont, first.tabs, first.header, first.signedIn, first.shapes)
+		lastHome = feed
+		recentFromYouTube = yt != null
+		recentPages = 1
+		val subs = if (yt == null) {
+			Diag.log("no Recently uploaded shelf from YouTube: ${shelves.map { it.title.ifBlank { "(no title)" } }.joinToString(" | ")}")
+			try {
+				Parse.feed(InnerTube.browse("FEsubscriptions"))
+			} catch (e: Exception) {
+				Diag.log("home subscriptions: ${e.message}")
+				null
+			}
+		} else null
 		lastSubs = subs
 		val (recent, rec) = rows(feed, subs, 3_500)
-		val recentTitle = feed.shelves.firstOrNull { pinRank(it.title) == 0 }?.title ?: RECENT_TITLE
-		val recTitle = feed.shelves.firstOrNull { pinRank(it.title) == 1 }?.title ?: RECOMMENDED_TITLE
+		val recentTitle = yt?.title ?: RECENT_TITLE
+		val recTitle = shelves.firstOrNull { pinRank(it.title) == 1 }?.title ?: RECOMMENDED_TITLE
 		val out = ArrayList<Shelf>()
-		if (recent.isNotEmpty()) out.add(Shelf(recentTitle, recent.toMutableList()))
+		if (recent.isNotEmpty()) {
+			// YouTube's row keeps its "more" token, so the rest of it loads as you go right
+			out.add(Shelf(recentTitle, recent.toMutableList(), if (yt != null) yt.continuation else null).also {
+				it.browseId = yt?.browseId
+				it.params = yt?.params
+			})
+		}
 		if (rec.isNotEmpty()) out.add(Shelf(recTitle, rec.toMutableList()))
-		out.addAll(feed.shelves.filter { pinRank(it.title) == 2 })
+		out.addAll(shelves.filter { pinRank(it.title) == 2 })
+		if (yt != null) Diag.log("recently uploaded: YouTube shelf, ${recent.size} videos in 1 page" +
+			(if (pages > 0) " (found on Home page ${pages + 1})" else "") + (if (yt.continuation != null) ", more pages to come" else ", no more pages") +
+			(if (homeTv) "" else " (FEwhat_to_watch)"))
 		return Feed(out, feed.continuation, feed.tabs, feed.header, feed.signedIn, feed.shapes)
 	}
 
-	/** The two rows from Home's answer and the Subscriptions page. */
+	/** The two rows: Recently uploaded = YouTube's row (or, without one, HomeMix's list), Recommended = HomeMix's mix. */
 	private fun rows(feed: Feed, subs: Feed?, budgetMs: Long): Pair<List<Item>, List<Item>> {
 		val ytRecent = feed.shelves.filter { pinRank(it.title) == 0 }.flatMap { it.items }
 		val ytRec = feed.shelves.filter { pinRank(it.title) == 1 }.flatMap { it.items }
 		val other = feed.shelves.filter { pinRank(it.title) == 2 }.flatMap { it.items }
-		val subsPage = subs?.items()?.filter { it.isVideo } ?: emptyList()
-		// subscribed = the Subscriptions page's channels (not the channels of YouTube's own row: it shows others too)
-		val subChannels = HashSet<String>()
-		subs?.tabs?.forEach { if (it.browseId.startsWith("UC")) subChannels.add(it.browseId) }
-		subsPage.forEach { it.channelId?.let { id -> subChannels.add(id) } }
 		val hidden = HomeMix.hidden(main.prefs.hiddenChannels)
 		val end = System.currentTimeMillis() + budgetMs
-		val r = HomeMix.recent(ytRecent, subsPage, subChannels, hidden, budgetMs)
-		val c = HomeMix.recommended(ytRec, other, r.items.mapTo(HashSet()) { it.id }, hidden, maxOf(0L, end - System.currentTimeMillis()))
-		Diag.log(r.diag)
+		val recent = if (recentFromYouTube) {
+			val seen = HashSet<String>()
+			ytRecent.filter { !hidden.has(it) && seen.add(it.kind.name + it.id) }
+		} else {
+			val subsPage = subs?.items()?.filter { it.isVideo } ?: emptyList()
+			// subscribed = the Subscriptions page's channels (not the channels of YouTube's own row: it shows others too)
+			val subChannels = HashSet<String>()
+			subs?.tabs?.forEach { if (it.browseId.startsWith("UC")) subChannels.add(it.browseId) }
+			subsPage.forEach { it.channelId?.let { id -> subChannels.add(id) } }
+			val r = HomeMix.recent(emptyList(), subsPage, subChannels, hidden, budgetMs)
+			Diag.log(r.diag + " (fallback: YouTube sent no Recently uploaded row)")
+			r.items
+		}
+		val c = HomeMix.recommended(ytRec, other, recent.mapTo(HashSet()) { it.id }, hidden, maxOf(0L, end - System.currentTimeMillis()))
 		Diag.log(c.diag)
-		return r.items to c.items
+		return recent to c.items
 	}
 
-	/** Sources that hadn't answered in time: when they have, the two rows are filled in (not while you're in them). */
+	/** Sources that hadn't answered in time: when they have, the rows are filled in (not while you're in them). */
 	private fun fillInLater() {
 		if (!HomeMix.hasPending) return
 		val gen = mixGen
@@ -679,10 +747,21 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 			rows(feed, lastSubs, 0)
 		}, fail = {}) { got ->
 			if (got == null || gen != mixGen || main.page !== this) return@background
-			val a = refillRow({ pinRank(it.title) == 0 }, got.first)
+			// YouTube's own Recently uploaded row is never replaced (it may have grown with its more pages)
+			val a = !recentFromYouTube && refillRow({ pinRank(it.title) == 0 }, got.first)
 			val b = refillRow({ pinRank(it.title) == 1 }, got.second)
 			Diag.log("home filled in: recent ${if (a) got.first.size else "-"}, recommended ${if (b) got.second.size else "-"}")
 		}
+	}
+
+	/** Your hidden channels stay out of the more pages of Recently uploaded and Recommended too. */
+	override fun keepInRow(shelf: Shelf, item: Item): Boolean =
+		pinRank(shelf.title) >= 2 || !HomeMix.hidden(main.prefs.hiddenChannels).has(item)
+
+	override fun onRowGrew(shelf: Shelf, added: Int) {
+		if (pinRank(shelf.title) != 0 || !recentFromYouTube) return
+		recentPages++
+		Diag.log("recently uploaded: YouTube shelf, ${shelf.items.size} videos in $recentPages pages" + (if (shelf.continuation == null) " (the end)" else ""))
 	}
 
 	/** Hold OK on a video card: keep its channel out of Recently uploaded and Recommended. */
