@@ -33,7 +33,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** A page with a heading and a grid of cards that loads more as you go down. */
-open class GridPage(main: MainActivity, protected val pageName: String, leftOffsetDp: Int = 0) : Page(main) {
+open class GridPage(main: MainActivity, protected val pageName: String, leftOffsetDp: Int = 0) : Page(main), Refreshable {
 	protected val frame = FrameLayout(main)
 	final override val view: View get() = frame
 	protected val header = LinearLayout(main).apply {
@@ -55,6 +55,12 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 
 	/** Previews of the selected card (off on Newest uploads, a long grid you scroll down through). */
 	protected open val previews: Boolean get() = true
+
+	/** The small ↻ at the top right and the "Refresh" card at the end (not on Search). */
+	protected open val refreshable: Boolean get() = true
+	protected val refreshChip = RefreshChip(main) { refresh(false) }
+	/** What the page loaded last (to load it again in place). */
+	private var lastWork: (() -> Feed)? = null
 
 	/** How more cards are loaded from a token (browse by default). */
 	protected open fun loadMore(token: String): Feed = Parse.feed(InnerTube.more(token))
@@ -82,6 +88,13 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 		val headerDp = headerHeightDp() - 26 + main.pageTopDp(26)
 		frame.addView(grid, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerDp) })
 		frame.addView(state.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { topMargin = Theme.dp(headerDp) })
+		if (refreshable) {
+			frame.addView(refreshChip.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+				topMargin = Theme.dp(main.pageTopDp(26))
+				rightMargin = Theme.dp(40)
+			})
+			adapter.footer = "Refresh" to { refresh(true) }
+		}
 	}
 
 	protected open fun headerHeightDp(): Int = 104
@@ -147,6 +160,7 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 
 	/** Loads the first cards; [empty] when there are none. */
 	protected fun load(work: () -> Feed, empty: () -> Unit) {
+		lastWork = work
 		state.loading()
 		adapter.replace(emptyList())
 		continuation = null
@@ -174,6 +188,48 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 
 	protected open fun reload() {}
 
+	/**
+	 * Loads the page again from YouTube while the old cards stay on screen, then swaps them. The selection waits on
+	 * the ↻ at the top meanwhile (a card that goes away could hand it to the menu, which would switch page); from the
+	 * end, or when it was on a card, it goes back to the first card afterwards.
+	 */
+	override fun refresh(fromEnd: Boolean) {
+		if (!refreshable || refreshChip.isBusy) return
+		val work = lastWork
+		if (work == null || !loaded || adapter.items.isEmpty()) {
+			reload()
+			return
+		}
+		val wasOnCard = fromEnd || grid.hasFocus()
+		if (wasOnCard) {
+			refreshChip.view.requestFocus()
+			grid.scrollToPosition(0)
+		}
+		refreshChip.busy()
+		val before = adapter.items.mapTo(HashSet()) { it.kind.name + it.id }
+		val gen = ++loadGen
+		loadingMore = false
+		main.background(work, fail = { e ->
+			if (gen != loadGen) return@background
+			refreshChip.done("Couldn't refresh")
+			Diag.log("$pageName refresh failed: ${e.message}")
+		}) { feed ->
+			if (gen != loadGen) return@background
+			val items = feed.items()
+			if (items.isEmpty()) {
+				refreshChip.done("Nothing new")
+				return@background
+			}
+			if (grid.hasFocus()) refreshChip.view.requestFocus()
+			setItems(items, feed.anyContinuation())
+			onLoaded(feed)
+			val fresh = adapter.items.count { (it.kind.name + it.id) !in before }
+			refreshChip.done(RefreshChip.result(fresh))
+			Diag.log("$pageName refreshed: $fresh new of ${adapter.items.size}")
+			if (wasOnCard && main.page === this) grid.post { grid.post { if (!focusFirst()) grid.postDelayed({ focusFirst() }, 120) } }
+		}
+	}
+
 	protected fun focusInside(): Boolean {
 		var v: Any? = main.currentFocus
 		while (v is View) {
@@ -192,10 +248,9 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 class NewestPage(main: MainActivity) : GridPage(main, "newest") {
 	override val navId = "newest"
 	override val previews: Boolean get() = false
-	private var refreshing = false
 
 	init {
-		adapter.footer = "Refresh: back to the top with the newest uploads" to { refreshToTop() }
+		adapter.footer = "Refresh: back to the top with the newest uploads" to { refresh(true) }
 	}
 
 	override fun arrange(items: List<Item>): List<Item> = Ages.newestFirst(items.filter { it.isVideo })
@@ -225,47 +280,7 @@ class NewestPage(main: MainActivity) : GridPage(main, "newest") {
 
 	override fun onLoaded(feed: Feed) {
 		val n = adapter.items.size
-		subView.text = "$n videos from the channels you subscribe to, newest first · Refresh is at the end"
-	}
-
-	/** "Refresh" at the end: straight back to the top, and the list loaded again in place. */
-	private fun refreshToTop() {
-		if (refreshing) return
-		if (!Auth.signedIn || adapter.items.isEmpty()) {
-			reload()
-			return
-		}
-		refreshing = true
-		holdFocus()
-		grid.scrollToPosition(0)
-		grid.post { grid.post { focusTop() } }
-		subView.text = "Refreshing…"
-		main.background({ collect() }, fail = { e ->
-			refreshing = false
-			subView.text = "Couldn't refresh: ${e.message ?: "no answer"}"
-		}) { feed ->
-			refreshing = false
-			val items = feed.items()
-			if (items.isEmpty()) {
-				subView.text = "YouTube sent nothing new; the list stays as it was"
-				return@background
-			}
-			holdFocus()
-			setItems(items, null)
-			onLoaded(feed)
-			grid.post { grid.post { focusTop() } }
-		}
-	}
-
-	/** Keeps the selection on the page while the cards are swapped (else it could land on the menu and switch page). */
-	private fun holdFocus() {
-		titleView.isFocusable = true
-		titleView.requestFocus()
-	}
-
-	private fun focusTop() {
-		if (main.page === this && !focusFirst()) grid.postDelayed({ focusFirst() }, 120)
-		titleView.isFocusable = false
+		subView.text = "$n videos from the channels you subscribe to, newest first · ↻ refreshes (top right, and at the end)"
 	}
 
 	/** Every row of the Subscriptions answer, with the cards behind each row's end, up to about a month back. */
@@ -598,6 +613,7 @@ class SubscriptionsPage(main: MainActivity) : GridPage(main, "subscriptions", le
 /** Search with suggestions as you type, results in a grid. */
 class SearchPage(main: MainActivity) : GridPage(main, "search") {
 	override val navId = "search"
+	override val refreshable: Boolean get() = false
 	private val box = EditText(main).apply {
 		hint = "Search YouTube"
 		setSingleLine()

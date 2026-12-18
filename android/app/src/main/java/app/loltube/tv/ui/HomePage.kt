@@ -30,7 +30,7 @@ import org.json.JSONObject
  * A page of rows like Lolflix's Home: an optional header (Home's banner, a channel's name), then titled rows of
  * cards; the selected card's picture shows faded behind the page and a preview plays in it after a moment.
  */
-open class RowsPage(main: MainActivity, private val pageName: String) : Page(main) {
+open class RowsPage(main: MainActivity, private val pageName: String) : Page(main), Refreshable {
 	protected val frame = FrameLayout(main)
 	final override val view: View get() = frame
 	protected val scroll = TvScrollView(main)
@@ -60,9 +60,37 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 
 	private val rowInfos = ArrayList<RowInfo>()
 
+	/** The small ↻ at the top right (over the header, which pages rebuild; the ↻ stays) and "Refresh" after the rows. */
+	protected open val refreshable: Boolean get() = true
+	private val refreshChip = RefreshChip(main) { refresh(false) }
+	private val headerWrap = FrameLayout(main).apply {
+		clipChildren = false
+		clipToPadding = false
+	}
+	private val endBox = LinearLayout(main).apply {
+		orientation = LinearLayout.HORIZONTAL
+		gravity = Gravity.CENTER_VERTICAL
+		clipChildren = false
+		clipToPadding = false
+		setPadding(Theme.dp(8), Theme.dp(18), 0, 0)
+		visibility = View.GONE
+	}
+	private var lastWork: (() -> Feed)? = null
+	private var lastOrder = false
+	private var loadGen = 0
+
 	init {
-		column.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		headerWrap.addView(header, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		if (refreshable) {
+			headerWrap.addView(refreshChip.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
+				topMargin = Theme.dp(10)
+				rightMargin = Theme.dp(40)
+			})
+			endBox.addView(pill(main, "Refresh", R.drawable.ic_refresh) { refresh(true) })
+		}
+		column.addView(headerWrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		column.addView(rows, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		column.addView(endBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		scroll.addView(column, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		scroll.clipChildren = false
 		frame.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -134,6 +162,7 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		onShelves(shelves)
 		for (s in shelves) addRow(s)
 		if (rowInfos.isNotEmpty()) state.hide()
+		endBox.visibility = if (refreshable && rowInfos.isNotEmpty()) View.VISIBLE else View.GONE
 	}
 
 	/** Called with the rows before they are shown (Home picks its banner from them). */
@@ -210,14 +239,20 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 
 	/** Loads [work] into rows; [empty] says what to show when there are none. */
 	protected fun load(work: () -> Feed, order: Boolean, empty: () -> Unit) {
+		lastWork = work
+		lastOrder = order
+		val gen = ++loadGen
 		state.loading()
 		rows.removeAllViews()
 		rowInfos.clear()
+		endBox.visibility = View.GONE
 		main.background(work, fail = { e ->
+			if (gen != loadGen) return@background
 			Diag.log("$pageName failed: ${e.message}")
 			state.show("Couldn't load this", e.message ?: "", "Try again", { onShow2() }, "Send a report" to { main.sendReport("$pageName failed") })
 			if (main.page === this) focusFirst()
 		}) { feed ->
+			if (gen != loadGen) return@background
 			loaded = true
 			Diag.page(pageName, JSONObject().put("signedIn", feed.signedIn).put("rows", feed.shelves.size).put("cards", feed.items().size).put("shapes", feed.shapes))
 			onFeed(feed)
@@ -232,6 +267,55 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 
 	/** The whole answer, before the rows are built (a channel's header). */
 	protected open fun onFeed(feed: Feed) {}
+
+	/** Just before a refresh swaps the rows (Home stops its banner's timer). */
+	protected open fun beforeRefresh() {}
+
+	/**
+	 * Loads the rows again from YouTube while the old ones stay on screen, then swaps them. The selection waits on the
+	 * ↻ at the top meanwhile (a card that goes away could hand it to the menu, which would switch page); from the end,
+	 * or when it was on a card, it goes back to the top afterwards. "N new" counts the first row's new videos (Home:
+	 * Recently uploaded).
+	 */
+	override fun refresh(fromEnd: Boolean) {
+		if (!refreshable || refreshChip.isBusy) return
+		val work = lastWork
+		if (work == null || !loaded || rowInfos.isEmpty()) {
+			onShow2()
+			return
+		}
+		val wasInRows = fromEnd || (isFocusInside() && main.currentFocus !== refreshChip.view)
+		if (wasInRows) {
+			refreshChip.view.requestFocus()
+			scroll.scrollTo(0, 0)
+		}
+		refreshChip.busy()
+		val before = rowInfos.firstOrNull()?.shelf?.items?.mapTo(HashSet()) { it.id } ?: HashSet()
+		val order = lastOrder
+		val gen = ++loadGen
+		main.background(work, fail = { e ->
+			if (gen != loadGen) return@background
+			refreshChip.done("Couldn't refresh")
+			Diag.log("$pageName refresh failed: ${e.message}")
+		}) { feed ->
+			if (gen != loadGen) return@background
+			if (feed.items().isEmpty()) {
+				refreshChip.done("Nothing new")
+				return@background
+			}
+			if (isFocusInside() && main.currentFocus !== refreshChip.view) refreshChip.view.requestFocus()
+			beforeRefresh()
+			onFeed(feed)
+			show(feed, order)
+			val fresh = rowInfos.firstOrNull()?.shelf?.items?.count { it.id !in before } ?: 0
+			refreshChip.done(RefreshChip.result(fresh))
+			Diag.log("$pageName refreshed: $fresh new in the first row, ${rowInfos.size} rows")
+			if (wasInRows && main.page === this) scroll.post {
+				scroll.scrollTo(0, 0)
+				if (!focusFirst()) scroll.postDelayed({ focusFirst() }, 120)
+			}
+		}
+	}
 
 	private fun isFocusInside(): Boolean {
 		var v: Any? = main.currentFocus
@@ -279,6 +363,10 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 	}
 
 	override fun headerFocus(): View? = banner?.play
+
+	override fun beforeRefresh() {
+		banner?.card?.removeCallbacks(turn)
+	}
 
 	override fun onShow2() {
 		if (!Auth.signedIn) {

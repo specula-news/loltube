@@ -471,6 +471,14 @@ class MainActivity : ComponentActivity() {
 				return true
 			}
 			if (inContent && page?.onKey(event) == true) return true
+			// The red key loads the page again (the same as its ↻ button).
+			if (event.keyCode == KeyEvent.KEYCODE_PROG_RED && (inContent || inBar)) {
+				val p = page
+				if (p is app.loltube.tv.ui.Refreshable) {
+					p.refresh(false)
+					return true
+				}
+			}
 			// Into the page: DOWN from the top bar, RIGHT from the sidebar. Out of it: UP / LEFT at its edge.
 			val intoPage = if (left) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_DOWN
 			val outOfPage = if (left) KeyEvent.KEYCODE_DPAD_LEFT else KeyEvent.KEYCODE_DPAD_UP
