@@ -594,8 +594,23 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 			null
 		}
 		homeTv = tv != null
-		val feed = tv ?: Parse.feed(InnerTube.browse("FEwhat_to_watch"))
-		val rows = "home rows${if (homeTv) "" else " (FEwhat_to_watch)"}: ${feed.shelves.joinToString(" | ") { "${it.title.ifBlank { "(no title)" }} ${it.items.size}" }}"
+		var feed = tv ?: Parse.feed(InnerTube.browse("FEwhat_to_watch"))
+		// YouTube's TV Home sends its rows a few at a time (first page 18 Dec: Recommended, Breaking news, Shorts) and
+		// Recently uploaded comes on a later page: look through a few more pages now, so it can be put first
+		// (ordered(): Recently uploaded, then Recommended, then the rest in YouTube's order)
+		var pages = 1
+		while (feed.shelves.none { pinRank(it.title) == 0 && it.items.isNotEmpty() } && feed.continuation != null && pages < 5) {
+			val more = try {
+				Parse.feed(moreJson(feed.continuation!!))
+			} catch (e: Exception) {
+				Diag.log("home page ${pages + 1}: ${e.message}")
+				break
+			}
+			pages++
+			if (more.shelves.isEmpty() && more.continuation == feed.continuation) break
+			feed = Feed(feed.shelves + more.shelves, more.continuation, feed.tabs, feed.header, feed.signedIn, feed.shapes)
+		}
+		val rows = "home rows${if (homeTv) "" else " (FEwhat_to_watch)"} ($pages page${if (pages == 1) "" else "s"}): ${feed.shelves.joinToString(" | ") { "${it.title.ifBlank { "(no title)" }} ${it.items.size}" }}"
 		Diag.log(rows)
 		main.quietReport("home-rows", rows)        // once per run: which rows YouTube sent (titles and counts only)
 		return feed
