@@ -89,6 +89,11 @@ class MainActivity : ComponentActivity() {
 		if (!preview.isBox(now) && !isIn(now, content)) preview.stop()
 	}
 
+	/** Taken away again in onDestroy: what stays on a list like this keeps the whole old screen in memory. */
+	private val accountListener: () -> Unit = { runOnUiThread { if (!isDestroyed) accountChanged() } }
+	private var syncApplied: (() -> Unit)? = null
+	private var syncMessage: ((String) -> Unit)? = null
+
 	/** Where the preview box is drawn (over the page). */
 	fun overlay(): FrameLayout = root
 
@@ -103,7 +108,7 @@ class MainActivity : ComponentActivity() {
 		window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 		buildLayout()
 		goFullScreen()
-		Auth.listeners.add { runOnUiThread { accountChanged() } }
+		Auth.listeners.add(accountListener)
 		onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
 			override fun handleOnBackPressed() = onBack()
 		})
@@ -119,14 +124,16 @@ class MainActivity : ComponentActivity() {
 		LoltubeApp.takeLastCrash(this)?.let { crash -> root.post { showCrash(crash) } }
 		root.postDelayed({ checkUpdatesQuietly() }, 4000)
 		// Settings kept on Li'Server: the newer copy wins (once per start); changes are saved there as you make them.
-		LiSync.onApplied = {
+		syncApplied = {
 			if (!isFinishing && !isDestroyed) {
 				LiSync.appliedNote = LiSync.applyNote ?: "Your settings were loaded from Li'Server"
 				LiSync.applyNote = null
 				restartUi(page?.navId?.takeIf { it.isNotEmpty() })
 			}
 		}
-		LiSync.onMessage = { if (!isFinishing && !isDestroyed) toast(it) }
+		syncMessage = { if (!isFinishing && !isDestroyed) toast(it) }
+		LiSync.onApplied = syncApplied
+		LiSync.onMessage = syncMessage
 		LiSync.appliedNote?.let { note ->
 			LiSync.appliedNote = null
 			root.postDelayed({ toast(note) }, 600)
@@ -140,7 +147,8 @@ class MainActivity : ComponentActivity() {
 		// Li'Server's Projects page: which version runs on this TV (once, ~10 s after start).
 		root.postDelayed({ background({ LiSync.hello() }, fail = {}) {} }, 10_000)
 		Diag.log("opened: ${intent.action} ${intent.categories} flags=${Integer.toHexString(intent.flags)}")
-		handleIntent(intent)
+		// (Not when the screens are only built again: the video link that opened Loltube would play once more.)
+		if (savedInstanceState == null) handleIntent(intent)
 		tickClock()
 	}
 
@@ -163,6 +171,11 @@ class MainActivity : ComponentActivity() {
 	override fun onDestroy() {
 		preview.stop()
 		scope.cancel()
+		// Every opening of Loltube makes a new screen; the old ones stayed in memory (with all their cards) through
+		// these, until the TV had none left.
+		Auth.listeners.remove(accountListener)
+		if (LiSync.onApplied === syncApplied) LiSync.onApplied = null
+		if (LiSync.onMessage === syncMessage) LiSync.onMessage = null
 		super.onDestroy()
 	}
 
@@ -558,10 +571,13 @@ class MainActivity : ComponentActivity() {
 		}, 3500)
 	}
 
+	private val clockTick = Runnable { tickClock() }
+
 	private fun tickClock() {
 		clock.visibility = if (prefs.showClock) View.VISIBLE else View.GONE
 		clock.text = android.text.format.DateFormat.getTimeFormat(this).format(Date())
-		clock.postDelayed({ tickClock() }, 15_000)
+		clock.removeCallbacks(clockTick) // (Settings calls this too: one clock, not one more each time)
+		clock.postDelayed(clockTick, 15_000)
 	}
 
 	fun applyLook() {

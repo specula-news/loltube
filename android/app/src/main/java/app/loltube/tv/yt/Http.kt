@@ -15,6 +15,8 @@ class Answer(val code: Int, val body: String) {
 
 	fun json(): JSONObject = try {
 		JSONObject(body)
+	} catch (e: OutOfMemoryError) {
+		throw Http.noMemory() // reading it as JSON takes several times what the text does
 	} catch (e: Exception) {
 		throw IOException("Unexpected answer (HTTP $code): ${body.take(160)}")
 	}
@@ -52,11 +54,21 @@ object Http {
 			val code = c.responseCode
 			val raw: InputStream? = if (code in 200..399) c.inputStream else c.errorStream
 			val stream = if (raw != null && "gzip".equals(c.contentEncoding, ignoreCase = true)) GZIPInputStream(raw) else raw
-			val text = stream?.use { readAll(it) } ?: ""
+			val text = try {
+				stream?.use { readAll(it) } ?: ""
+			} catch (e: OutOfMemoryError) {
+				throw noMemory()
+			}
 			return Answer(code, text)
 		} finally {
 			c.disconnect()
 		}
+	}
+
+	/** An answer that doesn't fit is an error of this one request, not the end of the app. */
+	internal fun noMemory(): IOException {
+		app.loltube.tv.ui.Images.clearMemory()
+		return IOException("Not enough memory on this TV right now")
 	}
 
 	private fun readAll(input: InputStream): String {

@@ -32,7 +32,7 @@ object Auth {
 		private set
 
 	/** Called whenever someone signs in or out. */
-	val listeners = ArrayList<() -> Unit>()
+	val listeners = java.util.concurrent.CopyOnWriteArrayList<() -> Unit>()
 
 	val signedIn: Boolean get() = !refresh.isNullOrEmpty()
 
@@ -86,7 +86,8 @@ object Auth {
 	}
 
 	private fun changed() {
-		for (l in listeners.toList()) try {
+		// (Called from background threads while a screen adds or removes its own.)
+		for (l in listeners) try {
 			l()
 		} catch (e: Exception) {
 			// one listener failing doesn't matter
@@ -119,15 +120,15 @@ object Auth {
 		}
 	}
 
-	private fun clients(): List<Pair<String, String>> {
-		val out = ArrayList<Pair<String, String>>()
+	/** One at a time: YouTube's script (megabytes) is only read when the client that worked last doesn't any more. */
+	private fun clients(): Sequence<Pair<String, String>> = sequence {
+		val tried = HashSet<Pair<String, String>>()
 		val known = clientId
 		val knownSecret = clientSecret
-		if (known != null && knownSecret != null) out.add(known to knownSecret)
-		discoveredClient()?.let { if (it !in out) out.add(it) }
+		if (known != null && knownSecret != null && tried.add(known to knownSecret)) yield(known to knownSecret)
+		discoveredClient()?.let { if (tried.add(it)) yield(it) }
 		val fallback = FALLBACK_ID to FALLBACK_SECRET
-		if (fallback !in out) out.add(fallback)
-		return out
+		if (tried.add(fallback)) yield(fallback)
 	}
 
 	private fun deviceId(): String {
@@ -148,16 +149,19 @@ object Auth {
 		return access?.takeIf { System.currentTimeMillis() < expires }
 	}
 
-	/** Renews the access token with the refresh token. Background thread. */
-	fun renew(): Boolean {
+	/**
+	 * Renews the access token with the refresh token. [refused]: the token YouTube just said no to (HTTP 401), which is
+	 * replaced even when it should still be good. Background thread.
+	 */
+	fun renew(refused: String? = null): Boolean {
 		synchronized(lock) {
-			return renewLocked()
+			return renewLocked(refused)
 		}
 	}
 
-	private fun renewLocked(): Boolean {
+	private fun renewLocked(refused: String?): Boolean {
 		val r = refresh ?: return false
-		if (access != null && System.currentTimeMillis() < expires - 60_000) return true
+		if (access != null && access != refused && System.currentTimeMillis() < expires - 60_000) return true
 		var definitelyGone = false
 		for ((id, secret) in clients()) {
 			val t = try {
@@ -169,6 +173,7 @@ object Auth {
 			} catch (e: Exception) {
 				return false // no network: try again later, stay signed in
 			}
+			if (refresh != r) return false // signed out, or in as someone else, meanwhile: this answer is the old account's
 			val token = t.optString("access_token")
 			if (token.isNotEmpty()) {
 				access = token

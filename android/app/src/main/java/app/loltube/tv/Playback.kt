@@ -10,6 +10,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import androidx.media3.exoplayer.hls.HlsMediaSource
@@ -47,6 +48,28 @@ object Playback {
 			}
 		}
 		return ResolvingDataSource.Factory(http, resolver)
+	}
+
+	/**
+	 * How much video is loaded ahead: up to [maxMs], but no new piece once a third of the app's memory is full (the
+	 * piece on its way still comes in: 10 to 30 MB of 4K). It can't stall on this: at the limit it plays what it has.
+	 * (ExoPlayer's own limit is 137 MB; on a TV where an app gets 192 MB, a 4K video left too little for anything else,
+	 * and opening the comments ended the app.)
+	 */
+	fun loadControl(minMs: Int, maxMs: Int, startMs: Int, againMs: Int, mostMb: Int): DefaultLoadControl {
+		val third = Runtime.getRuntime().maxMemory() / 3
+		val bytes = third.coerceIn(16L * 1024 * 1024, mostMb.toLong() * 1024 * 1024).toInt()
+		return DefaultLoadControl.Builder()
+			.setBufferDurationsMs(minMs, maxMs, startMs, againMs)
+			.setTargetBufferBytes(bytes)
+			.setPrioritizeTimeOverSizeThresholds(false)
+			.build()
+	}
+
+	/** True when the stream's address has run out (YouTube's last about 6 hours): a pause overnight, say. */
+	fun expired(f: Format?): Boolean {
+		val until = f?.let { Uri.parse(it.url).getQueryParameter("expire")?.toLongOrNull() } ?: return false
+		return System.currentTimeMillis() / 1000 >= until - 5
 	}
 
 	fun displaySupportsHdr(context: Context): Boolean = try {

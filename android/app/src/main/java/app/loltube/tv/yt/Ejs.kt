@@ -52,7 +52,7 @@ object Ejs {
 				val a = Http.get("https://www.youtube.com/s/player/$id/tv-player-ias.vflset/tv-player-ias.js", mapOf("User-Agent" to UA), 30_000)
 				if (!a.ok || a.body.length < 100_000) throw IOException("Couldn't download YouTube's player (HTTP ${a.code})")
 				dir.listFiles()?.forEach { it.delete() }
-				js.writeText(a.body)
+				keep(js, a.body)
 				a.body
 			}
 			val stamp = Regex("(?:signatureTimestamp|sts)\\s*[=:]\\s*(\\d{5})").find(text)?.groupValues?.get(1)?.toIntOrNull()
@@ -63,6 +63,13 @@ object Ejs {
 			playerId = id
 			sts = stamp
 		}
+	}
+
+	/** Written whole or not at all: a file cut short (storage full, the TV switched off) would be used at every start. */
+	private fun keep(file: File, text: String) {
+		val part = File(file.path + ".part")
+		part.writeText(text)
+		if (!part.renameTo(file)) throw IOException("Couldn't keep ${file.name}")
 	}
 
 	private fun findPlayerId(): String? {
@@ -122,12 +129,16 @@ object Ejs {
 			val js = File(File(context.cacheDir, "ejs"), "tvplayer-$id.js").readText()
 			JSONObject().put("type", "player").put("player", js).put("requests", requests).put("output_preprocessed", true)
 		}
-		val output = run(context, input.toString())
+		val output = try {
+			run(context, input.toString())
+		} finally {
+			Bridge.call = null // it holds the whole player script and the answer: megabytes the TV needs for the video
+		}
 		if (output.optString("type") != "result") throw IOException("Solver: ${output.optString("error").take(200)}")
 		output.optString("preprocessed_player").takeIf { it.isNotEmpty() }?.let { p ->
 			preprocessed = p
 			try {
-				File(File(context.cacheDir, "ejs"), "tvpre-$id.js").writeText(p)
+				keep(File(File(context.cacheDir, "ejs"), "tvpre-$id.js"), p)
 			} catch (e: Exception) {
 				// it's only kept to be quicker next time
 			}
@@ -259,6 +270,7 @@ object Ejs {
 					go(existing)
 				} else {
 					val wv = WebView(context.applicationContext)
+					webView = wv // from the start, so it is closed too when its page never finishes loading
 					wv.settings.javaScriptEnabled = true
 					wv.addJavascriptInterface(Bridge, "EjsBridge")
 					var ready = false
@@ -266,7 +278,6 @@ object Ejs {
 						override fun onPageFinished(view: WebView, url: String) {
 							if (ready || url.startsWith("about:")) return
 							ready = true
-							webView = view
 							go(view)
 						}
 

@@ -229,9 +229,11 @@ class Preview(private val main: MainActivity) {
 		job = main.scope.launch {
 			val si = try {
 				withContext(Dispatchers.IO) { Streams.load(item.id, quick = true) }
+			} catch (e: kotlinx.coroutines.CancellationException) {
+				throw e // you moved on: whatever is on screen now belongs to another card
 			} catch (e: Exception) {
 				Diag.log("preview ${item.id}: ${e.message}")
-				stop()
+				if (box === b) stop()
 				return@launch
 			}
 			if (box !== b || !onScreen()) {
@@ -249,7 +251,8 @@ class Preview(private val main: MainActivity) {
 			val tv = TextureView(main)
 			tv.alpha = 0f
 			f.addView(tv, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
-			val p = ExoPlayer.Builder(main).build()
+			// A few seconds in a small box: no need to load a minute ahead.
+			val p = ExoPlayer.Builder(main).setLoadControl(Playback.loadControl(8_000, 15_000, 1_000, 2_000, 32)).build()
 			p.setVideoTextureView(tv)
 			p.volume = if (main.prefs.previewSound) 1f else 0f
 			p.addListener(object : Player.Listener {
@@ -263,7 +266,7 @@ class Preview(private val main: MainActivity) {
 
 				override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
 					Diag.log("preview error ${error.errorCodeName}")
-					stop()
+					if (box === b) stop()
 				}
 			})
 			p.setMediaSource(source, 0L)

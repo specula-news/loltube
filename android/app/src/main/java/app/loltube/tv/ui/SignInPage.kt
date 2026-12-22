@@ -17,6 +17,7 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -78,6 +79,7 @@ class SignInPage(main: MainActivity) : Page(main) {
 			val code = try {
 				withContext(Dispatchers.IO) { Auth.startSignIn() }
 			} catch (e: Exception) {
+				ensureActive() // "New code" was pressed, or you left: nothing to say about the old one
 				statusView.text = "YouTube gave no code: ${e.message}. Try a new code."
 				again.requestFocus()
 				return@launch

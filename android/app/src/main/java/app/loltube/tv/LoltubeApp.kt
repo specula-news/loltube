@@ -27,6 +27,13 @@ class LoltubeApp : Application() {
 		}
 	}
 
+	/** The TV is short of memory: the pictures kept for scrolling back go (they come from the disk again). */
+	override fun onTrimMemory(level: Int) {
+		super.onTrimMemory(level)
+		@Suppress("DEPRECATION")
+		if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) app.loltube.tv.ui.Images.clearMemory()
+	}
+
 	companion object {
 		private const val CRASH_FILE = "last-crash.txt"
 

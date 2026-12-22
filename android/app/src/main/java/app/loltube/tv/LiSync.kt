@@ -174,7 +174,11 @@ object LiSync {
 	fun signIn(userName: String, password: String): String {
 		val body = JSONObject().put("username", userName).put("password", password).put("remember", true)
 		val a = request("POST", "/api/auth/login", body, login = true, withSession = false)
-		if (a.code != 200) throw IOException(errorText(a, "Li'Server didn't accept the sign-in"))
+		if (a.code != 200) {
+			val said = errorText(a, "Li'Server didn't accept the sign-in")
+			// A server that is starting or busy says nothing about the password.
+			throw if (a.code in 400..499 && a.code != 429) NeedSignIn(said) else IOException(said)
+		}
 		val json = try {
 			JSONObject(a.body)
 		} catch (e: Exception) {
@@ -538,7 +542,8 @@ object LiSync {
 			}
 			try {
 				signIn(user, pass)
-			} catch (e: IOException) {
+			} catch (e: NeedSignIn) {
+				// (Only when it said no: without an answer you stay signed in, and the next sync tries again.)
 				sp.edit().remove("cookie").remove("csrf").apply()
 				throw NeedSignIn("Li'Server didn't take your saved sign-in: sign in again in Settings › Cloud (Li'Server)")
 			}

@@ -138,18 +138,26 @@ object Streams {
 	/**
 	 * Clients whose stream addresses YouTube refused (HTTP 403) while playing, and when. YouTube now and then starts
 	 * wanting a "PO token" from a client: its streams then stop after about a minute. Such a client is asked last for
-	 * the next 3 days, so the next videos start with one that plays the whole way (no reload after a minute).
+	 * the next 3 days, so the next videos start with one that plays the whole way (no reload after a minute). When it
+	 * happens again after that: 6 days, 12, and so on up to a month (each new try costs a video that stops once).
 	 */
 	private fun cutOffs(): android.content.SharedPreferences? =
 		if (::appContext.isInitialized) appContext.getSharedPreferences("streams", android.content.Context.MODE_PRIVATE) else null
 
 	fun cutOff(key: String) {
-		cutOffs()?.edit()?.putLong("cut:$key", System.currentTimeMillis())?.apply()
+		val sp = cutOffs() ?: return
+		if (recentlyCutOff(key)) {
+			sp.edit().putLong("cut:$key", System.currentTimeMillis()).apply() // still the same time around
+			return
+		}
+		sp.edit().putLong("cut:$key", System.currentTimeMillis()).putInt("cuts:$key", (sp.getInt("cuts:$key", 0) + 1).coerceAtMost(10)).apply()
 	}
 
 	private fun recentlyCutOff(key: String): Boolean {
-		val at = cutOffs()?.getLong("cut:$key", 0L) ?: 0L
-		return at > 0 && System.currentTimeMillis() - at < 72 * 3600_000L
+		val sp = cutOffs() ?: return false
+		val at = sp.getLong("cut:$key", 0L)
+		val days = (3 shl (sp.getInt("cuts:$key", 1) - 1).coerceIn(0, 4)).coerceAtMost(30)
+		return at > 0 && System.currentTimeMillis() - at < days * 86_400_000L
 	}
 
 	/** A client that played a whole video again: no longer asked last. */
@@ -188,7 +196,7 @@ object Streams {
 			if (token != null) headers["Authorization"] = "Bearer $token"
 			val answer = Http.postJson("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", body, headers)
 			if (answer.code == 401 && token != null && attempt == 0) {
-				Auth.renew()
+				Auth.renew(token)
 				token = Auth.token() ?: throw IOException("sign-in expired")
 				continue
 			}

@@ -34,7 +34,6 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
-import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.dash.DashMediaSource
@@ -69,6 +68,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
@@ -133,6 +133,8 @@ class PlayerActivity : ComponentActivity() {
 	private var upNext: List<Item> = emptyList()
 	private var watching: Watching? = null
 	private var loadJob: Job? = null
+	private var switchJob: Job? = null
+	private var lastSwitchAt = 0L
 	private var retries = 0
 	private var startedLogged = false
 
@@ -482,6 +484,7 @@ class PlayerActivity : ComponentActivity() {
 	// ── Loading a video ──────────────────────────────────────────────────────────
 	private fun load(id: String, startMs: Long) {
 		loadJob?.cancel()
+		switchJob?.cancel() // a new try for the video before must not come back over this one
 		videoId = id
 		info = null
 		segments = emptyList()
@@ -504,6 +507,7 @@ class PlayerActivity : ComponentActivity() {
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
+				ensureActive() // it can still fail after you moved on: no error over the video you chose since
 				spinner.visibility = View.GONE
 				Diag.problem(this@PlayerActivity, "playback load", "$id: ${e.message} | ${Streams.lastProblems}")
 				showError("This video can't be played", e.message ?: "YouTube gave no streams")
@@ -605,11 +609,13 @@ class PlayerActivity : ComponentActivity() {
 		val selector = DefaultTrackSelector(this)
 		trackSelector = selector
 		val renderers = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
-		val load = DefaultLoadControl.Builder().setBufferDurationsMs(20_000, 60_000, 1_500, 3_000).build()
+		val load = Playback.loadControl(20_000, 60_000, 1_500, 3_000, 100)
 		val p = ExoPlayer.Builder(this, renderers).setTrackSelector(selector).setLoadControl(load).build()
 		p.addListener(object : Player.Listener {
 			override fun onPlaybackStateChanged(state: Int) {
-				spinner.visibility = if (state == Player.STATE_BUFFERING) View.VISIBLE else View.GONE
+				// (New streams on their way, or the next video, whatever the one before does meanwhile: loading too.)
+				val waiting = switching || info == null && errorBox == null
+				spinner.visibility = if (state == Player.STATE_BUFFERING || waiting) View.VISIBLE else View.GONE
 				if (state == Player.STATE_READY) {
 					bufferingSince = 0L
 					if (!startedLogged) {
@@ -647,11 +653,12 @@ class PlayerActivity : ComponentActivity() {
 				val si = info
 				Diag.problem(this@PlayerActivity, "playback error ${si?.client?.let { Streams.key(it) }}", "$videoId: ${error.errorCodeName} http=$http client=${si?.client?.let { Streams.key(it) }} pos=${p.currentPosition / 1000}s ${error.message} | ${Streams.lastProblems}")
 				if (away || isFinishing) return
+				if (si == null) return // the next video is on its way already; this was the one before
 				// The TV's decoder gave up on this codec: same streams, another codec, from the same place.
 				val family = chosenVideos.firstOrNull()?.family
 				val decoder = error.errorCode == PlaybackException.ERROR_CODE_DECODING_FAILED ||
 					error.errorCode == PlaybackException.ERROR_CODE_DECODER_INIT_FAILED
-				if (decoder && family != null && family !in Playback.failedFamilies && si != null && retries < 5 &&
+				if (decoder && family != null && family !in Playback.failedFamilies && retries < 5 &&
 					si.videos.any { it.family != family }) {
 					retries++
 					Playback.failedFamilies.add(family)
@@ -662,8 +669,10 @@ class PlayerActivity : ComponentActivity() {
 					return
 				}
 				// Refused while playing: this client wants a PO token now; the next videos ask another one first.
-				if (http == 403 && si != null) Streams.cutOff(Streams.key(si.client))
-				switchClient("${error.errorCodeName}${if (http != null) " (HTTP $http)" else ""}", http == 403)
+				// (Not when the address had simply run out, after a long pause: the same client gives a new one.)
+				val refused = http == 403 && !Playback.expired(chosenVideos.firstOrNull())
+				if (refused) Streams.cutOff(Streams.key(si.client))
+				switchClient("${error.errorCodeName}${if (http != null) " (HTTP $http)" else ""}", refused)
 			}
 		})
 		playerView.player = p
@@ -679,6 +688,13 @@ class PlayerActivity : ComponentActivity() {
 		val si = info
 		val p = player
 		if (away || isFinishing) return
+		// Five tries in a row, not five in a whole long film.
+		val now = android.os.SystemClock.elapsedRealtime()
+		if (now - lastSwitchAt > 5 * 60_000L) {
+			retries = 0
+			failedClients.clear()
+		}
+		lastSwitchAt = now
 		if (si == null || p == null || retries >= 5) {
 			showError("Playback stopped", why)
 			return
@@ -687,14 +703,11 @@ class PlayerActivity : ComponentActivity() {
 		if (dropCurrent) failedClients.add(Streams.key(si.client))
 		val pos = p.currentPosition
 		spinner.visibility = View.VISIBLE
-		switching = true
-		scope.launch {
+		val without = failedClients.toSet()
+		switchJob?.cancel()
+		switchJob = scope.launch {
 			try {
-				val fresh = try {
-					withContext(Dispatchers.IO) { Streams.load(si.videoId, failedClients.toSet()) }
-				} finally {
-					switching = false
-				}
+				val fresh = withContext(Dispatchers.IO) { Streams.load(si.videoId, without) }
 				info = withTranslation(fresh)
 				if (storyboard == null) storyboard = Storyboard.parse(fresh.storyboard, fresh.durationMs)
 				chosenAudio = Playback.pickAudio(fresh, chosenAudio?.audioTrackId)
@@ -702,6 +715,7 @@ class PlayerActivity : ComponentActivity() {
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
+				ensureActive() // (as in load())
 				showError("Playback stopped", e.message ?: why)
 			}
 		}
@@ -709,13 +723,15 @@ class PlayerActivity : ComponentActivity() {
 
 	/** Loading for this long without playing means the streams aren't coming: the next app is tried. */
 	private var bufferingSince = 0L
-	private var switching = false
+	/** (Not a flag: a cancelled try would leave it on until its request ended, and the next video had no stall check.) */
+	private val switching: Boolean get() = switchJob?.isActive == true
 	private val stallCheck = object : Runnable {
 		override fun run() {
 			val p = player
 			val now = android.os.SystemClock.elapsedRealtime()
-			val waiting = p != null && p.playWhenReady && errorBox == null && !switching &&
-				(p.playbackState == Player.STATE_BUFFERING || p.playbackState == Player.STATE_IDLE && info != null)
+			// (No [info]: the next video is still being asked for, and what waits is the one before.)
+			val waiting = p != null && info != null && p.playWhenReady && errorBox == null && !switching &&
+				(p.playbackState == Player.STATE_BUFFERING || p.playbackState == Player.STATE_IDLE)
 			if (!waiting) {
 				bufferingSince = 0L
 			} else if (bufferingSince == 0L) {
@@ -810,6 +826,8 @@ class PlayerActivity : ComponentActivity() {
 				for (x in feed.items()) if (x.isVideo && seen.add(x.id)) out.add(x)
 				out
 			}
+		} catch (e: CancellationException) {
+			throw e
 		} catch (e: Exception) {
 			Diag.log("up next: ${e.message}")
 			emptyList<Item>()
@@ -827,6 +845,9 @@ class PlayerActivity : ComponentActivity() {
 		hideControls()
 		titleView.text = item.title
 		channelView.text = item.channel
+		// Until this video's own list comes, "Next" means the one after it (not this one again).
+		upNext = upNext.dropWhile { it.id != item.id }.drop(1).ifEmpty { upNext.filter { it.id != item.id } }
+		startPercent = 0 // that was for the video the player opened with
 		load(item.id, 0L)
 	}
 
@@ -840,6 +861,7 @@ class PlayerActivity : ComponentActivity() {
 	}
 
 	private fun ended() {
+		if (info == null) return // you pressed Next in the last seconds: that one is loading
 		reportWatching(force = true)
 		info?.client?.let { Streams.playedThrough(Streams.key(it)) }
 		val next = upNext.firstOrNull()
@@ -953,7 +975,7 @@ class PlayerActivity : ComponentActivity() {
 			pausedForScrub = true
 		}
 		val from = if (pendingSeek >= 0) pendingSeek else p.currentPosition
-		pendingSeek = (from + deltaMs).coerceIn(0, dur - 1000)
+		pendingSeek = (from + deltaMs).coerceIn(0, maxOf(0L, dur - 1000))
 		timeBar.update(pendingSeek, p.bufferedPosition, dur)
 		posView.text = time(pendingSeek)
 		showScrub(pendingSeek, dur)
@@ -1375,8 +1397,11 @@ class PlayerActivity : ComponentActivity() {
 		toast("Loading comments…")
 		scope.launch {
 			try {
-				val page = withContext(Dispatchers.IO) { app.loltube.tv.yt.Details.firstComments(id, details?.commentsToken) }
-				showComments(page, ArrayList())
+				val token = details?.commentsToken
+				val page = withContext(Dispatchers.IO) { app.loltube.tv.yt.Details.firstComments(id, token) }
+				if (id == videoId) showComments(page, ArrayList())
+			} catch (e: CancellationException) {
+				throw e
 			} catch (e: Exception) {
 				toast("Couldn't load the comments: ${e.message}")
 			}
@@ -1441,7 +1466,10 @@ class PlayerActivity : ComponentActivity() {
 			setPadding(0, Theme.dp(10), 0, 0)
 		})
 		val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-		val again = pill(this, "Try again", R.drawable.ic_refresh) { load(videoId, player?.currentPosition ?: 0L) }
+		val again = pill(this, "Try again", R.drawable.ic_refresh) {
+			// (No [info]: this video never loaded; the player's place is the one before's.)
+			load(videoId, if (info == null) 0L else player?.currentPosition ?: 0L)
+		}
 		row.addView(again, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = Theme.dp(10) })
 		if (upNext.isNotEmpty()) row.addView(pill(this, "Next video", R.drawable.ic_next) { playNext() }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { rightMargin = Theme.dp(10) })
 		row.addView(pill(this, "Back", 0) { finish() })

@@ -162,7 +162,7 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 		discovering = true
 		main.background({ discover() }, fail = { discovering = false }) { f ->
 			discovering = false
-			if (main.page !== this && !view.isAttachedToWindow) return@background
+			// (Also when you are on another page by now: nothing else puts the playlists in the list afterwards.)
 			val playlistSections = f.playlists.map { p ->
 				val pid = p.playlistId ?: p.id
 				Section("pl:$pid", p.title.ifBlank { "Playlist" }, R.drawable.ic_library, "VL$pid", thumb = p.thumb, playlistId = pid)
@@ -172,7 +172,7 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 			val focusedKey = (menu.findFocus()?.tag as? String)
 			buildMenu()
 			if (hadFocus) menu.findViewWithTag<View>(focusedKey ?: selected)?.requestFocus()
-			if (selected == "playlists" && adapter.items.isEmpty()) reload()
+			if (found != null && selected == "playlists" && adapter.items.isEmpty()) reload()
 		}
 	}
 
@@ -219,6 +219,7 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 			val specials = ArrayList<Item>()
 			val shapes = ArrayList<String>()
 			val samples = ArrayList<String>()
+			var answered = 0
 			try {
 				val specialJobs = listOf(
 					pool.submit(Callable { special("LL", "Liked videos") }),
@@ -228,6 +229,7 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 				for ((id, job) in jobs) {
 					try {
 						val got = job.get(30, TimeUnit.SECONDS)
+						answered++
 						val f = got.feed
 						shapes.add("$id: ${f.items().size} cards, ${f.tabs.size} tabs (${f.tabs.joinToString(", ") { it.title + "=" + it.browseId }.take(300)}) ${f.shapes.take(200)}")
 						read(f, 0)
@@ -255,7 +257,8 @@ class LibraryPage(main: MainActivity) : GridPage(main, "library", leftOffsetDp =
 				.put("names", lists.values.joinToString(", ") { it.title.take(30) }.take(400))
 				.put("specials", specials.joinToString(", ") { "${it.title}=${it.meta}${if (it.thumb == null) " (no picture)" else ""}" }).put("cards", samples.take(8).joinToString(" | ").take(1200)))
 			val f = Found(lists.values.toList(), others.distinctBy { it.key }, specials)
-			found = f
+			// No page answered (no network just then): not kept, so the playlists are asked for again.
+			if (answered > 0) found = f
 			return f
 		}
 	}

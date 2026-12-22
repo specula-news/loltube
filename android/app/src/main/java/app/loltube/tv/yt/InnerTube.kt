@@ -51,7 +51,7 @@ object InnerTube {
 			if (token != null) headers["Authorization"] = "Bearer $token"
 			val answer = Http.postJson("$API$endpoint?prettyPrint=false", body, headers)
 			if (answer.code == 401 && token != null && attempt == 0) {
-				Auth.renew()
+				Auth.renew(token)
 				token = Auth.token()
 				continue
 			}

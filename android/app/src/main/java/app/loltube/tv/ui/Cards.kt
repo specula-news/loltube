@@ -21,7 +21,10 @@ import java.util.concurrent.Executors
 
 /** Builds the video, channel and playlist cards and the rows that hold them. */
 class Cards(private val context: Context, private val prefs: Prefs) {
-	private val deArrowPool = Executors.newFixedThreadPool(3)
+	private companion object {
+		/** One for the app: each screen (every video too) made three threads of its own that never ended. */
+		private val deArrowPool = Executors.newFixedThreadPool(3)
+	}
 
 	val cardWidth: Int
 		get() = widthFor(prefs.cardSize)
