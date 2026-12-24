@@ -478,6 +478,25 @@ class MainActivity : ComponentActivity() {
 		finish()
 	}
 
+	/**
+	 * Where [direction] goes from [focus] inside the page; null when the page ends there. (Up and down a page of rows
+	 * finds its own way: the row above may be scrolled out at the top, further off than the menu, and Android's search
+	 * over the whole screen would take the menu.)
+	 */
+	private fun nextInPage(focus: View, direction: Int): View? {
+		if (direction == View.FOCUS_UP || direction == View.FOCUS_DOWN) {
+			var v: Any? = focus.parent
+			while (v is View && v !== content) {
+				if (v is app.loltube.tv.ui.TvScrollView) {
+					android.view.FocusFinder.getInstance().findNextFocus(v, focus, direction)?.takeIf { it !== focus }?.let { return it }
+					break
+				}
+				v = v.parent
+			}
+		}
+		return focus.focusSearch(direction)?.takeIf { isIn(it, content) }
+	}
+
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
 		if (preview.onKey(event)) return true
 		val focus = currentFocus
@@ -513,8 +532,7 @@ class MainActivity : ComponentActivity() {
 				}
 			}
 			if (event.keyCode == outOfPage && inContent) {
-				val next = focus.focusSearch(if (left) View.FOCUS_LEFT else View.FOCUS_UP)
-				if (next == null || !isIn(next, content)) {
+				if (nextInPage(focus, if (left) View.FOCUS_LEFT else View.FOCUS_UP) == null) {
 					focusNav()
 					return true
 				}
@@ -522,8 +540,8 @@ class MainActivity : ComponentActivity() {
 			if (event.keyCode == awayFromPage && inBar) return true
 			// Sidebar: UP / DOWN at the top or bottom of a page stay in the page.
 			if (left && inContent && (event.keyCode == KeyEvent.KEYCODE_DPAD_UP || event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN)) {
-				val next = focus.focusSearch(if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) View.FOCUS_UP else View.FOCUS_DOWN)
-				if (next != null && !isIn(next, content)) return true
+				val dir = if (event.keyCode == KeyEvent.KEYCODE_DPAD_UP) View.FOCUS_UP else View.FOCUS_DOWN
+				if (nextInPage(focus, dir) == null && focus.focusSearch(dir) != null) return true
 			}
 			// The menu's own direction: move along it, never out of it.
 			if (inBar) {
