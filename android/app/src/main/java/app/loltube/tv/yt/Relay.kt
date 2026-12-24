@@ -160,13 +160,14 @@ object Ahead {
 		while (entries.size > 5) entries.remove(entries.keys.first())
 	}
 
-	fun start(id: String, ask: () -> StreamInfo) {
+	/** [calm]: only in case it's wanted, so it leaves the TV to whatever is on screen. */
+	fun start(id: String, calm: Boolean = false, ask: () -> StreamInfo) {
 		val task = FutureTask { ask() }
 		synchronized(this) {
 			if (id.isEmpty() || fresh(id) != null) return
 			keep(id, task)
 		}
-		Thread(task, "ahead").start()
+		Thread(task, "ahead").apply { if (calm) priority = 3 }.start()
 	}
 
 	fun put(id: String, info: StreamInfo) = synchronized(this) {

@@ -81,6 +81,12 @@ object Images {
 		}
 	}
 
+	/** Lets go of a view's picture; one that is still on its way doesn't come any more. */
+	fun clear(view: ImageView) {
+		view.setTag(R.id.tag_image_url, null)
+		view.setImageDrawable(null)
+	}
+
 	/**
 	 * Like [load], but the bytes come from [fetch] (e.g. a server with its own certificate and sign-in).
 	 * The picture is cached under [url] like any other.

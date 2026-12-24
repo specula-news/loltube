@@ -15,6 +15,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import app.loltube.tv.Diag
 import app.loltube.tv.MainActivity
+import app.loltube.tv.Places
 import app.loltube.tv.R
 import app.loltube.tv.yt.Auth
 import app.loltube.tv.yt.ChannelFacts
@@ -59,6 +60,9 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		var loading = false
 		/** The last card, "Refresh". */
 		var refresh: View? = null
+		/** Near enough to the selected row to be drawn, and the card you were on last (the row stands there). */
+		var near = true
+		var at = 0
 	}
 
 	private val rowInfos = ArrayList<RowInfo>()
@@ -68,6 +72,8 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	private var refreshing = false
 	/** Holds the selection for the moment the rows are swapped (else it could land on the menu, which switches page). */
 	private val holder = View(main)
+	/** The row you are in: the ones far from it aren't drawn and have no pictures ([tidy]). */
+	private var cur = 0
 	/** The row a preview plays under: it stays at the top meanwhile. */
 	private var raised: View? = null
 	private var lastWork: (() -> Feed)? = null
@@ -131,6 +137,8 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		return by
 	}
 
+	override fun sizeNote(): String = "${rowInfos.size} rows, ${rowInfos.sumOf { it.strip.childCount }} cards, in row ${cur + 1}"
+
 	override fun lower() {
 		raised = null
 	}
@@ -141,6 +149,7 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	override fun focusFirst(): Boolean {
 		state.button?.let { if (it.isShown && it.requestFocus()) return true }
 		headerFocus()?.let { if (it.isShown && it.requestFocus()) return true }
+		rowInfos.firstOrNull()?.let { reach(it) }
 		for (r in rowInfos) if (r.strip.childCount > 0 && r.strip.getChildAt(0).requestFocus()) return true
 		return false
 	}
@@ -175,6 +184,7 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	protected fun show(feed: Feed, order: Boolean) {
 		rows.removeAllViews()
 		rowInfos.clear()
+		cur = 0
 		feedContinuation = feed.continuation
 		var shelves = filter(feed.shelves)
 		if (order) shelves = ordered(shelves)
@@ -211,6 +221,8 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		val (row, strip) = main.cards.row(shelf.title)
 		val info = RowInfo(shelf, strip, row)
 		rowInfos.add(info)
+		info.near = isNear(rowInfos.size - 1)
+		row.visibility = if (info.near) View.VISIBLE else View.INVISIBLE
 		if (rowInfos.size == 1 && header.childCount == 0) row.setPadding(0, Theme.dp(FIRST_ROW_DP), 0, 0)
 		rows.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		for (item in shelf.items) addCard(info, item)
@@ -231,13 +243,43 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		info.refresh?.findViewWithTag<TextView>("footer")?.text = if (busy) "Refreshing…" else "Refresh"
 	}
 
+	private fun isNear(row: Int): Boolean = Math.abs(row - cur) <= NEAR_ROWS
+
+	/**
+	 * Keeps Home light however far down you go: only the rows around [now] are drawn, and only the cards around the one
+	 * you were on last keep their pictures. (The rows keep their place, so nothing moves.)
+	 */
+	private fun tidy(now: RowInfo) {
+		val i = rowInfos.indexOf(now)
+		if (i < 0) return
+		cur = i
+		for ((k, r) in rowInfos.withIndex()) {
+			val near = isNear(k)
+			if (!near && !r.near) continue
+			if (near != r.near) {
+				r.near = near
+				r.view.visibility = if (near) View.VISIBLE else View.INVISIBLE
+			}
+			for (c in 0 until r.strip.childCount) main.cards.wake(r.strip.getChildAt(c), near && Math.abs(c - r.at) <= NEAR_CARDS)
+		}
+	}
+
+	/** A row that isn't drawn can't be selected: it is again, and [tidy] does the rest when it is. */
+	private fun reach(r: RowInfo) {
+		r.near = true
+		r.view.visibility = View.VISIBLE
+	}
+
 	private fun addCard(info: RowInfo, item: Item) {
 		val menu = { rowExtras(info.shelf) + if (refreshable) listOf(MenuItem("Refresh", "Also at the end of the row", icon = R.drawable.ic_refresh) { refresh(info) }) else emptyList() }
 		val at = info.refresh?.let { info.strip.indexOfChild(it) } ?: -1
-		main.cards.addTo(strip = info.strip, item = item, onClick = { main.open(it) }, onLong = { main.itemMenu(it, menu()) }, at = at) { focused, card ->
+		main.cards.addTo(strip = info.strip, item = item, onClick = { main.open(it) }, onLong = { main.itemMenu(it, menu()) }, at = at,
+			awake = info.near && Math.abs((if (at < 0) info.strip.childCount else at) - info.at) <= NEAR_CARDS) { focused, card ->
 			main.setBackdrop(focused)
 			main.preview.cardFocused(focused, card, info)
 			val index = info.strip.indexOfChild(card)
+			info.at = index
+			tidy(info)
 			if (index >= info.strip.childCount - 5) moreInRow(info)
 			val rowIndex = rowInfos.indexOf(info)
 			if (rowIndex >= rowInfos.size - 2) moreRows()
@@ -295,6 +337,7 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		}) { feed ->
 			if (gen != loadGen) return@background
 			loaded = true
+			Places.cardsAt = System.currentTimeMillis()
 			Diag.page(pageName, JSONObject().put("signedIn", feed.signedIn).put("rows", feed.shelves.size).put("cards", feed.items().size).put("shapes", feed.shapes))
 			onFeed(feed)
 			show(feed, order)
@@ -356,27 +399,31 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 				holder.requestFocus()
 			}
 			beforeRefresh()
+			Places.cardsAt = System.currentTimeMillis()
 			onFeed(feed)
 			show(feed, order)
 			val row = if (from == null) null else again()
 			val fresh = (row ?: rowInfos.firstOrNull())?.shelf?.items?.count { it.id !in before } ?: 0
 			done(RefreshChip.result(fresh))
 			Diag.log("$pageName refreshed: $fresh new in ${row?.shelf?.title ?: "the first row"}, ${rowInfos.size} rows")
-			if (inside && main.page === this) toStart(row, 5)
+			if (inside && main.page === this) toStart(row, 25)
 		}
 	}
 
-	/** Selects the first card of [row] (the page's first when null). The new rows aren't laid out yet at once. */
+	/**
+	 * Selects the first card of [row] (the page's first when null), once the new rows are laid out: before that the page
+	 * doesn't know where the row is, and would stay at the top.
+	 */
 	private fun toStart(row: RowInfo?, tries: Int) {
-		rows.post {
-			val done = main.page !== this || main.currentFocus !== holder || row?.strip?.getChildAt(0)?.requestFocus() == true || focusFirst()
-			if (!done && tries > 0) {
-				rows.postDelayed({ toStart(row, tries - 1) }, 60)
-				return@post
-			}
+		rows.postDelayed({
+			val mine = main.page === this && main.currentFocus === holder
+			if (mine && tries > 0 && rows.isLayoutRequested) return@postDelayed toStart(row, tries - 1)
+			row?.let { reach(it) }
+			val done = !mine || row?.strip?.getChildAt(0)?.requestFocus() == true || focusFirst()
+			if (!done && tries > 0) return@postDelayed toStart(row, tries - 1)
 			if (!done) main.focusNav()
 			holder.isFocusable = false
-		}
+		}, 20)
 	}
 
 	private fun isFocusInside(): Boolean {
@@ -394,6 +441,9 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	private companion object {
 		/** Space over the first row's name when it is the first thing on the page. */
 		const val FIRST_ROW_DP = 4
+		/** Rows up and down, and cards to each side, that are kept ready: about a screen more than is seen. */
+		const val NEAR_ROWS = 3
+		const val NEAR_CARDS = 6
 	}
 }
 

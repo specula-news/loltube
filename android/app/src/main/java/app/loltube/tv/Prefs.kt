@@ -235,12 +235,12 @@ class Prefs(context: Context) {
 		get() = int("previewY", -1)
 		set(v) = putInt("previewY", v)
 
-	/** How wide you made the preview, in thousandths of the screen; -1 = as big as there is room for. */
+	/** How wide you made the preview, in thousandths of the screen; -1 = as [previewSize] says. */
 	var previewWidth: Int
 		get() = int("previewWidth", -1)
 		set(v) = putInt("previewWidth", v)
 
-	/** Preview box size: 0 small, 1 medium, 2 large (as big as there is room for). */
+	/** Preview box size: 0 as the cards, 1 a tenth bigger, 2 as big as there is room for. (Your own: [previewWidth].) */
 	var previewSize: Int
 		get() = int("previewSize", 1)
 		set(v) = putInt("previewSize", v)

@@ -17,6 +17,7 @@ import android.widget.LinearLayout
 import androidx.recyclerview.widget.GridLayoutManager
 import app.loltube.tv.Diag
 import app.loltube.tv.MainActivity
+import app.loltube.tv.Places
 import app.loltube.tv.R
 import app.loltube.tv.yt.Ages
 import app.loltube.tv.yt.Auth
@@ -233,6 +234,7 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 		}) { feed ->
 			if (gen != loadGen) return@background
 			loaded = true
+			Places.cardsAt = System.currentTimeMillis()
 			val items = feed.items()
 			Diag.page(pageName, JSONObject().put("signedIn", feed.signedIn).put("rows", feed.shelves.size).put("cards", items.size).put("tabs", feed.tabs.size).put("shapes", feed.shapes))
 			setItems(items, feed.anyContinuation())

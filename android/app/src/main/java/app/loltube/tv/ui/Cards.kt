@@ -13,6 +13,7 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
+import app.loltube.tv.Places
 import app.loltube.tv.Prefs
 import app.loltube.tv.yt.DeArrow
 import app.loltube.tv.yt.Item
@@ -64,6 +65,8 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 		val width: Int,
 	) {
 		var item: Item? = null
+		/** Far off the screen: without its picture ([wake]). */
+		var asleep = false
 	}
 
 	/**
@@ -144,6 +147,33 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 		return card
 	}
 
+	/**
+	 * A card far off the screen lets go of its picture ([on] false) and gets it back when you come near: half a megabyte
+	 * each, and Home goes on adding rows as you go down.
+	 */
+	fun wake(card: View, on: Boolean) {
+		val h = card.tag as? Holder ?: return
+		if (h.asleep == !on) return
+		h.asleep = !on
+		val item = h.item ?: return
+		if (on) loadPicture(card, h, item) else Images.clear(h.image)
+	}
+
+	private fun loadPicture(card: View, h: Holder, item: Item) {
+		val w = (card.layoutParams?.width?.takeIf { it > 0 } ?: cardWidth).coerceAtLeast(160)
+		Images.load(h.image, item.picture(), maxWidth = w) { bmp ->
+			if (bmp != null || itemOf(card) !== item) return@load
+			val second = item.pictureFallback()
+			if (second != null && second != item.picture()) {
+				Images.load(h.image, second, maxWidth = w) { b2 ->
+					if (b2 == null && item.thumb != null && item.thumb != second && itemOf(card) === item) Images.load(h.image, item.thumb, maxWidth = w)
+				}
+			} else if (item.thumb != null && item.thumb != item.picture()) {
+				Images.load(h.image, item.thumb, maxWidth = w)
+			}
+		}
+	}
+
 	fun itemOf(card: View): Item? = (card.tag as? Holder)?.item
 
 	fun bind(card: View, item: Item) {
@@ -171,18 +201,7 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 			h.image.clipToOutline = false
 		}
 		h.image.layoutParams = imageParams
-		val w = (card.layoutParams?.width?.takeIf { it > 0 } ?: cardWidth).coerceAtLeast(160)
-		Images.load(h.image, item.picture(), maxWidth = w) { bmp ->
-			if (bmp != null || itemOf(card) !== item) return@load
-			val second = item.pictureFallback()
-			if (second != null && second != item.picture()) {
-				Images.load(h.image, second, maxWidth = w) { b2 ->
-					if (b2 == null && item.thumb != null && item.thumb != second && itemOf(card) === item) Images.load(h.image, item.thumb, maxWidth = w)
-				}
-			} else if (item.thumb != null && item.thumb != item.picture()) {
-				Images.load(h.image, item.thumb, maxWidth = w)
-			}
-		}
+		if (!h.asleep) loadPicture(card, h, item)
 
 		h.duration.visibility = View.GONE
 		h.badge.visibility = View.GONE
@@ -200,16 +219,7 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 				h.duration.visibility = View.VISIBLE
 			}
 		}
-		if (item.progress > 0 && item.isVideo) {
-			h.progressTrack.visibility = View.VISIBLE
-			h.progress.visibility = View.VISIBLE
-			val p = h.progress.layoutParams
-			p.width = (h.width - Theme.dp(20)) * item.progress.coerceIn(0, 100) / 100
-			h.progress.layoutParams = p
-		} else {
-			h.progressTrack.visibility = View.GONE
-			h.progress.visibility = View.GONE
-		}
+		showProgress(card)
 
 		h.kind.text = when (item.kind) {
 			Kind.CHANNEL -> "CHANNEL"
@@ -241,6 +251,23 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 					if (better != null) card.post { if (itemOf(card) === item) h.title.text = better }
 				}
 			}
+		}
+	}
+
+	/** The line that says how far you came (again when you come back from the video). */
+	fun showProgress(card: View) {
+		val h = card.tag as? Holder ?: return
+		val item = h.item ?: return
+		val seen = if (item.isVideo) Places.percent(item.id, item.progress) else 0
+		if (seen > 0) {
+			h.progressTrack.visibility = View.VISIBLE
+			h.progress.visibility = View.VISIBLE
+			val p = h.progress.layoutParams
+			p.width = (h.width - Theme.dp(20)) * seen.coerceIn(0, 100) / 100
+			h.progress.layoutParams = p
+		} else {
+			h.progressTrack.visibility = View.GONE
+			h.progress.visibility = View.GONE
 		}
 	}
 
@@ -276,9 +303,10 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 		return row to strip
 	}
 
-	/** Adds [item]'s card to a row strip ([at]: its place there, -1 = last). */
-	fun addTo(strip: LinearLayout, item: Item, onClick: (Item) -> Unit, onLong: (Item) -> Unit, at: Int = -1, onFocus: ((Item, View) -> Unit)? = null): View {
+	/** Adds [item]'s card to a row strip ([at]: its place there, -1 = last; not [awake]: without its picture for now). */
+	fun addTo(strip: LinearLayout, item: Item, onClick: (Item) -> Unit, onLong: (Item) -> Unit, at: Int = -1, awake: Boolean = true, onFocus: ((Item, View) -> Unit)? = null): View {
 		val card = create()
+		(card.tag as? Holder)?.asleep = !awake
 		bind(card, item)
 		card.setOnClickListener { onClick(item) }
 		card.setOnLongClickListener {

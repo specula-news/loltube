@@ -161,6 +161,7 @@ class PlayerActivity : ComponentActivity() {
 		Theme.apply(prefs)
 		Images.init(this)
 		cards = Cards(this, prefs)
+		Places.init(this)
 		window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 		buildLayout()
 		goFullScreen()
@@ -197,6 +198,7 @@ class PlayerActivity : ComponentActivity() {
 
 	override fun onPause() {
 		super.onPause()
+		keepPlace()
 		// Leaving for good: the sound stops now, not when Android gets round to destroying the player.
 		if (isFinishing) {
 			away = true
@@ -210,6 +212,7 @@ class PlayerActivity : ComponentActivity() {
 	override fun onStop() {
 		super.onStop()
 		away = true
+		keepPlace()
 		reportWatching(force = true)
 		player?.pause()
 	}
@@ -498,6 +501,7 @@ class PlayerActivity : ComponentActivity() {
 	private fun load(id: String, startMs: Long) {
 		loadJob?.cancel()
 		switchJob?.cancel() // a new try for the video before must not come back over this one
+		keepPlace() // (of the video before)
 		videoId = id
 		info = null
 		relay = null
@@ -538,8 +542,9 @@ class PlayerActivity : ComponentActivity() {
 			chosenAudio = Playback.pickAudio(loaded, null)
 			captionIndex = defaultCaption(info ?: loaded)
 			maxHeightNow = prefs.maxHeight
-			val start = if (startMs > 0) startMs else if (startPercent in 3..94 && !loaded.isLive) loaded.durationMs * startPercent / 100 else 0L
+			val start = if (startMs > 0) startMs else if (loaded.isLive) 0L else Places.start(id, startPercent, loaded.durationMs)
 			startPercent = 0
+			if (startMs <= 0 && start > 0) toast("Continues from ${time(start)}")
 			prepare(start)
 			launch {
 				if (prefs.sponsorBlock && !loaded.isLive) {
@@ -917,7 +922,7 @@ class PlayerActivity : ComponentActivity() {
 		channelView.text = item.channel
 		// Until this video's own list comes, "Next" means the one after it (not this one again).
 		upNext = upNext.dropWhile { it.id != item.id }.drop(1).ifEmpty { upNext.filter { it.id != item.id } }
-		startPercent = 0 // that was for the video the player opened with
+		startPercent = item.progress
 		load(item.id, 0L)
 	}
 
@@ -1581,6 +1586,7 @@ class PlayerActivity : ComponentActivity() {
 				if (p.isPlaying) {
 					checkSegments(pos)
 					if (System.currentTimeMillis() - lastWatchPing > 30_000) reportWatching(force = false)
+					if (System.currentTimeMillis() - lastKept > 5_000) keepPlace()
 				}
 			}
 			main.postDelayed(this, 250)
@@ -1601,6 +1607,17 @@ class PlayerActivity : ComponentActivity() {
 		}
 	}
 
+	private var lastKept = 0L
+
+	/** Keeps where you are in this video ([Places]); also every few seconds, in case the TV is switched off. */
+	private fun keepPlace() {
+		val p = player ?: return
+		val si = info ?: return
+		if (!startedLogged || si.isLive) return
+		lastKept = System.currentTimeMillis()
+		Places.keep(videoId, p.currentPosition, p.duration.takeIf { it > 0 } ?: si.durationMs)
+	}
+
 	private fun reportWatching(force: Boolean) {
 		val w = watching ?: return
 		val p = player ?: return
@@ -1608,7 +1625,8 @@ class PlayerActivity : ComponentActivity() {
 		lastWatchPing = System.currentTimeMillis()
 		val pos = p.currentPosition / 1000.0
 		val len = (p.duration.takeIf { it > 0 } ?: 0L) / 1000.0
-		scope.launch(Dispatchers.IO) { w.progress(pos, len) }
+		// (Leaving ends [scope], and with it whatever had not been sent yet: YouTube then never heard how far you came.)
+		if (force) Thread { w.progress(pos, len) }.start() else scope.launch(Dispatchers.IO) { w.progress(pos, len) }
 	}
 
 	private fun time(ms: Long): String {

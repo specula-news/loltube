@@ -108,8 +108,10 @@ class MainActivity : ComponentActivity() {
 		Theme.apply(prefs)
 		Images.init(this)
 		cards = Cards(this, prefs)
+		Places.init(this)
 		preview = app.loltube.tv.ui.Preview(this)
 		window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+		window.setFormat(android.graphics.PixelFormat.TRANSLUCENT) // for the preview's picture; later it would blink once
 		buildLayout()
 		goFullScreen()
 		Auth.listeners.add(accountListener)
@@ -187,6 +189,8 @@ class MainActivity : ComponentActivity() {
 		@Suppress("DEPRECATION")
 		super.onActivityResult(requestCode, resultCode, data)
 		if (requestCode != REQUEST_PLAYER) return
+		// How far you came, on the card you opened and the ones beside it (the player may have gone on to them).
+		(page?.lastFocus?.parent as? ViewGroup)?.let { row -> for (i in 0 until row.childCount) cards.showProgress(row.getChildAt(i)) }
 		val channel = data?.getStringExtra(PlayerActivity.RESULT_CHANNEL)
 		if (channel != null) {
 			push(ChannelPage(this, channel, data?.getStringExtra(PlayerActivity.RESULT_CHANNEL_NAME).orEmpty(), null))
@@ -375,10 +379,22 @@ class MainActivity : ComponentActivity() {
 		val big = if (prefs.backdrop && !plain) item?.picture(big = true) else null
 		if (big == backdropUrl) return
 		backdropUrl = big
+		root.removeCallbacks(backdropLater)
 		if (big == null) {
 			backdrop.animate().alpha(0f).setDuration(250L).start()
 			return
 		}
+		// (When you stop on a card: a big picture for every card you run past is a lot of work for nothing.)
+		backdropItem = item
+		root.postDelayed(backdropLater, 350)
+	}
+
+	private var backdropItem: Item? = null
+	private val backdropLater = Runnable { loadBackdrop() }
+
+	private fun loadBackdrop() {
+		val item = backdropItem
+		val big = backdropUrl ?: return
 		Images.load(backdrop, big, fade = false) { bmp ->
 			if (backdropUrl != big) return@load
 			if (bmp == null) {
@@ -497,7 +513,33 @@ class MainActivity : ComponentActivity() {
 		return focus.focusSearch(direction)?.takeIf { isIn(it, content) }
 	}
 
+	// How long the screen takes to answer the remote, without and with a preview on: count, sum, worst (ms).
+	private val answers = arrayOf(LongArray(3), LongArray(3))
+
+	private fun timeKey(event: KeyEvent) {
+		if (event.action != KeyEvent.ACTION_DOWN || page == null) return
+		val pressed = event.eventTime
+		val a = answers[if (preview.showing) 1 else 0]
+		val c = android.view.Choreographer.getInstance()
+		// (The frame after the one that shows it has begun: by then it was on screen.)
+		c.postFrameCallback { c.postFrameCallback {
+			val ms = android.os.SystemClock.uptimeMillis() - pressed
+			a[0]++
+			a[1] += ms
+			a[2] = maxOf(a[2], ms)
+			if (a === answers[1] && a[0] == 60L) quietReport("speed", speedNote())
+		} }
+	}
+
+	private fun speedNote(): String {
+		fun s(a: LongArray): String = if (a[0] == 0L) "none" else "${a[1] / a[0]} ms, worst ${a[2]} ms (${a[0]} keys)"
+		val r = Runtime.getRuntime()
+		return "keys with a preview: ${s(answers[1])}; without: ${s(answers[0])} | ${page?.sizeNote()} | " +
+			"heap ${(r.totalMemory() - r.freeMemory()) shr 20} of ${r.maxMemory() shr 20} MB, native ${android.os.Debug.getNativeHeapAllocatedSize() shr 20} MB"
+	}
+
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		timeKey(event)
 		if (preview.onKey(event)) return true
 		val focus = currentFocus
 		if (event.action == KeyEvent.ACTION_DOWN && focus != null) {
@@ -614,7 +656,7 @@ class MainActivity : ComponentActivity() {
 		when (item.kind) {
 			Kind.CHANNEL -> push(ChannelPage(this, item.browseId ?: item.id, item.title, item.params))
 			Kind.PLAYLIST -> push(PlaylistPage(this, item.playlistId ?: item.id, item.title))
-			else -> play(item.id, item.title, item.playlistId, item.progress)
+			else -> play(item.id, item.title, item.playlistId, item.progress, startMs = preview.positionOf(item.id))
 		}
 	}
 

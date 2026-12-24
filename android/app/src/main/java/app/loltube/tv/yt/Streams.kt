@@ -318,9 +318,9 @@ object Streams {
 	 * back for some seconds from its answer on (for the ads it would have shown), so what passes now isn't waited for after
 	 * OK. Only the answer: its challenges are solved when it's used ([load]), as the solver takes too much memory for this.
 	 */
-	fun lookedAt(videoId: String) {
+	fun lookedAt(videoId: String, calm: Boolean = false) {
 		if (!Auth.signedIn || videoId.isEmpty() || System.currentTimeMillis() - Ejs.failedAt < 120_000L) return
-		Ahead.start(cardKey(videoId)) {
+		Ahead.start(cardKey(videoId), calm) {
 			Ejs.ensurePlayer(appContext)
 			val j = request(TV_SAMSUNG_AUTH, videoId)
 			val status = j.optJSONObject("playabilityStatus")?.optString("status").orEmpty()

@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
+import android.view.SurfaceView
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
@@ -21,6 +22,7 @@ import app.loltube.tv.MainActivity
 import app.loltube.tv.Playback
 import app.loltube.tv.yt.Item
 import app.loltube.tv.yt.Relay
+import app.loltube.tv.yt.StreamInfo
 import app.loltube.tv.yt.Streams
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -29,11 +31,10 @@ import kotlinx.coroutines.withContext
 
 /**
  * The preview box: a card that stays selected plays its video, with sound, in a box under (or above) its row, and it
- * keeps playing while you move along that row. DOWN selects the box; DOWN again goes on to the next row and UP back to
- * the card, but once LEFT or RIGHT has moved the box, all four arrows move it anywhere on the screen. Holding OK changes
- * its size (the arrows, then OK or BACK). OK or BACK locks it there: it stays, playing, whatever you select, until BACK
- * closes it; new previews open in the same place and size. OK on the locked box opens the video full screen from where
- * it is; an arrow goes back to the cards.
+ * keeps playing while you move along that row. DOWN selects the box: then DOWN goes on to the next row and UP back to the
+ * card, LEFT or RIGHT starts moving the box (all four arrows then), and holding OK changes its size. OK or BACK keeps it
+ * there and goes back to the cards: that place and size are yours from now on, for every preview, and this one stays,
+ * playing, whatever you select, until BACK closes it. DOWN from its row selects it again: OK is full screen then.
  * In Home's banner the box sits on the banner's right side.
  */
 class Preview(private val main: MainActivity) {
@@ -52,11 +53,11 @@ class Preview(private val main: MainActivity) {
 	private var item: Item? = null
 	/** Stays where it is, whatever you select, until BACK. */
 	private var locked = false
-	/** You put it where it is. */
+	/** You put it where it is, or made it as big as it is. */
 	private var moved = false
-	/** The arrows change its size, not its place. */
+	/** The arrows move the box, or change its size. */
+	private var moving = false
 	private var sizing = false
-	private var sized = false
 	/** How far across and down the free way it was when its size began to change (0..1): a corner stays a corner. */
 	private var fromLeft = 0.5f
 	private var fromTop = 0.5f
@@ -68,9 +69,14 @@ class Preview(private val main: MainActivity) {
 	/** Where the box is, or is on its way to. */
 	private var x = 0
 	private var y = 0
+	/** The page of the row the box belongs to. */
+	private var home: Page? = null
 	/** The page whose row went up for the preview. */
 	private var raised: Page? = null
 	private var relay: Relay? = null
+	private var streams: StreamInfo? = null
+	/** The tallest picture asked for (480, 720 or 1080 lines). */
+	private var lines = 0
 	private val hideCaption = Runnable { showCaption(false) }
 
 	val showing: Boolean get() = box != null
@@ -88,12 +94,21 @@ class Preview(private val main: MainActivity) {
 			val r = Runnable {
 				// (Moved by you: Home's banner goes on by itself, all day if the TV is left there.)
 				val moved = android.os.SystemClock.uptimeMillis() - keyAt < 2_000
-				if (moved && (card.hasFocus() || card.isFocused) && onScreen()) Streams.lookedAt(item.id)
+				if (moved && (card.hasFocus() || card.isFocused) && onScreen()) Streams.lookedAt(item.id, calm = true)
 			}
 			looking = r
 			handler.postDelayed(r, LOOK_MS)
 		}
-		if (locked) return
+		if (locked) {
+			// It belongs to the row it started from. On another page, or when that row is gone, to the one you came to.
+			val gone = main.page !== home || row !is String && this.card?.isAttachedToWindow != true
+			if (gone || sameRow(rowKey, row)) {
+				row = rowKey
+				home = main.page
+				this.card = card
+			}
+			return
+		}
 		if (box != null && rowKey == row) {
 			this.card = card
 			return
@@ -104,6 +119,9 @@ class Preview(private val main: MainActivity) {
 		pending = r
 		handler.postDelayed(r, main.prefs.previewDelay.coerceIn(1, 30) * 1000L)
 	}
+
+	/** (The banner turns to other videos under the same buttons.) */
+	private fun sameRow(a: Any, b: Any?): Boolean = a == b || a is String && b is String && a.startsWith("banner:") && b.startsWith("banner:")
 
 	private companion object {
 		/** Resting on a card this long counts as looking at it (running past it doesn't). */
@@ -139,11 +157,13 @@ class Preview(private val main: MainActivity) {
 		caption = null
 		hint = null
 		row = null
+		home = null
 		relay = null
+		streams = null
 		locked = false
 		moved = false
+		moving = false
 		sizing = false
-		sized = false
 		raised?.lower()
 		raised = null
 	}
@@ -163,24 +183,59 @@ class Preview(private val main: MainActivity) {
 		stop()
 	}
 
-	/** BACK: locks a box you are moving or sizing, closes any other. True when there was one. */
+	/** Selects the box. (Only then can it be selected at all: moving through the cards never lands on it.) */
+	private fun select(b: View) {
+		moving = false
+		sizing = false
+		b.isFocusable = true
+		b.requestFocus()
+	}
+
+	/** Where the locked preview is in video [id], for OK on its card; 0 when it plays another. */
+	fun positionOf(id: String): Long = if (locked && item?.id == id) player?.currentPosition ?: 0L else 0L
+
+	/** BACK: keeps a box you are changing where it is, closes any other. True when there was one. */
 	fun onBack(): Boolean {
 		val b = box ?: return false
-		if (selected(b) && (!locked || sizing)) lock() else close()
+		if (selected(b) && (!locked || moving || sizing)) lock() else close()
 		return true
 	}
 
+	/** The box stays as it is now, and the selection goes back to the cards. */
 	private fun lock() {
 		locked = true
+		moving = false
 		sizing = false
-		relay?.begin() // it may play for long now: YouTube's quick way ends after a minute
 		if (moved) box?.let { b ->
 			val (w, h) = room(b)
-			main.prefs.previewX = if (w > 0) x * 1000 / w else 0
-			main.prefs.previewY = if (h > 0) y * 1000 / h else 0
-			if (sized) main.prefs.previewWidth = (b.layoutParams.width - Theme.dp(EDGE_DP) * 2) * 1000 / main.overlay().width.coerceAtLeast(1)
+			main.prefs.previewX = part(x, w)
+			main.prefs.previewY = part(y, h)
+			main.prefs.previewWidth = part(b.layoutParams.width - Theme.dp(EDGE_DP) * 2, main.overlay().width)
 		}
+		// Much bigger now: a sharper picture, from the same place.
+		val p = player
+		val si = streams
+		if (p != null && si != null && tall() > lines) feed(p, si, p.currentPosition)
+		if (box?.let { selected(it) } == true) toCard()
 		showCaption(true)
+	}
+
+	/** How many lines the picture needs in this box: a small one doesn't need more, and the TV has more left for the page. */
+	private fun tall(): Int = (picture?.layoutParams?.height ?: 0).let { if (it <= 500) 480 else if (it <= 800) 720 else 1080 }
+
+	/** Gives the player the streams that fit the box, from [at]. False when there are none it can play. */
+	private fun feed(p: ExoPlayer, si: StreamInfo, at: Long): Boolean {
+		lines = tall()
+		val upright = si.videos.any { it.height > it.width } // (Shorts: as wide as others are tall)
+		val videos = Playback.pickVideos(main, main.prefs, si, if (upright) lines * 16 / 9 + 2 else lines, allowHdr = false)
+		val source = try {
+			Playback.source(si, videos, Playback.pickAudio(si, null), relay = relay)
+		} catch (e: Exception) {
+			return false
+		}
+		p.setMediaSource(source, at)
+		p.prepare()
+		return true
 	}
 
 	private fun fullScreen() {
@@ -189,6 +244,10 @@ class Preview(private val main: MainActivity) {
 		close()
 		main.play(current.id, current.title, current.playlistId, startMs = at)
 	}
+
+	/** [a] of [whole] in thousandths, and back: rounded, so that keeping it again and again changes nothing. */
+	private fun part(a: Int, whole: Int): Int = if (whole > 0) Math.round(a * 1000f / whole).coerceIn(0, 1000) else 0
+	private fun whole(part: Int, of: Int): Int = Math.round(of.coerceAtLeast(0) * part.coerceIn(0, 1000) / 1000f)
 
 	/** How far the box can go across and down. */
 	private fun room(b: View): Pair<Int, Int> {
@@ -201,10 +260,7 @@ class Preview(private val main: MainActivity) {
 		x = (x + dx).coerceIn(0, w)
 		y = (y + dy).coerceIn(0, h)
 		b.animate().translationX(x.toFloat()).translationY(y.toFloat()).setDuration(110L).start()
-		if (!moved) {
-			moved = true
-			showCaption(true)
-		}
+		moved = true
 	}
 
 	private fun startSizing() {
@@ -213,6 +269,7 @@ class Preview(private val main: MainActivity) {
 		val (w, h) = room(b)
 		fromLeft = if (w > 0) x.toFloat() / w else 0.5f
 		fromTop = if (h > 0) y.toFloat() / h else 0.5f
+		moving = false
 		sizing = true
 		showCaption(true)
 	}
@@ -240,7 +297,6 @@ class Preview(private val main: MainActivity) {
 		b.translationX = x.toFloat()
 		b.translationY = y.toFloat()
 		moved = true
-		sized = true
 	}
 
 	/** Keys for the box; true = handled. */
@@ -258,7 +314,7 @@ class Preview(private val main: MainActivity) {
 			} else if (okDown) { // (let go before it counted as held)
 				okDown = false
 				handler.removeCallbacks(okHeld)
-				if (locked && !sizing) fullScreen() else lock()
+				if (locked && !moving && !sizing) fullScreen() else lock()
 			}
 			return true
 		}
@@ -273,19 +329,23 @@ class Preview(private val main: MainActivity) {
 			when {
 				!up && !down && !left && !right -> return false
 				sizing -> resize(b, if (up || right) step else -step)
-				locked -> toCard()
-				// Not moved yet: you may only be on your way through the page.
-				!moved && up -> toCard()
-				!moved && down -> {
-					close()
+				moving -> move(b, if (left) -step else if (right) step else 0, if (up) -step else if (down) step else 0)
+				// You may only be on your way through the page.
+				up -> toCard()
+				down -> {
+					if (locked) toCard() else close()
 					return false // on from the card, to the next row
 				}
-				else -> move(b, if (left) -step else if (right) step else 0, if (up) -step else if (down) step else 0)
+				else -> {
+					moving = true
+					move(b, if (left) -step else step, 0)
+					showCaption(true)
+				}
 			}
 			return true
 		}
-		if (!locked && event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && focus != null && focus === card) {
-			b.requestFocus()
+		if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && focus != null && focus === card) {
+			select(b)
 			return true
 		}
 		return false
@@ -297,11 +357,11 @@ class Preview(private val main: MainActivity) {
 		handler.removeCallbacks(hideCaption)
 		val sel = selected(b)
 		hint?.text = when {
-			sizing -> "Arrows: bigger or smaller  ·  OK or Back: done"
-			sel && locked -> "Locked here  ·  OK: full screen  ·  Hold OK: size  ·  Back: close"
-			sel && !moved -> "Left or Right: move it  ·  Hold OK: size  ·  OK or Back: lock it here"
-			sel -> "Arrows: move  ·  Hold OK: size  ·  OK or Back: lock it here"
-			locked -> "Back: close"
+			sizing -> "Arrows: bigger or smaller  ·  OK or Back: keep it so"
+			moving -> "Arrows: move  ·  Hold OK: size  ·  OK or Back: keep it here"
+			sel && locked -> "Left or Right: move  ·  Hold OK: size  ·  OK: full screen  ·  Back: close"
+			sel -> "Left or Right: move  ·  Hold OK: size  ·  OK or Back: keep it here"
+			locked -> "Kept here  ·  Down: change it  ·  Back: close"
 			else -> "Down: move it or change its size  ·  Back: close"
 		}
 		caption?.animate()?.alpha(if (on || sel) 1f else 0f)?.setDuration(220L)?.start()
@@ -342,14 +402,15 @@ class Preview(private val main: MainActivity) {
 			val topLimit = Theme.dp(main.barHeightDp() + 8)
 			val below = h - bottom - gap
 			val above = top - topLimit - gap
+			// A little bigger than the cards, unless you chose otherwise.
 			val most = when (main.prefs.previewSize) {
-				0 -> 210
-				2 -> 420
-				else -> 320
+				0 -> card.width * 9 / 16
+				2 -> Theme.dp(420)
+				else -> card.width * 11 / 10 * 9 / 16
 			}
 			val free = maxOf(below, above) - edge - Theme.dp(10)
 			val tight = free < Theme.dp(120) // (very big cards: hardly anything under the row)
-			bh = minOf(if (tight) Theme.dp(170) else free, Theme.dp(most))
+			bh = minOf(if (tight) Theme.dp(170) else free, most)
 			bw = bh * 16 / 9
 			if (bw > w - side - Theme.dp(60)) {
 				bw = w - side - Theme.dp(60)
@@ -362,28 +423,23 @@ class Preview(private val main: MainActivity) {
 				x = if (left + cw / 2 < side + (w - side) / 2) w - bw - edge - m else side + m
 				y = h - bh - edge - m
 			}
-			// Where you locked the last one, as big as you made it, unless that is over the card you are on.
-			val px = main.prefs.previewX
-			val py = main.prefs.previewY
-			val own = main.prefs.previewWidth.let { if (it > 0) (w * it.coerceAtMost(1000) / 1000).coerceIn(Theme.dp(120), minOf(w - edge, (h - edge) * 16 / 9)) else 0 }
-			if (px >= 0 && py >= 0) {
-				val ow = if (own > 0) own else bw
-				val oh = ow * 9 / 16
-				val ox = (w - ow - edge).coerceAtLeast(0) * px.coerceAtMost(1000) / 1000
-				val oy = (h - oh - edge).coerceAtLeast(0) * py.coerceAtMost(1000) / 1000
-				val over = ox < left + cw && ox + ow + edge > left && oy < bottom && oy + oh + edge > top
-				if (!over) {
-					x = ox
-					y = oy
-					bw = ow
-					bh = oh
-				}
+		}
+		// Your own place and size, always: under a row or in the banner, and whatever is behind it.
+		val px = main.prefs.previewX
+		val py = main.prefs.previewY
+		if (px >= 0 && py >= 0) {
+			val own = main.prefs.previewWidth
+			if (own > 0) {
+				bw = whole(own, w).coerceIn(Theme.dp(120), minOf(w - edge, (h - edge) * 16 / 9))
+				bh = bw * 9 / 16
 			}
+			x = whole(px, w - bw - edge)
+			y = whole(py, h - bh - edge)
 		}
 		if (bw <= 0 || bh <= 0) return
 
 		val b = FrameLayout(main).apply {
-			isFocusable = true
+			isFocusable = false // (see [select])
 			isClickable = true
 			background = Theme.states(Theme.hud(14), Theme.rect(Theme.HUD, 14, Theme.ACCENT, EDGE_DP))
 			val p = Theme.dp(EDGE_DP)
@@ -416,7 +472,14 @@ class Preview(private val main: MainActivity) {
 		words.addView(keys)
 		f.addView(words, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM))
 		b.addView(f, FrameLayout.LayoutParams(bw, bh))
-		b.setOnFocusChangeListener { _, _ -> showCaption(true) }
+		b.setOnFocusChangeListener { v, has ->
+			if (!has) {
+				v.isFocusable = false
+				moving = false
+				sizing = false
+			}
+			showCaption(true)
+		}
 		b.setOnClickListener { if (locked) fullScreen() else lock() }
 		b.translationX = x.toFloat()
 		b.translationY = y.toFloat()
@@ -426,6 +489,7 @@ class Preview(private val main: MainActivity) {
 		caption = words
 		hint = keys
 		row = rowKey
+		home = main.page
 		this.card = card
 		this.item = item
 		showCaption(true)
@@ -445,28 +509,20 @@ class Preview(private val main: MainActivity) {
 				if (box === b) close()
 				return@launch
 			}
-			val videos = Playback.pickVideos(main, main.prefs, si, 1080, allowHdr = false)
-			val audio = Playback.pickAudio(si, null)
 			// (YouTube ends its quick way after a minute: the preview goes on through the other one, like the player.)
-			val way = Streams.relay(si)
-			val source = try {
-				Playback.source(si, videos, audio, relay = way)
-			} catch (e: Exception) {
-				close()
-				return@launch
-			}
-			relay = way
-			if (locked) way?.begin()
-			val tv = TextureView(main)
-			tv.alpha = 0f
-			f.addView(tv, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+			relay = Streams.relay(si)
+			streams = si
+			// The picture has a layer of its own (SurfaceView), under a hole in the page. In a TextureView every picture of
+			// the video makes the whole page draw again, and Home is a lot to draw: the TV got slow with a preview on.
+			val screen: View = if (android.os.Build.VERSION.SDK_INT >= 24) SurfaceView(main) else TextureView(main).apply { alpha = 0f }
+			f.addView(screen, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 			// A few seconds in a small box: no need to load a minute ahead.
 			val p = ExoPlayer.Builder(main).setLoadControl(Playback.loadControl(8_000, 15_000, 1_000, 2_000, 32)).build()
-			p.setVideoTextureView(tv)
+			if (screen is SurfaceView) p.setVideoSurfaceView(screen) else if (screen is TextureView) p.setVideoTextureView(screen)
 			p.volume = if (main.prefs.previewSound) 1f else 0f
 			p.addListener(object : Player.Listener {
 				override fun onRenderedFirstFrame() {
-					tv.animate().alpha(1f).setDuration(300L).start()
+					if (screen is TextureView) screen.animate().alpha(1f).setDuration(300L).start()
 					for (i in 0 until f.childCount) {
 						val c = f.getChildAt(i)
 						if (c is ProgressBar) c.visibility = View.GONE
@@ -482,10 +538,12 @@ class Preview(private val main: MainActivity) {
 					if (box === b) close()
 				}
 			})
-			p.setMediaSource(source, 0L)
-			p.prepare()
-			p.playWhenReady = true
 			player = p
+			if (!feed(p, si, 0L)) {
+				close()
+				return@launch
+			}
+			p.playWhenReady = true
 		}
 	}
 }
