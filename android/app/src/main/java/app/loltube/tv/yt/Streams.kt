@@ -153,6 +153,19 @@ object Streams {
 		sp.edit().putLong("cut:$key", System.currentTimeMillis()).putInt("cuts:$key", (sp.getInt("cuts:$key", 0) + 1).coerceAtMost(10)).apply()
 	}
 
+	/** True while YouTube stops visionOS's streams after a minute, as far as we know. */
+	fun fastIsCutShort(): Boolean = recentlyCutOff(key(VISIONOS))
+
+	/**
+	 * Goes on through the TV app where YouTube stops the fast one. Null for streams that need no such thing (another app
+	 * gave them, or the video is live).
+	 */
+	fun relay(si: StreamInfo, without: Set<String> = emptySet()): Relay? {
+		if (si.client !== VISIONOS || si.isLive) return null
+		return Relay(si, { app.loltube.tv.Diag.log("${si.videoId}: $it") }) { load(si.videoId, without + key(VISIONOS)) }
+			.apply { onCutOff = { cutOff(key(VISIONOS)) } }
+	}
+
 	private fun recentlyCutOff(key: String): Boolean {
 		val sp = cutOffs() ?: return false
 		val at = sp.getLong("cut:$key", 0L)
@@ -220,8 +233,8 @@ object Streams {
 			problems.add("visitor: ${e.message}")
 		}
 		// yt-dlp's default clients first (no PO token needed), then the ones whose streams stop after a minute.
-		// [quick] (previews, a few seconds): the fastest first, whatever happened lately. Otherwise clients cut off
-		// after a minute lately go last.
+		// [quick]: the fastest first, whatever happened lately (previews last seconds; the player goes on with [relay]).
+		// Otherwise clients cut off after a minute lately go last.
 		val clients = listOf(VISIONOS, TV_SAMSUNG_AUTH, TV_SAMSUNG, ANDROID, IOS).filter { !it.auth || Auth.signedIn }
 			.let { all -> if (quick) all else all.sortedBy { if (recentlyCutOff(key(it))) 1 else 0 } }
 		for (client in clients) {
@@ -234,9 +247,15 @@ object Streams {
 			}
 			try {
 				if (solver) Ejs.ensurePlayer(appContext)
-				val j = request(client, videoId)
-				val ps = j.optJSONObject("playabilityStatus")
-				val status = ps?.optString("status").orEmpty()
+				var j = request(client, videoId)
+				var ps = j.optJSONObject("playabilityStatus")
+				var status = ps?.optString("status").orEmpty()
+				if (solver && status != "OK" && Ejs.outdated()) { // "The page needs to be reloaded": with today's player, then
+					Ejs.ensurePlayer(appContext)
+					j = request(client, videoId)
+					ps = j.optJSONObject("playabilityStatus")
+					status = ps?.optString("status").orEmpty()
+				}
 				if (status != "OK") {
 					val reason = ps?.optString("reason").orEmpty().ifEmpty { status }
 					if (firstReason == null) firstReason = reason

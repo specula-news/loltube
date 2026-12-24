@@ -228,7 +228,8 @@ class Preview(private val main: MainActivity) {
 
 		job = main.scope.launch {
 			val si = try {
-				withContext(Dispatchers.IO) { Streams.load(item.id, quick = true) }
+				// (Kept: you may want to watch it in a moment.)
+				withContext(Dispatchers.IO) { Streams.load(item.id, quick = true).also { app.loltube.tv.yt.Ahead.put(item.id, it) } }
 			} catch (e: kotlinx.coroutines.CancellationException) {
 				throw e // you moved on: whatever is on screen now belongs to another card
 			} catch (e: Exception) {

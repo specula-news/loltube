@@ -595,8 +595,10 @@ class MainActivity : ComponentActivity() {
 	}
 
 	fun play(videoId: String, title: String = "", playlistId: String? = null, progress: Int = 0, startMs: Long = 0L) {
+		app.loltube.tv.yt.Ahead.start(videoId) { Streams.load(videoId, quick = true) } // on its way while the player's window comes up
 		preview.stop()
 		val i = Intent(this, PlayerActivity::class.java)
+			.putExtra(PlayerActivity.EXTRA_PRESSED, android.os.SystemClock.elapsedRealtime())
 			.putExtra(PlayerActivity.EXTRA_VIDEO, videoId)
 			.putExtra(PlayerActivity.EXTRA_TITLE, title)
 			.putExtra(PlayerActivity.EXTRA_PROGRESS, progress)
@@ -638,7 +640,7 @@ class MainActivity : ComponentActivity() {
 			return
 		}
 		toast("Opening ${item.channel.ifEmpty { "the channel" }}…")
-		background({ Streams.load(item.id).channelId }) { id ->
+		background({ Streams.load(item.id, quick = true).channelId }) { id ->
 			if (id.isEmpty()) toast("Couldn't find the channel") else push(ChannelPage(this, id, item.channel, null))
 		}
 	}

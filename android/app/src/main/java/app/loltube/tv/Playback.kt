@@ -7,15 +7,20 @@ import android.view.WindowManager
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.datasource.TransferListener
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.dash.DashMediaSource
 import androidx.media3.exoplayer.dash.manifest.DashManifestParser
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.MediaSource
+import app.loltube.tv.yt.Client
 import app.loltube.tv.yt.Format
+import app.loltube.tv.yt.Relay
 import app.loltube.tv.yt.StreamInfo
 import app.loltube.tv.yt.Streams
 import java.io.ByteArrayInputStream
@@ -48,6 +53,69 @@ object Playback {
 			}
 		}
 		return ResolvingDataSource.Factory(http, resolver)
+	}
+
+	/**
+	 * The same for a video that starts through one of YouTube's apps and goes on through another ([Relay]): a piece that
+	 * the first refuses is fetched from the second at once, so the player never hears of it.
+	 */
+	private class RelaySource(private val relay: Relay) : DataSource {
+		private val listeners = ArrayList<TransferListener>()
+		private var current: DataSource? = null
+
+		override fun addTransferListener(transferListener: TransferListener) {
+			listeners.add(transferListener)
+		}
+
+		override fun open(dataSpec: DataSpec): Long {
+			val url = dataSpec.uri.toString()
+			if (dataSpec.uri.host?.contains("googlevideo.com") != true) return fetch(dataSpec, relay.first.client)
+			var way = relay.way(url)
+			while (true) {
+				try {
+					return fetch(piece(dataSpec, way.url), way.client)
+				} catch (e: HttpDataSource.InvalidResponseCodeException) {
+					if (e.responseCode != 403) throw e
+					close()
+					way = relay.other(url, way) ?: throw e
+				}
+			}
+		}
+
+		private fun fetch(spec: DataSpec, client: Client): Long {
+			val http = DefaultHttpDataSource.Factory()
+				.setUserAgent(client.userAgent)
+				.setConnectTimeoutMs(12_000)
+				.setReadTimeoutMs(20_000)
+				.setAllowCrossProtocolRedirects(true)
+				.createDataSource()
+			for (l in listeners) http.addTransferListener(l)
+			current = http
+			return http.open(spec)
+		}
+
+		/** The piece asked for, "&range=" in the address (see [dataSourceFactory]). */
+		private fun piece(spec: DataSpec, url: String): DataSpec {
+			val unset = C.LENGTH_UNSET.toLong()
+			val end = if (spec.length != unset) spec.position + spec.length - 1 else {
+				val size = Relay.param(url, "clen")?.toLongOrNull() ?: return spec.buildUpon().setUri(Uri.parse(url)).build()
+				size - 1
+			}
+			return spec.buildUpon().setUri(Uri.parse("$url&range=${spec.position}-$end")).setPosition(0).setLength(unset).build()
+		}
+
+		override fun read(buffer: ByteArray, offset: Int, length: Int): Int =
+			(current ?: throw IllegalStateException("not open")).read(buffer, offset, length)
+
+		override fun getUri(): Uri? = current?.uri
+
+		override fun getResponseHeaders(): Map<String, List<String>> = current?.responseHeaders ?: emptyMap()
+
+		override fun close() {
+			val c = current
+			current = null
+			c?.close()
+		}
 	}
 
 	/**
@@ -135,8 +203,8 @@ object Playback {
 	}
 
 	/** DASH for videos (with [extraSets] added to the period, e.g. subtitles), HLS for live videos. */
-	fun source(si: StreamInfo, videos: List<Format>, audio: Format?, extraSets: String = ""): MediaSource {
-		val factory = dataSourceFactory(si)
+	fun source(si: StreamInfo, videos: List<Format>, audio: Format?, extraSets: String = "", relay: Relay? = null): MediaSource {
+		val factory: DataSource.Factory = if (relay != null && !si.isLive) DataSource.Factory { RelaySource(relay) } else dataSourceFactory(si)
 		val hls = si.hlsUrl
 		if (si.isLive && hls != null) return HlsMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(hls))
 		val sound = audio ?: throw IllegalStateException("This video has no sound stream")

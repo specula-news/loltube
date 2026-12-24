@@ -37,32 +37,109 @@ object Ejs {
 	private var webView: WebView? = null
 	private val main = Handler(Looper.getMainLooper())
 
-	/** The current player's id and signature timestamp; downloads the player when it changed. Background thread. */
+	/** YouTube's player: its id, its signature timestamp, and what the solver made of it before (quicker to use). */
+	private class Script(val id: String, val sts: Int, val pre: String?)
+
+	private const val CHECK_MS = 6 * 3600 * 1000L
+	private const val OLD_MS = 36 * 3600 * 1000L
+
+	private fun prefs(context: Context) = context.getSharedPreferences("ejs", Context.MODE_PRIVATE)
+	private fun dir(context: Context): File = File(context.cacheDir, "ejs").apply { mkdirs() }
+
+	/**
+	 * The current player's id and signature timestamp. A player from the last day and a half is used as it is (YouTube
+	 * keeps taking answers from it: a browser tab stays open longer than that), and whether there is a newer one is
+	 * looked up afterwards: it's 2.8 MB, and a video would wait for it. Background thread.
+	 */
 	fun ensurePlayer(context: Context) {
 		synchronized(lock) {
 			val now = System.currentTimeMillis()
-			if (playerId != null && sts > 0 && now - playerCheckedAt < 6 * 3600 * 1000L) return
-			val id = findPlayerId() ?: playerId ?: throw IOException("Couldn't find YouTube's player")
-			playerCheckedAt = now
-			if (id == playerId && sts > 0) return
-			val dir = File(context.cacheDir, "ejs").apply { mkdirs() }
-			val js = File(dir, "tvplayer-$id.js")
-			val text = if (js.exists() && js.length() > 100_000) js.readText() else {
-				// The TV variant of the player, as yt-dlp uses for the TV apps' challenges.
-				val a = Http.get("https://www.youtube.com/s/player/$id/tv-player-ias.vflset/tv-player-ias.js", mapOf("User-Agent" to UA), 30_000)
-				if (!a.ok || a.body.length < 100_000) throw IOException("Couldn't download YouTube's player (HTTP ${a.code})")
-				dir.listFiles()?.forEach { it.delete() }
-				keep(js, a.body)
-				a.body
+			if (playerId == null) recall(context, now)
+			val age = now - playerCheckedAt
+			if (playerId != null && sts > 0 && age in 0 until OLD_MS) {
+				if (age >= CHECK_MS) checkLater(context)
+				return
 			}
-			val stamp = Regex("(?:signatureTimestamp|sts)\\s*[=:]\\s*(\\d{5})").find(text)?.groupValues?.get(1)?.toIntOrNull()
-				?: throw IOException("YouTube's player has no signature timestamp")
-			val pre = File(dir, "tvpre-$id.js")
-			preprocessed = if (pre.exists()) pre.readText() else null
-			cache.clear()
-			playerId = id
-			sts = stamp
+			val id = findPlayerId() ?: playerId ?: throw IOException("Couldn't find YouTube's player")
+			if (id != playerId || sts == 0) use(context, fetch(context, id))
+			checked(context, now)
 		}
+	}
+
+	/** YouTube didn't want the player's timestamp: true when a newer player may help (it is looked up before the next use). */
+	fun outdated(): Boolean = synchronized(lock) {
+		if (playerId == null || System.currentTimeMillis() - playerCheckedAt < 10 * 60_000L) return false
+		playerCheckedAt = 1L
+		true
+	}
+
+	/** The player used the last time, from the TV's own storage. */
+	private fun recall(context: Context, now: Long) {
+		val p = prefs(context)
+		val id = p.getString("id", null) ?: return
+		val stamp = p.getInt("sts", 0)
+		val at = p.getLong("checked", 0L)
+		if (stamp == 0 || now - at !in 0 until OLD_MS) return
+		val pre = File(dir(context), "tvpre-$id.js").takeIf { it.exists() }?.readText()
+		if (pre == null && !File(dir(context), "tvplayer-$id.js").exists()) return // Android emptied the cache
+		preprocessed = pre
+		playerId = id
+		sts = stamp
+		playerCheckedAt = at
+	}
+
+	private fun checked(context: Context, at: Long) {
+		playerCheckedAt = at
+		prefs(context).edit().putString("id", playerId).putInt("sts", sts).putLong("checked", at).apply()
+	}
+
+	/** The player [id] from the TV's storage, else from YouTube. */
+	private fun fetch(context: Context, id: String): Script {
+		val js = File(dir(context), "tvplayer-$id.js")
+		val text = if (js.exists() && js.length() > 100_000) js.readText() else {
+			// The TV variant of the player, as yt-dlp uses for the TV apps' challenges.
+			val a = Http.get("https://www.youtube.com/s/player/$id/tv-player-ias.vflset/tv-player-ias.js", mapOf("User-Agent" to UA), 30_000)
+			if (!a.ok || a.body.length < 100_000) throw IOException("Couldn't download YouTube's player (HTTP ${a.code})")
+			keep(js, a.body)
+			a.body
+		}
+		val stamp = Regex("(?:signatureTimestamp|sts)\\s*[=:]\\s*(\\d{5})").find(text)?.groupValues?.get(1)?.toIntOrNull()
+			?: throw IOException("YouTube's player has no signature timestamp")
+		val pre = File(dir(context), "tvpre-$id.js")
+		return Script(id, stamp, if (pre.exists()) pre.readText() else null)
+	}
+
+	/** (With [lock].) */
+	private fun use(context: Context, s: Script) {
+		dir(context).listFiles()?.forEach { if (!it.name.contains(s.id)) it.delete() }
+		preprocessed = s.pre
+		cache.clear()
+		playerId = s.id
+		sts = s.sts
+	}
+
+	private val checking = java.util.concurrent.atomic.AtomicBoolean(false)
+
+	/** Looks for a newer player in a while, when the video that is starting has the TV to itself again. */
+	private fun checkLater(context: Context) {
+		if (!checking.compareAndSet(false, true)) return
+		Thread({
+			try {
+				Thread.sleep(25_000)
+				val id = findPlayerId()
+				if (id != null) {
+					val new = if (id == playerId) null else fetch(context, id)
+					synchronized(lock) {
+						if (new != null) use(context, new)
+						checked(context, System.currentTimeMillis())
+					}
+				}
+			} catch (e: Exception) {
+				app.loltube.tv.Diag.log("player check: ${e.message}")
+			} finally {
+				checking.set(false)
+			}
+		}, "player-check").start()
 	}
 
 	/** Written whole or not at all: a file cut short (storage full, the TV switched off) would be used at every start. */

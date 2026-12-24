@@ -55,7 +55,9 @@ import app.loltube.tv.yt.Caption
 import app.loltube.tv.yt.Format
 import app.loltube.tv.yt.InnerTube
 import app.loltube.tv.yt.Item
+import app.loltube.tv.yt.Ahead
 import app.loltube.tv.yt.Parse
+import app.loltube.tv.yt.Relay
 import app.loltube.tv.yt.Segment
 import app.loltube.tv.yt.SponsorBlock
 import app.loltube.tv.yt.Storyboard
@@ -68,6 +70,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -124,6 +127,8 @@ class PlayerActivity : ComponentActivity() {
 	private var playlistId: String? = null
 	private var startPercent = 0
 	private var info: StreamInfo? = null
+	/** Where [info]'s streams go on when YouTube stops them. */
+	private var relay: Relay? = null
 	private var chosenVideos: List<Format> = emptyList()
 	private var chosenAudio: Format? = null
 	private var maxHeightNow = 0
@@ -171,6 +176,7 @@ class PlayerActivity : ComponentActivity() {
 			finish()
 			return
 		}
+		pressedAt = intent.getLongExtra(EXTRA_PRESSED, 0L)
 		load(videoId, intent.getLongExtra(EXTRA_START_MS, 0L))
 		main.post(ticker)
 		main.postDelayed(stallCheck, 3_000)
@@ -487,6 +493,9 @@ class PlayerActivity : ComponentActivity() {
 		switchJob?.cancel() // a new try for the video before must not come back over this one
 		videoId = id
 		info = null
+		relay = null
+		opening = Opening(id, pressedAt.takeIf { it > 0 } ?: android.os.SystemClock.elapsedRealtime())
+		pressedAt = 0L
 		segments = emptyList()
 		skipped.clear()
 		timeBar.marks = emptyList()
@@ -503,7 +512,7 @@ class PlayerActivity : ComponentActivity() {
 		spinner.visibility = View.VISIBLE
 		loadJob = scope.launch {
 			val loaded = try {
-				withContext(Dispatchers.IO) { Streams.load(id) }
+				withContext(Dispatchers.IO) { Ahead.take(id) ?: Streams.load(id, quick = true) }
 			} catch (e: CancellationException) {
 				throw e
 			} catch (e: Exception) {
@@ -513,7 +522,9 @@ class PlayerActivity : ComponentActivity() {
 				showError("This video can't be played", e.message ?: "YouTube gave no streams")
 				return@launch
 			}
+			opening?.streams = android.os.SystemClock.elapsedRealtime()
 			info = withTranslation(loaded)
+			relay = Streams.relay(loaded)
 			storyboard = Storyboard.parse(loaded.storyboard, loaded.durationMs)
 			titleView.text = loaded.title
 			updateInfo()
@@ -531,9 +542,24 @@ class PlayerActivity : ComponentActivity() {
 				}
 			}
 			launch {
-				watching = withContext(Dispatchers.IO) { Watching.start(id) }
+				val w = withContext(Dispatchers.IO) { Watching.start(id) }
+				watching = w
+				// The picture is often there first: then YouTube hears now that it plays, or it wouldn't be in History.
+				val p = player
+				if (w != null && startedLogged && p != null) {
+					val pos = p.currentPosition / 1000.0
+					withContext(Dispatchers.IO) { w.started(pos) }
+				}
 			}
-			launch { loadUpNext(id) }
+			launch {
+				// (A big answer to read: after the picture has come, or after a moment.)
+				var waited = 0
+				while (!startedLogged && waited < 3000) {
+					delay(100)
+					waited += 100
+				}
+				loadUpNext(id)
+			}
 		}
 	}
 
@@ -571,11 +597,13 @@ class PlayerActivity : ComponentActivity() {
 		val si = info ?: return
 		chosenVideos = if (si.isLive) emptyList() else Playback.pickVideos(this, prefs, si, maxHeightNow)
 		val source = try {
-			Playback.source(si, chosenVideos, chosenAudio, captionSets(si))
+			Playback.source(si, chosenVideos, chosenAudio, captionSets(si), relay)
 		} catch (e: Exception) {
 			showError("This video can't be played", e.message ?: "")
 			return
 		}
+		// Not from the start: the fast streams don't reach that far, so the others are asked for right away.
+		if (startMs > FAST_MS) relay?.begin()
 		val p = player ?: createPlayer()
 		bufferingSince = 0L
 		applyTrackParameters()
@@ -609,7 +637,7 @@ class PlayerActivity : ComponentActivity() {
 		val selector = DefaultTrackSelector(this)
 		trackSelector = selector
 		val renderers = DefaultRenderersFactory(this).setEnableDecoderFallback(true)
-		val load = Playback.loadControl(20_000, 60_000, 1_500, 3_000, 100)
+		val load = Playback.loadControl(20_000, 60_000, 1_000, 3_000, 100)
 		val p = ExoPlayer.Builder(this, renderers).setTrackSelector(selector).setLoadControl(load).build()
 		p.addListener(object : Player.Listener {
 			override fun onPlaybackStateChanged(state: Int) {
@@ -621,6 +649,10 @@ class PlayerActivity : ComponentActivity() {
 					if (!startedLogged) {
 						startedLogged = true
 						Diag.log("playing $videoId with ${info?.client?.let { Streams.key(it) }} | ${Streams.lastProblems}")
+						// The other streams are got ready once the picture runs, before the fast ones end.
+						val r = relay
+						val long = (info?.durationMs ?: 0L) > FAST_MS
+						if (r != null && long && Streams.fastIsCutShort()) main.postDelayed({ if (r === relay && !away && !isFinishing) r.begin() }, 4_000)
 					}
 					applyCaptionSelection()
 					watching?.let { w ->
@@ -629,6 +661,10 @@ class PlayerActivity : ComponentActivity() {
 					}
 				}
 				if (state == Player.STATE_ENDED) ended()
+			}
+
+			override fun onRenderedFirstFrame() {
+				opened()
 			}
 
 			override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -709,6 +745,7 @@ class PlayerActivity : ComponentActivity() {
 			try {
 				val fresh = withContext(Dispatchers.IO) { Streams.load(si.videoId, without) }
 				info = withTranslation(fresh)
+				relay = Streams.relay(fresh, without)
 				if (storyboard == null) storyboard = Storyboard.parse(fresh.storyboard, fresh.durationMs)
 				chosenAudio = Playback.pickAudio(fresh, chosenAudio?.audioTrackId)
 				prepare(pos)
@@ -781,6 +818,31 @@ class PlayerActivity : ComponentActivity() {
 			}
 		}
 		sel.parameters = builder.build()
+	}
+
+	// ── How long opening a video took ────────────────────────────────────────────
+	/** The moments between OK and the picture, for the report. */
+	private class Opening(val id: String, val pressed: Long) {
+		var streams = 0L
+	}
+
+	private var pressedAt = 0L
+	private var opening: Opening? = null
+
+	/** The picture is on screen: logs how long it took, and tells Li'Server about it once while the app runs. */
+	private fun opened() {
+		val o = opening ?: return
+		opening = null
+		if (o.id != videoId || o.streams == 0L) return
+		val now = android.os.SystemClock.elapsedRealtime()
+		fun s(ms: Long): String = String.format(Locale.US, "%.1f", ms / 1000.0)
+		val total = now - o.pressed
+		Diag.log("opened ${o.id} in ${s(total)} s: streams ${s(o.streams - o.pressed)}, picture ${s(now - o.streams)}")
+		val all = synchronized(openings) {
+			openings.add(total)
+			openings.toList()
+		}
+		if (all.size == 5) Diag.problem(this, "opening times", all.joinToString(" ") { s(it) } + " s")
 	}
 
 	// ── Up next, the end of a video ──────────────────────────────────────────────
@@ -863,13 +925,14 @@ class PlayerActivity : ComponentActivity() {
 	private fun ended() {
 		if (info == null) return // you pressed Next in the last seconds: that one is loading
 		reportWatching(force = true)
-		info?.client?.let { Streams.playedThrough(Streams.key(it)) }
+		if (relay?.handedOver != true) info?.client?.let { Streams.playedThrough(Streams.key(it)) }
 		val next = upNext.firstOrNull()
 		if (!prefs.autoplay || next == null) {
 			showControls(playButton)
 			return
 		}
 		val seconds = prefs.autoplaySeconds
+		if (seconds in 1..60) Ahead.start(next.id) { Streams.load(next.id, quick = true) }
 		if (seconds <= 0) {
 			playItem(next)
 			return
@@ -1573,6 +1636,11 @@ class PlayerActivity : ComponentActivity() {
 		const val EXTRA_PLAYLIST = "playlist"
 		const val EXTRA_PROGRESS = "progress"
 		const val EXTRA_START_MS = "startMs"
+		/** When OK was pressed (elapsedRealtime). */
+		const val EXTRA_PRESSED = "pressed"
+		/** YouTube stops the fast streams after about 50 seconds of video. */
+		private const val FAST_MS = 40_000L
+		private val openings = ArrayList<Long>()
 		const val RESULT_CHANNEL = "channel"
 		const val RESULT_CHANNEL_NAME = "channelName"
 		private const val CONTROLS_MS = 5000L
