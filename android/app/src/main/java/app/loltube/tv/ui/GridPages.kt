@@ -20,12 +20,15 @@ import app.loltube.tv.MainActivity
 import app.loltube.tv.R
 import app.loltube.tv.yt.Ages
 import app.loltube.tv.yt.Auth
+import app.loltube.tv.yt.ChannelFacts
+import app.loltube.tv.yt.Details
 import app.loltube.tv.yt.Feed
 import app.loltube.tv.yt.InnerTube
 import app.loltube.tv.yt.Item
 import app.loltube.tv.yt.Kind
 import app.loltube.tv.yt.Parse
 import app.loltube.tv.yt.Shelf
+import app.loltube.tv.yt.Streams
 import app.loltube.tv.yt.Tab
 import org.json.JSONObject
 import java.util.concurrent.Callable
@@ -544,8 +547,28 @@ class SubscriptionsPage(main: MainActivity) : GridPage(main, "subscriptions", le
 
 	private fun updateSub() {
 		val current = tabs.firstOrNull { it.params == selected }
-		val who = if (current == null || current.params == null) "Everything new" else current.title
-		subView.text = "$who · ${section.label}"
+		if (current == null || current.params == null) subView.text = "Everything new · ${section.label}"
+		else subView.text = listOf(current.title, facts[current.params]?.line().orEmpty()).filter { it.isNotBlank() }.joinToString("  ·  ")
+	}
+
+	/** Subscribers, views and videos of the channels you picked (by the tab's address). */
+	private val facts = HashMap<String, ChannelFacts>()
+
+	private fun loadFacts(feed: Feed) {
+		val tab = tabs.firstOrNull { it.params == selected } ?: return
+		val key = tab.params ?: return
+		if (key in facts) return
+		val first = feed.items().firstOrNull { it.isVideo }
+		main.background({
+			// (When the tab doesn't say which channel it is, its first video does.)
+			val id = Details.channelIn(tab) ?: first?.let { it.channelId ?: Streams.channelOf(it.id) }.orEmpty()
+			Details.channelFacts(id)
+		}, fail = { Diag.log("channel facts: ${it.message}") }) { f ->
+			if (f != null) {
+				facts[key] = f
+				updateSub()
+			}
+		}
 	}
 
 	override fun onShow() {
@@ -581,6 +604,7 @@ class SubscriptionsPage(main: MainActivity) : GridPage(main, "subscriptions", le
 		shortsToken = feed.shelves.firstOrNull { sh -> sh.items.isNotEmpty() && sh.items.all { it.kind == Kind.SHORT } }?.continuation
 		shortsPages = 0
 		updateSub()
+		loadFacts(feed)
 		if (keep(raw).isEmpty() && raw.isNotEmpty()) state.show(if (section == Section.SHORTS) "No Shorts yet" else "Nothing here", "", null, null)
 		if (section == Section.SHORTS) moreShorts()
 	}

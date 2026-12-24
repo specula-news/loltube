@@ -84,7 +84,7 @@ object Playback {
 	}
 
 	/** Fetches YouTube's stream files the way the app that asked for them would ("&range=" in the address). */
-	fun dataSourceFactory(si: StreamInfo): ResolvingDataSource.Factory {
+	fun dataSourceFactory(si: StreamInfo): DataSource.Factory {
 		val http = DefaultHttpDataSource.Factory()
 			.setUserAgent(si.client.userAgent)
 			.setConnectTimeoutMs(12_000)
@@ -108,7 +108,44 @@ object Playback {
 					.build()
 			}
 		}
-		return ResolvingDataSource.Factory(http, resolver)
+		val plain = ResolvingDataSource.Factory(http, resolver)
+		return if (si.isLive) plain else DataSource.Factory { EarlySource(plain.createDataSource(), si) }
+	}
+
+	/**
+	 * A video's first pieces may be refused for some seconds ([StreamInfo.early]). Asked again every third of a second, the
+	 * picture comes as soon as YouTube lets it go. (The player itself waits 0, 1 and 2 seconds between its tries, and then
+	 * gives up.)
+	 */
+	private class EarlySource(private val plain: DataSource, private val si: StreamInfo) : DataSource {
+		override fun open(dataSpec: DataSpec): Long {
+			var refused = 0
+			while (true) {
+				try {
+					val length = plain.open(dataSpec)
+					if (refused > 0) {
+						val s = String.format(java.util.Locale.US, "%.1f", (System.nanoTime() - si.at) / 1e9)
+						Diag.log("${si.videoId}: ${Relay.param(dataSpec.uri.toString(), "itag")} let go $s s after YouTube's answer (asked ${refused + 1} times, ads ${si.adsMs / 1000} s)")
+					}
+					return length
+				} catch (e: HttpDataSource.InvalidResponseCodeException) {
+					if (e.responseCode != 403 || !si.early()) throw e
+					plain.close()
+					refused++
+					Relay.soon()
+				}
+			}
+		}
+
+		override fun addTransferListener(transferListener: TransferListener) = plain.addTransferListener(transferListener)
+
+		override fun read(buffer: ByteArray, offset: Int, length: Int): Int = plain.read(buffer, offset, length)
+
+		override fun getUri(): Uri? = plain.uri
+
+		override fun getResponseHeaders(): Map<String, List<String>> = plain.responseHeaders
+
+		override fun close() = plain.close()
 	}
 
 	/**

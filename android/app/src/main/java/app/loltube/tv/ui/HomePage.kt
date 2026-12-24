@@ -16,6 +16,7 @@ import app.loltube.tv.Diag
 import app.loltube.tv.MainActivity
 import app.loltube.tv.R
 import app.loltube.tv.yt.Auth
+import app.loltube.tv.yt.ChannelFacts
 import app.loltube.tv.yt.Details
 import app.loltube.tv.yt.Feed
 import app.loltube.tv.yt.InnerTube
@@ -667,6 +668,8 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 class ChannelPage(main: MainActivity, private val channelId: String, private val name: String, private val params: String?) : RowsPage(main, "channel") {
 	private var subscribed: Boolean? = null
 	private var subscribeButton: View? = null
+	private var subtitleView: TextView? = null
+	private var facts: ChannelFacts? = null
 
 	override fun onShow() {
 		if (!loaded) onShow2()
@@ -689,7 +692,22 @@ class ChannelPage(main: MainActivity, private val channelId: String, private val
 
 	override fun onFeed(feed: Feed) {
 		val h = feed.header
-		buildHeader(h?.title?.ifEmpty { null } ?: name.ifEmpty { "Channel" }, h?.subtitle.orEmpty(), h?.avatar)
+		val subtitle = h?.subtitle.orEmpty()
+		buildHeader(h?.title?.ifEmpty { null } ?: name.ifEmpty { "Channel" }, subtitle, h?.avatar)
+		if (facts != null) return
+		// (Only the line changes when they come: the selection may be on Subscribe by then.)
+		main.background({ Details.channelFacts(channelId) }, fail = { Diag.log("channel facts: ${it.message}") }) { f ->
+			facts = f
+			subtitleView?.let { setFacts(it, subtitle) }
+		}
+	}
+
+	/** "@name  ·  390K subscribers  ·  273,534,969 views  ·  3,800 videos" (YouTube's own line has the first two). */
+	private fun setFacts(v: TextView, subtitle: String) {
+		val f = facts
+		val own = if (f == null) subtitle else subtitle.split(" • ").filter { it.startsWith("@") }.joinToString("  ·  ")
+		v.text = listOf(own, f?.line().orEmpty()).filter { it.isNotBlank() }.joinToString("  ·  ")
+		v.visibility = if (v.text.isEmpty()) View.GONE else View.VISIBLE
 	}
 
 	private fun buildHeader(title: String, subtitle: String, avatar: String?) {
@@ -714,7 +732,10 @@ class ChannelPage(main: MainActivity, private val channelId: String, private val
 		}
 		val texts = LinearLayout(main).apply { orientation = LinearLayout.VERTICAL }
 		texts.addView(Theme.text(main, title, 32f, Theme.TEXT, Theme.display, lines = 1))
-		if (subtitle.isNotEmpty()) texts.addView(Theme.text(main, subtitle, 14f, Theme.TEXT2, lines = 1).apply { setPadding(0, Theme.dp(6), 0, 0) })
+		val second = Theme.text(main, "", 15f, Theme.TEXT2, lines = 1).apply { setPadding(0, Theme.dp(6), 0, 0) }
+		setFacts(second, subtitle)
+		subtitleView = second
+		texts.addView(second)
 		val buttons = LinearLayout(main).apply { orientation = LinearLayout.HORIZONTAL }
 		val sub = subscribed
 		if (Auth.signedIn && sub != null) {

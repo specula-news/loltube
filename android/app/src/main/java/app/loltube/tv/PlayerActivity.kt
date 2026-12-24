@@ -477,14 +477,21 @@ class PlayerActivity : ComponentActivity() {
 		val si = info
 		val d = details
 		val channel = d?.channel?.ifEmpty { null } ?: si?.author.orEmpty()
-		channelView.text = listOf(channel.uppercase(), d?.subscribers.orEmpty()).filter { it.isNotBlank() }.joinToString("  ·  ")
-		val views = if ((si?.viewCount ?: 0L) > 0) String.format(Locale.getDefault(), "%,d views", si?.viewCount ?: 0L) else ""
+		// (The TV app's answer has no title, channel, views or description: what the card said stays until [details] come.)
+		if (channel.isNotBlank()) channelView.text = listOf(channel.uppercase(), d?.subscribers.orEmpty()).filter { it.isNotBlank() }.joinToString("  ·  ")
+		if (titleView.text.isBlank()) titleView.text = d?.title.orEmpty()
+		val views = viewsText()
 		val likes = d?.likeCount?.takeIf { it.isNotEmpty() }?.let { "$it likes" }.orEmpty()
 		metaView.text = listOf(views, d?.date.orEmpty(), likes).filter { it.isNotBlank() }.joinToString("  •  ")
 		infoView.text = qualityNote
 		for (b in listOf(likeButton, dislikeButton, subscribeButton)) tintButton(b)
 		val focused = currentFocus
 		if (focused != null && focused.parent === buttons) buttonLabel.text = labelFor(focused)
+	}
+
+	private fun viewsText(): String {
+		val n = info?.viewCount ?: 0L
+		return if (n > 0) String.format(Locale.getDefault(), "%,d views", n) else details?.views.orEmpty()
 	}
 
 	// ── Loading a video ──────────────────────────────────────────────────────────
@@ -526,7 +533,7 @@ class PlayerActivity : ComponentActivity() {
 			info = withTranslation(loaded)
 			relay = Streams.relay(loaded)
 			storyboard = Storyboard.parse(loaded.storyboard, loaded.durationMs)
-			titleView.text = loaded.title
+			if (loaded.title.isNotBlank()) titleView.text = loaded.title
 			updateInfo()
 			chosenAudio = Playback.pickAudio(loaded, null)
 			captionIndex = defaultCaption(info ?: loaded)
@@ -860,7 +867,7 @@ class PlayerActivity : ComponentActivity() {
 				val si = info
 				val dur = si?.durationMs ?: 0L
 				val found = try {
-					app.loltube.tv.yt.Chapters.fromNext(json, dur).ifEmpty { app.loltube.tv.yt.Chapters.fromDescription(si?.description, dur) }
+					app.loltube.tv.yt.Chapters.fromNext(json, dur).ifEmpty { app.loltube.tv.yt.Chapters.fromDescription(si?.description?.ifEmpty { null } ?: parsedDetails?.description, dur) }
 				} catch (e: Exception) {
 					emptyList()
 				}
@@ -1337,7 +1344,7 @@ class PlayerActivity : ComponentActivity() {
 	private fun openChannel() {
 		val si = info ?: return
 		if (si.channelId.isEmpty()) return
-		setResult(RESULT_OK, android.content.Intent().putExtra(RESULT_CHANNEL, si.channelId).putExtra(RESULT_CHANNEL_NAME, si.author))
+		setResult(RESULT_OK, android.content.Intent().putExtra(RESULT_CHANNEL, si.channelId).putExtra(RESULT_CHANNEL_NAME, si.author.ifEmpty { details?.channel.orEmpty() }))
 		finish()
 	}
 
@@ -1444,14 +1451,14 @@ class PlayerActivity : ComponentActivity() {
 		val si = info ?: return
 		val d = details
 		val facts = listOf(
-			if (si.viewCount > 0) String.format(Locale.getDefault(), "%,d views", si.viewCount) else "",
+			viewsText(),
 			d?.date.orEmpty(),
 			d?.likeCount?.takeIf { it.isNotEmpty() }?.let { "$it likes" }.orEmpty(),
 		).filter { it.isNotBlank() }.joinToString("  •  ")
 		Menus.show(
-			this, si.title, listOf(MenuItem("OK") {}),
-			subtitle = listOf(si.author, facts).filter { it.isNotBlank() }.joinToString("\n"),
-			body = si.description.ifEmpty { "This video has no description." }.take(6000),
+			this, si.title.ifEmpty { titleView.text.toString() }, listOf(MenuItem("OK") {}),
+			subtitle = listOf(si.author.ifEmpty { d?.channel.orEmpty() }, facts).filter { it.isNotBlank() }.joinToString("\n"),
+			body = si.description.ifEmpty { d?.description.orEmpty() }.ifEmpty { "This video has no description." }.take(6000),
 			wide = true,
 		)
 	}

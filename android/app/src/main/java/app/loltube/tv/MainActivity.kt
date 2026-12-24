@@ -642,7 +642,7 @@ class MainActivity : ComponentActivity() {
 			return
 		}
 		toast("Opening ${item.channel.ifEmpty { "the channel" }}…")
-		background({ Streams.load(item.id, quick = true).channelId }) { id ->
+		background({ Streams.channelOf(item.id) }) { id ->
 			if (id.isEmpty()) toast("Couldn't find the channel") else push(ChannelPage(this, id, item.channel, null))
 		}
 	}

@@ -78,6 +78,12 @@ class StreamInfo(
 	/** When YouTube gave the addresses (nanoTime): the wait for the ads counts from here. */
 	val at: Long = System.nanoTime(),
 ) {
+	/**
+	 * True while a refusal (HTTP 403) may only mean "not yet": YouTube lets the TV app's addresses go some seconds after
+	 * its answer, when most of the ads would have been over.
+	 */
+	fun early(): Boolean = System.nanoTime() - at < (adsMs + 2_000L).coerceIn(6_000L, 17_000L) * 1_000_000L
+
 	val durationMs: Long get() = audios.firstOrNull { it.durationMs > 0 }?.durationMs ?: (lengthSec * 1000)
 
 	fun withFormats(v: List<Format>, a: List<Format>): StreamInfo =
@@ -323,6 +329,18 @@ object Streams {
 			if (info.isLive || info.videos.isEmpty() || info.audios.isEmpty()) throw IOException("another app plays it")
 			info
 		}
+	}
+
+	/** The channel of a video ("" when YouTube doesn't say). Background thread. */
+	fun channelOf(videoId: String): String {
+		if (Auth.signedIn) try {
+			Ejs.ensurePlayer(appContext)
+			val id = request(TV_SAMSUNG_AUTH, videoId).optJSONObject("videoDetails")?.optString("channelId").orEmpty()
+			if (id.isNotEmpty()) return id
+		} catch (e: Exception) {
+			// the way every video goes, then
+		}
+		return load(videoId, quick = true).channelId
 	}
 
 	/** The clients whose stream addresses carry YouTube's "n" challenge. */
