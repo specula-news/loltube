@@ -73,14 +73,24 @@ class StreamInfo(
 	val captions: List<Caption>,
 	val storyboard: String?,
 	val client: Client,
+	/** How long YouTube's own app would have shown ads first: until then the addresses may be refused. */
+	val adsMs: Long = 0L,
+	/** When YouTube gave the addresses (nanoTime). */
+	val at: Long = System.nanoTime(),
 ) {
+	/**
+	 * True while a refusal (HTTP 403) may only mean "not yet": YouTube lets the TV app's addresses go a few seconds after
+	 * it gave them, once an ad would have been over.
+	 */
+	fun early(): Boolean = System.nanoTime() - at < (adsMs + 2_000L).coerceIn(6_000L, 17_000L) * 1_000_000L
+
 	val durationMs: Long get() = audios.firstOrNull { it.durationMs > 0 }?.durationMs ?: (lengthSec * 1000)
 
 	fun withFormats(v: List<Format>, a: List<Format>): StreamInfo =
-		StreamInfo(videoId, title, author, channelId, description, lengthSec, viewCount, isLive, hlsUrl, v, a, captions, storyboard, client)
+		StreamInfo(videoId, title, author, channelId, description, lengthSec, viewCount, isLive, hlsUrl, v, a, captions, storyboard, client, adsMs, at)
 
 	fun withCaptions(c: List<Caption>): StreamInfo =
-		StreamInfo(videoId, title, author, channelId, description, lengthSec, viewCount, isLive, hlsUrl, videos, audios, c, storyboard, client)
+		StreamInfo(videoId, title, author, channelId, description, lengthSec, viewCount, isLive, hlsUrl, videos, audios, c, storyboard, client, adsMs, at)
 }
 
 /**
@@ -185,7 +195,8 @@ object Streams {
 			.put("hl", InnerTube.hl())
 			.put("gl", InnerTube.gl())
 		for ((k, v) in client.extra) c.put(k, v)
-		InnerTube.visitorData?.let { c.put("visitorData", it) }
+		val visitor = if (client.auth) InnerTube.visitorData else InnerTube.guestVisitor() ?: InnerTube.visitorData
+		visitor?.let { c.put("visitorData", it) }
 		val body = JSONObject()
 			.put("context", JSONObject().put("client", c))
 			.put("videoId", videoId)
@@ -199,7 +210,7 @@ object Streams {
 		headers["X-Youtube-Client-Name"] = client.id
 		headers["X-Youtube-Client-Version"] = client.version
 		headers["Origin"] = "https://www.youtube.com"
-		InnerTube.visitorData?.let { headers["X-Goog-Visitor-Id"] = it }
+		visitor?.let { headers["X-Goog-Visitor-Id"] = it }
 		var token: String? = null
 		if (client.auth) {
 			token = Auth.token() ?: throw IOException("not signed in")
@@ -228,7 +239,7 @@ object Streams {
 		val problems = ArrayList<String>()
 		var firstReason: String? = null
 		try {
-			InnerTube.ensureVisitor()
+			if (InnerTube.guestVisitor() == null) InnerTube.ensureVisitor()
 		} catch (e: Exception) {
 			problems.add("visitor: ${e.message}")
 		}
@@ -270,7 +281,7 @@ object Streams {
 						continue
 					}
 					info = unlock(info)
-					problems.add("${key(client)}: OK, solver ${"%.1f".format(Ejs.lastSeconds)} s")
+					problems.add("${key(client)}: OK, solver ${"%.1f".format(Ejs.lastSeconds)} s" + if (info.adsMs > 0) ", ads ${info.adsMs / 1000} s" else "")
 				} else {
 					problems.add("${key(client)}: OK")
 				}
@@ -403,7 +414,36 @@ object Streams {
 			captions,
 			storyboard,
 			client,
+			adsMs(j),
 		)
+	}
+
+	/** The ads YouTube's own app would show before the video: until each can be skipped, or its length. */
+	private fun adsMs(j: JSONObject): Long {
+		var sum = 0L
+		fun add(content: JSONObject?) {
+			val ad = content?.optJSONObject("instreamVideoAdRenderer") ?: return
+			val skip = ad.optString("skipOffsetMilliseconds").toLongOrNull()
+			val length = Regex("(?:^|&)length_seconds=(\\d+)").find(ad.optString("playerVars"))?.groupValues?.get(1)?.toLongOrNull()
+			sum += skip ?: length?.times(1000) ?: 0L
+		}
+		fun content(layout: JSONObject?): JSONObject? = layout?.optJSONObject("playerBytesAdLayoutRenderer")?.optJSONObject("renderingContent")
+		val places = j.optJSONArray("adPlacements")
+		if (places != null) for (i in 0 until places.length()) {
+			val p = places.optJSONObject(i)?.optJSONObject("adPlacementRenderer") ?: continue
+			val kind = p.optJSONObject("config")?.optJSONObject("adPlacementConfig")?.optString("kind")
+			if (kind == "AD_PLACEMENT_KIND_START") add(p.optJSONObject("renderer"))
+		}
+		val slots = j.optJSONArray("adSlots")
+		if (slots != null) for (i in 0 until slots.length()) {
+			val s = slots.optJSONObject(i)?.optJSONObject("adSlotRenderer") ?: continue
+			if (s.optJSONObject("adSlotMetadata")?.optString("triggerEvent") != "SLOT_TRIGGER_EVENT_BEFORE_CONTENT") continue
+			val c = content(s.optJSONObject("fulfillmentContent")?.optJSONObject("fulfilledLayout")) ?: continue
+			add(c)
+			val several = c.optJSONObject("playerBytesSequentialLayoutRenderer")?.optJSONArray("sequentialLayouts") ?: continue
+			for (k in 0 until several.length()) add(content(several.optJSONObject(k)))
+		}
+		return sum
 	}
 
 	private fun esc(s: String): String = s.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;").replace(">", "&gt;")

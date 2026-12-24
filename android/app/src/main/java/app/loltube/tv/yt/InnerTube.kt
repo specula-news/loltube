@@ -70,6 +70,41 @@ object InnerTube {
 		post("browse", body, auth = false)
 	}
 
+	private val guestLock = Any()
+	private var guest: String? = null
+	private var guestAt = 0L
+
+	/**
+	 * The visitor id of the apps that ask for streams without your sign-in: got once and kept, as every app does.
+	 * ([visitorData] is the signed-in TV app's and changes with its every answer. Shown by an app that isn't signed in,
+	 * YouTube refused about every other video.) Null when there is none; then it's asked for again next time.
+	 */
+	fun guestVisitor(): String? = synchronized(guestLock) {
+		val now = System.nanoTime()
+		guest?.takeIf { now - guestAt < GUEST_NS }?.let { return it }
+		val c = Streams.VISIONOS
+		val client = JSONObject().put("clientName", c.name).put("clientVersion", c.version).put("hl", hl()).put("gl", gl())
+		for ((k, v) in c.extra) client.put(k, v)
+		val headers = mapOf(
+			"User-Agent" to c.userAgent,
+			"X-Youtube-Client-Name" to c.id,
+			"X-Youtube-Client-Version" to c.version,
+			"Origin" to "https://www.youtube.com",
+		)
+		try {
+			val answer = Http.postJson("${API}visitor_id?prettyPrint=false", JSONObject().put("context", JSONObject().put("client", client)), headers, 5_000)
+			val id = if (answer.ok) answer.json().optJSONObject("responseContext")?.optString("visitorData").orEmpty() else ""
+			if (id.isEmpty()) throw IOException("YouTube answered HTTP ${answer.code}")
+			guest = id
+			guestAt = now
+		} catch (e: Exception) {
+			app.loltube.tv.Diag.log("no visitor id: ${e.message}")
+		}
+		guest
+	}
+
+	private const val GUEST_NS = 12 * 3600 * 1_000_000_000L
+
 	fun browse(browseId: String, params: String? = null): JSONObject {
 		val body = JSONObject().put("browseId", browseId)
 		if (!params.isNullOrEmpty()) body.put("params", params)

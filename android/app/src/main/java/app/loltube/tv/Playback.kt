@@ -24,11 +24,13 @@ import app.loltube.tv.yt.Relay
 import app.loltube.tv.yt.StreamInfo
 import app.loltube.tv.yt.Streams
 import java.io.ByteArrayInputStream
+import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Shared by the player and the previews: which streams to play and how to fetch them. */
 object Playback {
 	/** Fetches YouTube's stream files the way the app that asked for them would ("&range=" in the address). */
-	fun dataSourceFactory(si: StreamInfo): ResolvingDataSource.Factory {
+	fun dataSourceFactory(si: StreamInfo): DataSource.Factory {
 		val http = DefaultHttpDataSource.Factory()
 			.setUserAgent(si.client.userAgent)
 			.setConnectTimeoutMs(12_000)
@@ -52,7 +54,46 @@ object Playback {
 					.build()
 			}
 		}
-		return ResolvingDataSource.Factory(http, resolver)
+		val plain = ResolvingDataSource.Factory(http, resolver)
+		if (si.isLive) return plain
+		val told = AtomicBoolean(false)
+		return DataSource.Factory { EarlySource(plain.createDataSource(), si, told) }
+	}
+
+	/**
+	 * A video's first pieces may be refused for some seconds ([StreamInfo.early]). Asked again every third of a second, the
+	 * picture comes as soon as YouTube lets it go. (The player itself waits 1, 2 and 3 seconds between tries, and drops
+	 * the picture size it wanted.)
+	 */
+	private class EarlySource(private val plain: DataSource, private val si: StreamInfo, private val told: AtomicBoolean) : DataSource {
+		override fun open(dataSpec: DataSpec): Long {
+			var refused = 0
+			while (true) {
+				try {
+					val length = plain.open(dataSpec)
+					if (told.compareAndSet(false, true)) {
+						val s = (System.nanoTime() - si.at) / 1e9
+						Diag.log("${si.videoId}: first piece ${"%.1f".format(Locale.US, s)} s after YouTube's answer, refused $refused times")
+					}
+					return length
+				} catch (e: HttpDataSource.InvalidResponseCodeException) {
+					if (e.responseCode != 403 || !si.early()) throw e
+					plain.close()
+					refused++
+					Relay.soon()
+				}
+			}
+		}
+
+		override fun addTransferListener(transferListener: TransferListener) = plain.addTransferListener(transferListener)
+
+		override fun read(buffer: ByteArray, offset: Int, length: Int): Int = plain.read(buffer, offset, length)
+
+		override fun getUri(): Uri? = plain.uri
+
+		override fun getResponseHeaders(): Map<String, List<String>> = plain.responseHeaders
+
+		override fun close() = plain.close()
 	}
 
 	/**
