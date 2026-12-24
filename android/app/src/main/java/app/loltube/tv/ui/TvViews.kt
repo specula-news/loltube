@@ -89,6 +89,9 @@ class TvScrollView @JvmOverloads constructor(
 		if (newFocus != null && newFocus !== this && contains(newFocus)) reveal(newFocus)
 	}
 
+	/** Where the page should stand for a selected view (rows: at the top); null = as [reveal] does by itself. */
+	var place: ((View) -> Int?)? = null
+
 	init {
 		isFocusable = false
 		descendantFocusability = FOCUS_AFTER_DESCENDANTS
@@ -137,8 +140,15 @@ class TvScrollView @JvmOverloads constructor(
 		view.getDrawingRect(rect)
 		offsetDescendantRectToMyCoords(view, rect)
 		val visible = height - paddingTop - paddingBottom
-		val target = if (rect.bottom <= visible) 0 else rect.top - (visible * 0.22f).toInt()
+		val target = place?.invoke(view) ?: if (rect.bottom <= visible) 0 else rect.top - (visible * 0.22f).toInt()
 		smoothScrollTo(0, target.coerceIn(0, maxScroll()))
+	}
+
+	/** How far down the page [view]'s top is. */
+	fun topOf(view: View): Int {
+		val rect = Rect()
+		offsetDescendantRectToMyCoords(view, rect)
+		return rect.top
 	}
 
 	/** Scrolls so [view]'s top sits at [fraction] of the screen height (e.g. below a preview window). */
@@ -150,7 +160,7 @@ class TvScrollView @JvmOverloads constructor(
 		smoothScrollTo(0, (rect.top - (visible * fraction).toInt()).coerceIn(0, maxScroll()))
 	}
 
-	private fun maxScroll(): Int = maxOf(0, (getChildAt(0)?.height ?: 0) - (height - paddingTop - paddingBottom))
+	fun maxScroll(): Int = maxOf(0, (getChildAt(0)?.height ?: 0) - (height - paddingTop - paddingBottom))
 
 	private fun contains(view: View): Boolean {
 		var current: Any? = view.parent

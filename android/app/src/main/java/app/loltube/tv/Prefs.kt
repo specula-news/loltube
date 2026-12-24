@@ -226,7 +226,16 @@ class Prefs(context: Context) {
 		get() = int("pageGap", 1).coerceIn(0, 2)
 		set(v) = putInt("pageGap", v)
 
-	/** Preview box size: 0 small, 1 medium, 2 large. */
+	/** Where you locked the preview last, in thousandths of the way across and down the screen; -1 = under the row. */
+	var previewX: Int
+		get() = int("previewX", -1)
+		set(v) = putInt("previewX", v)
+
+	var previewY: Int
+		get() = int("previewY", -1)
+		set(v) = putInt("previewY", v)
+
+	/** Preview box size: 0 small, 1 medium, 2 large (as big as there is room for). */
 	var previewSize: Int
 		get() = int("previewSize", 1)
 		set(v) = putInt("previewSize", v)
@@ -307,6 +316,6 @@ class Prefs(context: Context) {
 		)
 		val STYLE_KEYS = listOf("accent", "textScale", "cardSize", "cardRadius", "ringWidth", "focusZoom", "cardText", "cardChannel", "cardInfo", "cardDuration", "rowSpacing", "hideShorts")
 		val LAYOUT_KEYS = listOf("navPosition", "navSize", "pageGap", "navLabels", "navOrder", "navHidden", "showClock", "backdrop", "backdropStrength", "startPage")
-		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "rowOrder", "hiddenRows")
+		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "previewX", "previewY", "rowOrder", "hiddenRows")
 	}
 }

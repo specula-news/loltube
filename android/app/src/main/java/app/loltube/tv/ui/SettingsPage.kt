@@ -631,7 +631,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		stepper("Banner size", "", listOf(0 to "Small", 1 to "Medium", 2 to "Large"), { prefs.bannerSize }) { v -> look { prefs.bannerSize = v } }
 		stepper("Next video in the banner", "", listOf(0 to "Only when you press ◀ ▶", 5 to "Every 5 s", 10 to "Every 10 s", 20 to "Every 20 s"), { prefs.bannerSeconds }) { prefs.bannerSeconds = it }
 		header("Previews")
-		toggle("Preview a video when its card stays selected", "Plays in a box under the row and keeps playing while you move along it. Down, then OK: full screen. Back: stop.", { prefs.previews }) {
+		toggle("Preview a video when its card stays selected", "Plays in a box under the row. Down selects it: the arrows move it, OK or Back locks it there. Then OK: full screen, Back: close.", { prefs.previews }) {
 			prefs.previews = it
 			refresh()
 		}
@@ -639,6 +639,12 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			stepper("Preview starts after", "", listOf(1, 2, 3, 4, 5, 6, 8, 10, 15).map { it to (if (it == 1) "1 second" else "$it seconds") }, { prefs.previewDelay }) { prefs.previewDelay = it }
 			toggle("Sound in previews", "", { prefs.previewSound }) { prefs.previewSound = it }
 			stepper("Preview box size", "", listOf(0 to "Small", 1 to "Medium", 2 to "Large"), { prefs.previewSize }) { prefs.previewSize = it }
+			if (prefs.previewX >= 0) action("Put the preview back under the row", "New previews open where you locked the last one") {
+				prefs.previewX = -1
+				prefs.previewY = -1
+				main.toast("Previews open under the row again")
+				refresh()
+			}
 		}
 		header("Rows")
 		action("Home rows", "Move rows up or down, hide or show them", "${HomePage.knownRows.size} rows · ${prefs.hiddenRows.size} hidden") { homeRows() }

@@ -46,6 +46,12 @@ abstract class Page(val main: MainActivity) {
 	/** A key press while the page has the selection, before normal moving. True = handled. */
 	open fun onKey(event: KeyEvent): Boolean = false
 
+	/** Moves [card]'s row up so a preview has the most room under it. Returns how far up it goes (px). */
+	open fun raise(card: View): Int = 0
+
+	/** The preview is gone: the row may stand where it likes again. */
+	open fun lower() {}
+
 	/** With the menu on the left: true when LEFT from [focus] should go to the menu. */
 	open fun atLeftEdge(focus: View): Boolean {
 		val next = focus.focusSearch(View.FOCUS_LEFT) ?: return true

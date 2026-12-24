@@ -276,8 +276,8 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 		return row to strip
 	}
 
-	/** Adds [item]'s card to a row strip. */
-	fun addTo(strip: LinearLayout, item: Item, onClick: (Item) -> Unit, onLong: (Item) -> Unit, onFocus: ((Item, View) -> Unit)? = null): View {
+	/** Adds [item]'s card to a row strip ([at]: its place there, -1 = last). */
+	fun addTo(strip: LinearLayout, item: Item, onClick: (Item) -> Unit, onLong: (Item) -> Unit, at: Int = -1, onFocus: ((Item, View) -> Unit)? = null): View {
 		val card = create()
 		bind(card, item)
 		card.setOnClickListener { onClick(item) }
@@ -288,7 +288,7 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 		Theme.zoomOnFocus(card, zoom) { has -> if (has) onFocus?.invoke(item, card) }
 		val lp = LinearLayout.LayoutParams(cardWidth, heightFor(cardWidth))
 		lp.rightMargin = Theme.dp(22)
-		strip.addView(card, lp)
+		strip.addView(card, at, lp)
 		return card
 	}
 }
@@ -343,33 +343,10 @@ class CardAdapter(
 
 	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
 		if (viewType == 1) {
-			val box = LinearLayout(parent.context).apply {
-				orientation = LinearLayout.VERTICAL
-				gravity = Gravity.CENTER
-				isFocusable = true
-				isClickable = true
-				background = Theme.states3(
-					Theme.rect(Theme.SURFACE, Theme.cardRadius, Theme.BORDER, 1),
-					Theme.rect(Theme.SURFACE, Theme.cardRadius, Theme.BORDER, 1),
-					Theme.rect(Theme.ACCENT_DIM, Theme.cardRadius, Theme.ACCENT, Theme.ringWidth),
-				)
-			}
-			box.addView(ImageView(parent.context).apply {
-				setImageResource(app.loltube.tv.R.drawable.ic_refresh)
-				imageTintList = Theme.navColors()
-				isDuplicateParentStateEnabled = true
-			}, LinearLayout.LayoutParams(Theme.dp(34), Theme.dp(34)))
-			box.addView(Theme.text(parent.context, "", 16f, Theme.TEXT, Theme.bold, lines = 2).apply {
-				setTextColor(Theme.rowColors())
-				isDuplicateParentStateEnabled = true
-				gravity = Gravity.CENTER
-				setPadding(Theme.dp(10), Theme.dp(10), Theme.dp(10), 0)
-				tag = "footer"
-			})
+			val box = refreshCard(parent.context, cards.zoom)
 			box.layoutParams = RecyclerView.LayoutParams(width, width * 9 / 16).apply {
 				setMargins(Theme.dp(11), Theme.dp(14), Theme.dp(11), Theme.dp(14))
 			}
-			Theme.zoomOnFocus(box, cards.zoom)
 			return VH(box)
 		}
 		val card = cards.create(width)

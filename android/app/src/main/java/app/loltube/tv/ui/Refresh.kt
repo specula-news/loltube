@@ -14,6 +14,35 @@ interface Refreshable {
 	fun refresh(fromEnd: Boolean)
 }
 
+/** "Refresh" as the last card of a row or a grid (its text is tagged "footer"). */
+fun refreshCard(context: Context, zoom: Float): LinearLayout {
+	val box = LinearLayout(context).apply {
+		orientation = LinearLayout.VERTICAL
+		gravity = Gravity.CENTER
+		isFocusable = true
+		isClickable = true
+		background = Theme.states3(
+			Theme.rect(Theme.SURFACE, Theme.cardRadius, Theme.BORDER, 1),
+			Theme.rect(Theme.SURFACE, Theme.cardRadius, Theme.BORDER, 1),
+			Theme.rect(Theme.ACCENT_DIM, Theme.cardRadius, Theme.ACCENT, Theme.ringWidth),
+		)
+	}
+	box.addView(ImageView(context).apply {
+		setImageResource(R.drawable.ic_refresh)
+		imageTintList = Theme.navColors()
+		isDuplicateParentStateEnabled = true
+	}, LinearLayout.LayoutParams(Theme.dp(34), Theme.dp(34)))
+	box.addView(Theme.text(context, "Refresh", 16f, Theme.TEXT, Theme.bold, lines = 2).apply {
+		setTextColor(Theme.rowColors())
+		isDuplicateParentStateEnabled = true
+		gravity = Gravity.CENTER
+		setPadding(Theme.dp(10), Theme.dp(10), Theme.dp(10), 0)
+		tag = "footer"
+	})
+	Theme.zoomOnFocus(box, zoom)
+	return box
+}
+
 /**
  * The small ↻ at the top of a page: just the icon until it's selected ("Refresh"), then "Refreshing…", then for a few
  * seconds what came of it ("Up to date", "3 new").

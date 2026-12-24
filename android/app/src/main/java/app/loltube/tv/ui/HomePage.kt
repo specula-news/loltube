@@ -1,6 +1,7 @@
 package app.loltube.tv.ui
 
 import android.graphics.Outline
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
@@ -56,41 +57,28 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 
 	private class RowInfo(val shelf: Shelf, val strip: LinearLayout, val view: View) {
 		var loading = false
+		/** The last card, "Refresh". */
+		var refresh: View? = null
 	}
 
 	private val rowInfos = ArrayList<RowInfo>()
 
-	/** The small ↻ at the top right (over the header, which pages rebuild; the ↻ stays) and "Refresh" after the rows. */
+	/** Every row ends with a "Refresh" card. */
 	protected open val refreshable: Boolean get() = true
-	private val refreshChip = RefreshChip(main) { refresh(false) }
-	private val headerWrap = FrameLayout(main).apply {
-		clipChildren = false
-		clipToPadding = false
-	}
-	private val endBox = LinearLayout(main).apply {
-		orientation = LinearLayout.HORIZONTAL
-		gravity = Gravity.CENTER_VERTICAL
-		clipChildren = false
-		clipToPadding = false
-		setPadding(Theme.dp(8), Theme.dp(18), 0, 0)
-		visibility = View.GONE
-	}
+	private var refreshing = false
+	/** Holds the selection for the moment the rows are swapped (else it could land on the menu, which switches page). */
+	private val holder = View(main)
+	/** The row a preview plays under: it stays at the top meanwhile. */
+	private var raised: View? = null
 	private var lastWork: (() -> Feed)? = null
 	private var lastOrder = false
 	private var loadGen = 0
 
 	init {
-		headerWrap.addView(header, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-		if (refreshable) {
-			headerWrap.addView(refreshChip.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
-				topMargin = Theme.dp(10)
-				rightMargin = Theme.dp(40)
-			})
-			endBox.addView(pill(main, "Refresh", R.drawable.ic_refresh) { refresh(true) })
-		}
-		column.addView(headerWrap, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		column.addView(header, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		column.addView(rows, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-		column.addView(endBox, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		frame.addView(holder, FrameLayout.LayoutParams(1, 1))
+		scroll.place = { v -> rowOf(v)?.let { placeFor(it, v) } }
 		scroll.addView(column, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		scroll.clipChildren = false
 		frame.addView(scroll, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
@@ -114,6 +102,37 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	protected fun setHeader(v: View?) {
 		header.removeAllViews()
 		if (v != null) header.addView(v, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		column.setPadding(column.paddingLeft, topPad(), column.paddingRight, column.paddingBottom)
+	}
+
+	/** Space over the page: without a header the rows start right under the menu, so a preview has more room below. */
+	private fun topPad(): Int = Theme.dp(main.pageTopDp(if (header.childCount == 0) 8 else 26))
+
+	private fun rowOf(v: View): RowInfo? {
+		val strip = v.parent as? LinearLayout ?: return null
+		return rowInfos.firstOrNull { it.strip === strip }
+	}
+
+	/** Where the page stands with [v] in [row] selected: the row at the top, or the whole page when a header fits too. */
+	private fun placeFor(row: RowInfo, v: View): Int {
+		val fits = scroll.topOf(v) + v.height <= scroll.height - scroll.paddingTop - scroll.paddingBottom
+		if (header.childCount > 0 && fits && row.view !== raised) return 0
+		return topPlace(row.view)
+	}
+
+	private fun topPlace(row: View): Int = (scroll.topOf(row) + row.paddingTop - Theme.dp(main.pageTopDp(8) + FIRST_ROW_DP)).coerceIn(0, scroll.maxScroll())
+
+	override fun raise(card: View): Int {
+		val row = rowOf(card) ?: return 0
+		raised = row.view
+		val to = topPlace(row.view)
+		val by = to - scroll.scrollY
+		if (by != 0) scroll.smoothScrollTo(0, to)
+		return by
+	}
+
+	override fun lower() {
+		raised = null
 	}
 
 	/** The first thing to select in the header (Home's Play button), if any. */
@@ -127,7 +146,7 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	}
 
 	override fun onHide() {
-		main.preview.stop()
+		main.preview.leave()
 	}
 
 	/** LEFT / RIGHT at the start or end of a row stay in it (also while more cards are loading). */
@@ -162,7 +181,6 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		onShelves(shelves)
 		for (s in shelves) addRow(s)
 		if (rowInfos.isNotEmpty()) state.hide()
-		endBox.visibility = if (refreshable && rowInfos.isNotEmpty()) View.VISIBLE else View.GONE
 	}
 
 	/** Called with the rows before they are shown (Home picks its banner from them). */
@@ -193,16 +211,34 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		val (row, strip) = main.cards.row(shelf.title)
 		val info = RowInfo(shelf, strip, row)
 		rowInfos.add(info)
+		if (rowInfos.size == 1 && header.childCount == 0) row.setPadding(0, Theme.dp(FIRST_ROW_DP), 0, 0)
 		rows.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		for (item in shelf.items) addCard(info, item)
+		if (refreshable) addRefresh(info)
+	}
+
+	/** The last card of a row: loads the page again and goes to the row's first card. */
+	private fun addRefresh(info: RowInfo) {
+		val side = main.cards.cardWidth * 9 / 16
+		val card = refreshCard(main, main.cards.zoom)
+		card.setOnClickListener { refresh(info) }
+		info.strip.addView(card, LinearLayout.LayoutParams(side, side))
+		info.refresh = card
+		if (refreshing) label(info, true)
+	}
+
+	private fun label(info: RowInfo, busy: Boolean) {
+		info.refresh?.findViewWithTag<TextView>("footer")?.text = if (busy) "Refreshing…" else "Refresh"
 	}
 
 	private fun addCard(info: RowInfo, item: Item) {
-		main.cards.addTo(strip = info.strip, item = item, onClick = { main.open(it) }, onLong = { main.itemMenu(it, rowExtras(info.shelf)) }) { focused, card ->
+		val menu = { rowExtras(info.shelf) + if (refreshable) listOf(MenuItem("Refresh", "Also at the end of the row", icon = R.drawable.ic_refresh) { refresh(info) }) else emptyList() }
+		val at = info.refresh?.let { info.strip.indexOfChild(it) } ?: -1
+		main.cards.addTo(strip = info.strip, item = item, onClick = { main.open(it) }, onLong = { main.itemMenu(it, menu()) }, at = at) { focused, card ->
 			main.setBackdrop(focused)
 			main.preview.cardFocused(focused, card, info)
 			val index = info.strip.indexOfChild(card)
-			if (index >= info.strip.childCount - 4) moreInRow(info)
+			if (index >= info.strip.childCount - 5) moreInRow(info)
 			val rowIndex = rowInfos.indexOf(info)
 			if (rowIndex >= rowInfos.size - 2) moreRows()
 		}
@@ -221,6 +257,8 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 			info.shelf.items.addAll(items)
 			for (i in items) addCard(info, i)
 			info.shelf.continuation = feed.anyContinuation()
+			// On "Refresh" already: it moved further right with the new cards, and stays in view.
+			info.refresh?.let { r -> if (r.isFocused) r.post { r.requestRectangleOnScreen(Rect(0, 0, r.width, r.height)) } }
 		}
 	}
 
@@ -248,7 +286,7 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		state.loading()
 		rows.removeAllViews()
 		rowInfos.clear()
-		endBox.visibility = View.GONE
+		refreshing = false
 		main.background(work, fail = { e ->
 			if (gen != loadGen) return@background
 			Diag.log("$pageName failed: ${e.message}")
@@ -274,49 +312,70 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	/** Just before a refresh swaps the rows (Home stops its banner's timer). */
 	protected open fun beforeRefresh() {}
 
+	override fun refresh(fromEnd: Boolean) = refresh(main.currentFocus?.let { rowOf(it) })
+
 	/**
-	 * Loads the rows again from YouTube while the old ones stay on screen, then swaps them. The selection waits on the
-	 * ↻ at the top meanwhile (a card that goes away could hand it to the menu, which would switch page); from the end,
-	 * or when it was on a card, it goes back to the top afterwards. "N new" counts the first row's new videos (Home:
-	 * Recently uploaded).
+	 * Loads the rows again from YouTube while the old ones stay on screen, then swaps them and goes to the start of the
+	 * row it was asked from ([from]; the top of the page when that row is gone, or from anywhere else). A note says how
+	 * many of that row's videos are new.
 	 */
-	override fun refresh(fromEnd: Boolean) {
-		if (!refreshable || refreshChip.isBusy) return
+	private fun refresh(from: RowInfo?) {
+		if (!refreshable || refreshing) return
 		val work = lastWork
 		if (work == null || !loaded || rowInfos.isEmpty()) {
 			onShow2()
 			return
 		}
-		val wasInRows = fromEnd || (isFocusInside() && main.currentFocus !== refreshChip.view)
-		if (wasInRows) {
-			refreshChip.view.requestFocus()
-			scroll.scrollTo(0, 0)
-		}
-		refreshChip.busy()
-		val before = rowInfos.firstOrNull()?.shelf?.items?.mapTo(HashSet()) { it.id } ?: HashSet()
+		refreshing = true
+		rowInfos.forEach { label(it, true) }
+		val title = from?.shelf?.title
+		// (Two rows can have the same name, like Shorts.)
+		val nth = rowInfos.filter { it.shelf.title == title }.indexOf(from)
+		fun again(): RowInfo? = rowInfos.filter { it.shelf.title == title }.let { it.getOrNull(nth) ?: it.firstOrNull() }
+		val before = (from ?: rowInfos.first()).shelf.items.mapTo(HashSet()) { it.id }
 		val order = lastOrder
 		val gen = ++loadGen
+		fun done(note: String) {
+			refreshing = false
+			rowInfos.forEach { label(it, false) }
+			main.toast(note)
+		}
 		main.background(work, fail = { e ->
 			if (gen != loadGen) return@background
-			refreshChip.done("Couldn't refresh")
 			Diag.log("$pageName refresh failed: ${e.message}")
+			done("Couldn't refresh")
 		}) { feed ->
 			if (gen != loadGen) return@background
 			if (feed.items().isEmpty()) {
-				refreshChip.done("Nothing new")
+				done("Nothing new")
 				return@background
 			}
-			if (isFocusInside() && main.currentFocus !== refreshChip.view) refreshChip.view.requestFocus()
+			val inside = isFocusInside()
+			if (inside) {
+				holder.isFocusable = true // (only now: nobody should ever stop on it)
+				holder.requestFocus()
+			}
 			beforeRefresh()
 			onFeed(feed)
 			show(feed, order)
-			val fresh = rowInfos.firstOrNull()?.shelf?.items?.count { it.id !in before } ?: 0
-			refreshChip.done(RefreshChip.result(fresh))
-			Diag.log("$pageName refreshed: $fresh new in the first row, ${rowInfos.size} rows")
-			if (wasInRows && main.page === this) scroll.post {
-				scroll.scrollTo(0, 0)
-				if (!focusFirst()) scroll.postDelayed({ focusFirst() }, 120)
+			val row = if (from == null) null else again()
+			val fresh = (row ?: rowInfos.firstOrNull())?.shelf?.items?.count { it.id !in before } ?: 0
+			done(RefreshChip.result(fresh))
+			Diag.log("$pageName refreshed: $fresh new in ${row?.shelf?.title ?: "the first row"}, ${rowInfos.size} rows")
+			if (inside && main.page === this) toStart(row, 5)
+		}
+	}
+
+	/** Selects the first card of [row] (the page's first when null). The new rows aren't laid out yet at once. */
+	private fun toStart(row: RowInfo?, tries: Int) {
+		rows.post {
+			val done = main.page !== this || main.currentFocus !== holder || row?.strip?.getChildAt(0)?.requestFocus() == true || focusFirst()
+			if (!done && tries > 0) {
+				rows.postDelayed({ toStart(row, tries - 1) }, 60)
+				return@post
 			}
+			if (!done) main.focusNav()
+			holder.isFocusable = false
 		}
 	}
 
@@ -331,6 +390,11 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 
 	/** Loads again (the "Try again" button). */
 	protected open fun onShow2() {}
+
+	private companion object {
+		/** Space over the first row's name when it is the first thing on the page. */
+		const val FIRST_ROW_DP = 4
+	}
 }
 
 /** YouTube's recommendations for you: Lolflix's banner on top, then the rows. */

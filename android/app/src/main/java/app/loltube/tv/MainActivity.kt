@@ -83,10 +83,14 @@ class MainActivity : ComponentActivity() {
 
 	val page: Page? get() = stack.lastOrNull()
 
+	/** The menu entry Android itself put the selection on when a page went away under it: nobody chose it. */
+	private var strayed: View? = null
+
 	private val focusListener = ViewTreeObserver.OnGlobalFocusChangeListener { _, now ->
 		if (now == null) return@OnGlobalFocusChangeListener
+		if (now !== strayed) strayed = null
 		if (isIn(now, content)) page?.lastFocus = now
-		if (!preview.isBox(now) && !isIn(now, content)) preview.stop()
+		if (!preview.isBox(now) && !isIn(now, content)) preview.leave()
 	}
 
 	/** Taken away again in onDestroy: what stays on a list like this keeps the whole old screen in memory. */
@@ -405,7 +409,7 @@ class MainActivity : ComponentActivity() {
 
 	fun selectNav(id: String, focusPage: Boolean) {
 		val nav = navs.firstOrNull { it.id == id } ?: return
-		preview.stop()
+		preview.leave()
 		val previous = selectedNav
 		selectedNav = nav
 		previous?.let { tintNav(it) }
@@ -425,9 +429,10 @@ class MainActivity : ComponentActivity() {
 
 	/** Opens a page over the current one (a channel, a playlist); BACK closes it. */
 	fun push(p: Page) {
-		preview.stop()
+		preview.leave()
 		if (p is SignInPage) setBackdrop(null)
 		page?.let { it.view.visibility = View.GONE }
+		strayed = currentFocus?.takeIf { isIn(it, bar) }
 		stack.add(p)
 		content.addView(p.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
 		p.onShow()
@@ -445,7 +450,8 @@ class MainActivity : ComponentActivity() {
 		under.view.post { if (!under.restoreFocus()) selectedNav?.view?.requestFocus() }
 	}
 
-	fun barHasFocus(): Boolean = bar.hasFocus()
+	/** The menu has the selection, and you put it there. */
+	fun barHasFocus(): Boolean = bar.hasFocus() && currentFocus !== strayed
 
 	fun focusNav() {
 		selectedNav?.view?.requestFocus()

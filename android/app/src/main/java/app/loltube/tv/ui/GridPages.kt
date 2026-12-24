@@ -81,7 +81,7 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 			main.setBackdrop(item)
 			val position = grid.getChildAdapterPosition(card)
 			if (previews) main.preview.cardFocused(item, card, "grid:$pageName:${if (position >= 0) position / spanCount else -1}")
-			else main.preview.stop()
+			else main.preview.leave()
 		}
 		grid.layoutManager = GridLayoutManager(main, span)
 		grid.adapter = adapter
@@ -161,7 +161,7 @@ open class GridPage(main: MainActivity, protected val pageName: String, leftOffs
 	}
 
 	override fun onHide() {
-		main.preview.stop()
+		main.preview.leave()
 	}
 
 	protected open fun onCardFocus(item: Item) {}
