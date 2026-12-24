@@ -235,6 +235,11 @@ class Prefs(context: Context) {
 		get() = int("previewY", -1)
 		set(v) = putInt("previewY", v)
 
+	/** How wide you made the preview, in thousandths of the screen; -1 = as big as there is room for. */
+	var previewWidth: Int
+		get() = int("previewWidth", -1)
+		set(v) = putInt("previewWidth", v)
+
 	/** Preview box size: 0 small, 1 medium, 2 large (as big as there is room for). */
 	var previewSize: Int
 		get() = int("previewSize", 1)
@@ -316,6 +321,6 @@ class Prefs(context: Context) {
 		)
 		val STYLE_KEYS = listOf("accent", "textScale", "cardSize", "cardRadius", "ringWidth", "focusZoom", "cardText", "cardChannel", "cardInfo", "cardDuration", "rowSpacing", "hideShorts")
 		val LAYOUT_KEYS = listOf("navPosition", "navSize", "pageGap", "navLabels", "navOrder", "navHidden", "showClock", "backdrop", "backdropStrength", "startPage")
-		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "previewX", "previewY", "rowOrder", "hiddenRows")
+		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "previewX", "previewY", "previewWidth", "rowOrder", "hiddenRows")
 	}
 }
