@@ -60,12 +60,6 @@ class Relay(val first: StreamInfo, private val said: (String) -> Unit = {}, priv
 	/** YouTube refused [tried]: the other way, or null when there is none. */
 	fun other(url: String, tried: Way): Way? {
 		if (tried.second) {
-			// Just got, and YouTube lets it go in a moment: the first way meanwhile, else a short wait.
-			if (!secondOver && second?.early() == true) {
-				if (!firstOver) return Way(url, first.client, false)
-				soon()
-				return viaSecond(url)
-			}
 			if (!secondOver) {
 				secondOver = true
 				said("the second way was refused too")
@@ -101,18 +95,6 @@ class Relay(val first: StreamInfo, private val said: (String) -> Unit = {}, priv
 	}
 
 	companion object {
-		private const val SOON_MS = 300L
-
-		/** A moment before an address that YouTube doesn't let go yet is tried again ([StreamInfo.early]). */
-		fun soon() {
-			try {
-				Thread.sleep(SOON_MS)
-			} catch (e: InterruptedException) {
-				Thread.currentThread().interrupt()
-				throw InterruptedIOException("stopped")
-			}
-		}
-
 		/** (Below the player's own patience, 25 s, after which it asks for new streams.) */
 		private const val WAIT_S = 20L
 
@@ -143,7 +125,8 @@ class Relay(val first: StreamInfo, private val said: (String) -> Unit = {}, priv
 
 /**
  * The streams of the video you are about to watch, asked for as soon as you press OK: the player's window takes a
- * moment to come up, and by then the answer is often there. Also keeps what a preview just asked for.
+ * moment to come up, and by then the answer is often there. Also keeps what a preview just asked for, and what
+ * [Streams.lookedAt] got for the cards you rested on.
  */
 object Ahead {
 	private class Entry(val task: FutureTask<StreamInfo>, val at: Long)
@@ -156,7 +139,7 @@ object Ahead {
 	private fun keep(id: String, task: FutureTask<StreamInfo>) {
 		entries.remove(id)
 		entries[id] = Entry(task, System.nanoTime())
-		while (entries.size > 3) entries.remove(entries.keys.first())
+		while (entries.size > 5) entries.remove(entries.keys.first())
 	}
 
 	fun start(id: String, ask: () -> StreamInfo) {

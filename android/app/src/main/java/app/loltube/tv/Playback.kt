@@ -24,13 +24,67 @@ import app.loltube.tv.yt.Relay
 import app.loltube.tv.yt.StreamInfo
 import app.loltube.tv.yt.Streams
 import java.io.ByteArrayInputStream
-import java.util.Locale
-import java.util.concurrent.atomic.AtomicBoolean
 
 /** Shared by the player and the previews: which streams to play and how to fetch them. */
 object Playback {
+	/** One of a video's first pieces: when it was asked for, when its first and last bytes came. */
+	private class Piece(val file: String, val asked: Long) {
+		@Volatile var first = 0L
+		@Volatile var last = 0L
+		@Volatile var bytes = 0
+	}
+
+	private val pieces: MutableList<Piece> = java.util.Collections.synchronizedList(ArrayList<Piece>())
+	@Volatile private var piecesFrom = 0L
+
+	/** A video starts: its first pieces are timed from now on, for [firstPieces]. */
+	fun timePieces() {
+		pieces.clear()
+		piecesFrom = System.nanoTime()
+	}
+
+	/** What a video's start waited for, for the report: "248 at 0.1 s: first byte 2.4 s, 310 kB in 0.2 s". */
+	fun firstPieces(): String {
+		fun s(ns: Long): String = String.format(java.util.Locale.US, "%.1f s", ns / 1e9)
+		return synchronized(pieces) { pieces.toList() }.joinToString("; ") {
+			"${it.file} at ${s(it.asked - piecesFrom)}: " +
+				if (it.first == 0L) "nothing yet" else "first byte ${s(it.first - it.asked)}, ${it.bytes / 1000} kB in ${s(it.last - it.first)}"
+		}
+	}
+
+	/** Times the first pieces that go through [plain]. */
+	private class TimedSource(private val plain: DataSource) : DataSource {
+		private var piece: Piece? = null
+
+		override fun open(dataSpec: DataSpec): Long {
+			val p = Piece(Relay.param(dataSpec.uri.toString(), "itag") ?: "text", System.nanoTime())
+			piece = p.takeIf { pieces.size < 8 && pieces.add(it) }
+			return plain.open(dataSpec)
+		}
+
+		override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+			val n = plain.read(buffer, offset, length)
+			val p = piece
+			if (p != null && n > 0) {
+				val now = System.nanoTime()
+				if (p.first == 0L) p.first = now
+				p.last = now
+				p.bytes += n
+			}
+			return n
+		}
+
+		override fun addTransferListener(transferListener: TransferListener) = plain.addTransferListener(transferListener)
+
+		override fun getUri(): Uri? = plain.uri
+
+		override fun getResponseHeaders(): Map<String, List<String>> = plain.responseHeaders
+
+		override fun close() = plain.close()
+	}
+
 	/** Fetches YouTube's stream files the way the app that asked for them would ("&range=" in the address). */
-	fun dataSourceFactory(si: StreamInfo): DataSource.Factory {
+	fun dataSourceFactory(si: StreamInfo): ResolvingDataSource.Factory {
 		val http = DefaultHttpDataSource.Factory()
 			.setUserAgent(si.client.userAgent)
 			.setConnectTimeoutMs(12_000)
@@ -54,46 +108,7 @@ object Playback {
 					.build()
 			}
 		}
-		val plain = ResolvingDataSource.Factory(http, resolver)
-		if (si.isLive) return plain
-		val told = AtomicBoolean(false)
-		return DataSource.Factory { EarlySource(plain.createDataSource(), si, told) }
-	}
-
-	/**
-	 * A video's first pieces may be refused for some seconds ([StreamInfo.early]). Asked again every third of a second, the
-	 * picture comes as soon as YouTube lets it go. (The player itself waits 1, 2 and 3 seconds between tries, and drops
-	 * the picture size it wanted.)
-	 */
-	private class EarlySource(private val plain: DataSource, private val si: StreamInfo, private val told: AtomicBoolean) : DataSource {
-		override fun open(dataSpec: DataSpec): Long {
-			var refused = 0
-			while (true) {
-				try {
-					val length = plain.open(dataSpec)
-					if (told.compareAndSet(false, true)) {
-						val s = (System.nanoTime() - si.at) / 1e9
-						Diag.log("${si.videoId}: first piece ${"%.1f".format(Locale.US, s)} s after YouTube's answer, refused $refused times")
-					}
-					return length
-				} catch (e: HttpDataSource.InvalidResponseCodeException) {
-					if (e.responseCode != 403 || !si.early()) throw e
-					plain.close()
-					refused++
-					Relay.soon()
-				}
-			}
-		}
-
-		override fun addTransferListener(transferListener: TransferListener) = plain.addTransferListener(transferListener)
-
-		override fun read(buffer: ByteArray, offset: Int, length: Int): Int = plain.read(buffer, offset, length)
-
-		override fun getUri(): Uri? = plain.uri
-
-		override fun getResponseHeaders(): Map<String, List<String>> = plain.responseHeaders
-
-		override fun close() = plain.close()
+		return ResolvingDataSource.Factory(http, resolver)
 	}
 
 	/**
@@ -245,7 +260,8 @@ object Playback {
 
 	/** DASH for videos (with [extraSets] added to the period, e.g. subtitles), HLS for live videos. */
 	fun source(si: StreamInfo, videos: List<Format>, audio: Format?, extraSets: String = "", relay: Relay? = null): MediaSource {
-		val factory: DataSource.Factory = if (relay != null && !si.isLive) DataSource.Factory { RelaySource(relay) } else dataSourceFactory(si)
+		val plain: DataSource.Factory = if (relay != null && !si.isLive) DataSource.Factory { RelaySource(relay) } else dataSourceFactory(si)
+		val factory = DataSource.Factory { TimedSource(plain.createDataSource()) }
 		val hls = si.hlsUrl
 		if (si.isLive && hls != null) return HlsMediaSource.Factory(factory).createMediaSource(MediaItem.fromUri(hls))
 		val sound = audio ?: throw IllegalStateException("This video has no sound stream")

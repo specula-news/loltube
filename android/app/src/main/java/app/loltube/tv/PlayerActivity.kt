@@ -608,6 +608,7 @@ class PlayerActivity : ComponentActivity() {
 		bufferingSince = 0L
 		applyTrackParameters()
 		p.setMediaSource(source, startMs)
+		Playback.timePieces()
 		p.prepare()
 		// A stream that arrived after you left (a slow answer, a switch to another client) never starts playing.
 		p.playWhenReady = !away && !isFinishing
@@ -837,7 +838,7 @@ class PlayerActivity : ComponentActivity() {
 		val now = android.os.SystemClock.elapsedRealtime()
 		fun s(ms: Long): String = String.format(Locale.US, "%.1f", ms / 1000.0)
 		val total = now - o.pressed
-		Diag.log("opened ${o.id} in ${s(total)} s: streams ${s(o.streams - o.pressed)}, picture ${s(now - o.streams)}")
+		Diag.log("opened ${o.id} in ${s(total)} s: streams ${s(o.streams - o.pressed)}, picture ${s(now - o.streams)} | ${chosenVideos.maxOfOrNull { it.height } ?: 0}p | ${Playback.firstPieces()}")
 		val all = synchronized(openings) {
 			openings.add(total)
 			openings.toList()

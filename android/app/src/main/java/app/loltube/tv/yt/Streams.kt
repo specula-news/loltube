@@ -73,17 +73,11 @@ class StreamInfo(
 	val captions: List<Caption>,
 	val storyboard: String?,
 	val client: Client,
-	/** How long YouTube's own app would have shown ads first: until then the addresses may be refused. */
+	/** How long YouTube's own app would have shown ads first. YouTube holds the video back for most of that time. */
 	val adsMs: Long = 0L,
-	/** When YouTube gave the addresses (nanoTime). */
+	/** When YouTube gave the addresses (nanoTime): the wait for the ads counts from here. */
 	val at: Long = System.nanoTime(),
 ) {
-	/**
-	 * True while a refusal (HTTP 403) may only mean "not yet": YouTube lets the TV app's addresses go a few seconds after
-	 * it gave them, once an ad would have been over.
-	 */
-	fun early(): Boolean = System.nanoTime() - at < (adsMs + 2_000L).coerceIn(6_000L, 17_000L) * 1_000_000L
-
 	val durationMs: Long get() = audios.firstOrNull { it.durationMs > 0 }?.durationMs ?: (lengthSec * 1000)
 
 	fun withFormats(v: List<Format>, a: List<Format>): StreamInfo =
@@ -195,8 +189,7 @@ object Streams {
 			.put("hl", InnerTube.hl())
 			.put("gl", InnerTube.gl())
 		for ((k, v) in client.extra) c.put(k, v)
-		val visitor = if (client.auth) InnerTube.visitorData else InnerTube.guestVisitor() ?: InnerTube.visitorData
-		visitor?.let { c.put("visitorData", it) }
+		InnerTube.visitorData?.let { c.put("visitorData", it) }
 		val body = JSONObject()
 			.put("context", JSONObject().put("client", c))
 			.put("videoId", videoId)
@@ -210,7 +203,7 @@ object Streams {
 		headers["X-Youtube-Client-Name"] = client.id
 		headers["X-Youtube-Client-Version"] = client.version
 		headers["Origin"] = "https://www.youtube.com"
-		visitor?.let { headers["X-Goog-Visitor-Id"] = it }
+		InnerTube.visitorData?.let { headers["X-Goog-Visitor-Id"] = it }
 		var token: String? = null
 		if (client.auth) {
 			token = Auth.token() ?: throw IOException("not signed in")
@@ -239,7 +232,7 @@ object Streams {
 		val problems = ArrayList<String>()
 		var firstReason: String? = null
 		try {
-			if (InnerTube.guestVisitor() == null) InnerTube.ensureVisitor()
+			InnerTube.ensureVisitor()
 		} catch (e: Exception) {
 			problems.add("visitor: ${e.message}")
 		}
@@ -257,6 +250,15 @@ object Streams {
 				continue
 			}
 			try {
+				if (client === TV_SAMSUNG_AUTH) {
+					val early = Ahead.take(cardKey(videoId)) // asked for while you were looking at its card
+					if (early != null) {
+						val info = unlock(early)
+						problems.add("${key(client)}: OK, asked ${(System.nanoTime() - early.at) / 1_000_000_000} s before, solver ${"%.1f".format(Ejs.lastSeconds)} s, ads ${early.adsMs / 1000} s")
+						lastProblems = problems.joinToString("; ")
+						return info
+					}
+				}
 				if (solver) Ejs.ensurePlayer(appContext)
 				var j = request(client, videoId)
 				var ps = j.optJSONObject("playabilityStatus")
@@ -281,7 +283,7 @@ object Streams {
 						continue
 					}
 					info = unlock(info)
-					problems.add("${key(client)}: OK, solver ${"%.1f".format(Ejs.lastSeconds)} s" + if (info.adsMs > 0) ", ads ${info.adsMs / 1000} s" else "")
+					problems.add("${key(client)}: OK, solver ${"%.1f".format(Ejs.lastSeconds)} s, ads ${info.adsMs / 1000} s")
 				} else {
 					problems.add("${key(client)}: OK")
 				}
@@ -301,6 +303,26 @@ object Streams {
 		}
 		lastProblems = problems.joinToString("; ")
 		throw IOException(firstReason ?: ("YouTube's streams didn't work: " + problems.joinToString("; ").take(300)))
+	}
+
+	private fun cardKey(videoId: String): String = "card:$videoId"
+
+	/**
+	 * The selection rests on a video's card: your signed-in TV app's answer is got already. YouTube holds that app's videos
+	 * back for some seconds from its answer on (for the ads it would have shown), so what passes now isn't waited for after
+	 * OK. Only the answer: its challenges are solved when it's used ([load]), as the solver takes too much memory for this.
+	 */
+	fun lookedAt(videoId: String) {
+		if (!Auth.signedIn || videoId.isEmpty() || System.currentTimeMillis() - Ejs.failedAt < 120_000L) return
+		Ahead.start(cardKey(videoId)) {
+			Ejs.ensurePlayer(appContext)
+			val j = request(TV_SAMSUNG_AUTH, videoId)
+			val status = j.optJSONObject("playabilityStatus")?.optString("status").orEmpty()
+			if (status != "OK") throw IOException(status) // (asked again after OK, and then the reason counts)
+			val info = parse(j, videoId, TV_SAMSUNG_AUTH)
+			if (info.isLive || info.videos.isEmpty() || info.audios.isEmpty()) throw IOException("another app plays it")
+			info
+		}
 	}
 
 	/** The clients whose stream addresses carry YouTube's "n" challenge. */

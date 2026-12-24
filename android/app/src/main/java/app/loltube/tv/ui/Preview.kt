@@ -33,6 +33,8 @@ import kotlinx.coroutines.withContext
 class Preview(private val main: MainActivity) {
 	private val handler = Handler(Looper.getMainLooper())
 	private var pending: Runnable? = null
+	private var looking: Runnable? = null
+	private var keyAt = 0L
 	private var job: Job? = null
 	private var player: ExoPlayer? = null
 	private var box: LinearLayout? = null
@@ -50,6 +52,17 @@ class Preview(private val main: MainActivity) {
 	 * [banner]: the banner the box goes into instead of next to the card.
 	 */
 	fun cardFocused(item: Item, card: View, rowKey: Any, banner: View? = null) {
+		looking?.let { handler.removeCallbacks(it) }
+		looking = null
+		if (item.isVideo) {
+			val r = Runnable {
+				// (Moved by you: Home's banner goes on by itself, all day if the TV is left there.)
+				val moved = android.os.SystemClock.uptimeMillis() - keyAt < 2_000
+				if (moved && (card.hasFocus() || card.isFocused) && onScreen()) Streams.lookedAt(item.id)
+			}
+			looking = r
+			handler.postDelayed(r, LOOK_MS)
+		}
 		if (box != null && rowKey == row) {
 			this.card = card
 			return
@@ -59,6 +72,11 @@ class Preview(private val main: MainActivity) {
 		val r = Runnable { if ((card.hasFocus() || card.isFocused) && onScreen()) open(item, card, rowKey, banner) }
 		pending = r
 		handler.postDelayed(r, main.prefs.previewDelay.coerceIn(1, 30) * 1000L)
+	}
+
+	private companion object {
+		/** Resting on a card this long counts as looking at it (running past it doesn't). */
+		const val LOOK_MS = 500L
 	}
 
 	/** Only while LolTube is on screen (resumed): a preview never plays behind the player or after you left. */
@@ -90,6 +108,7 @@ class Preview(private val main: MainActivity) {
 
 	/** Keys for the box; true = handled. */
 	fun onKey(event: KeyEvent): Boolean {
+		if (event.action == KeyEvent.ACTION_DOWN) keyAt = event.eventTime
 		val b = box ?: return false
 		if (event.action != KeyEvent.ACTION_DOWN) return false
 		val focus = main.currentFocus

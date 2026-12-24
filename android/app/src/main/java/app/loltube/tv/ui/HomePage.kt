@@ -612,7 +612,6 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		}
 		val rows = "home rows${if (homeTv) "" else " (FEwhat_to_watch)"} ($pages page${if (pages == 1) "" else "s"}): ${feed.shelves.joinToString(" | ") { "${it.title.ifBlank { "(no title)" }} ${it.items.size}" }}"
 		Diag.log(rows)
-		Thread({ app.loltube.tv.yt.InnerTube.guestVisitor() }, "visitor").start() // ready before the first video
 		main.quietReport("home-rows", rows)        // once per run: which rows YouTube sent (titles and counts only)
 		return feed
 	}

@@ -595,7 +595,9 @@ class MainActivity : ComponentActivity() {
 	}
 
 	fun play(videoId: String, title: String = "", playlistId: String? = null, progress: Int = 0, startMs: Long = 0L) {
-		app.loltube.tv.yt.Ahead.start(videoId) { Streams.load(videoId, quick = true) } // on its way while the player's window comes up
+		// Both ways on their way while the player's window comes up: the signed-in one takes seconds, and is needed either way.
+		Streams.lookedAt(videoId)
+		app.loltube.tv.yt.Ahead.start(videoId) { Streams.load(videoId, quick = true) }
 		preview.stop()
 		val i = Intent(this, PlayerActivity::class.java)
 			.putExtra(PlayerActivity.EXTRA_PRESSED, android.os.SystemClock.elapsedRealtime())
