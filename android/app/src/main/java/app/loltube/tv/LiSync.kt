@@ -143,17 +143,14 @@ object LiSync {
 		return (named?.takeIf { it.isNotBlank() } ?: "${Build.MANUFACTURER} ${Build.MODEL}").trim().take(60)
 	}
 
-	// ── Hello: which version runs on this TV (Li'Server's Projects page shows it) ──
-	@Volatile private var helloSent = false
+	// ── Hello: which version runs on this TV, and whether it is open (Li'Server's Projects and Activity pages) ──
 
 	/**
-	 * Tells your Li'Server, once per app run, that Loltube runs here and which version: app, version, a random id
+	 * Tells your Li'Server that Loltube is [open] here (or just closed) and which version: app, version, a random id
 	 * for this installation (made once, kept on this TV only), the TV's make and model and Android version. No sign-in
 	 * and nothing personal. Every failure (no address, an older Li'Server, no network) is ignored. Off the main thread.
 	 */
-	fun hello() {
-		if (helloSent) return
-		helloSent = true
+	fun hello(open: Boolean) {
 		try {
 			val install = sp.getString("install", null)?.takeIf { it.isNotEmpty() }
 				?: java.util.UUID.randomUUID().toString().also { sp.edit().putString("install", it).apply() }
@@ -163,6 +160,7 @@ object LiSync {
 				.put("install", install)
 				.put("device", "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(60))
 				.put("android", Build.VERSION.RELEASE)
+				.put("open", open)
 			request("POST", "/api/apps/hello", body, withSession = false)
 		} catch (e: Exception) {
 			// an older Li'Server (404) or none reachable: nothing to do

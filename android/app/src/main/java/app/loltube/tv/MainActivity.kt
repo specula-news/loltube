@@ -150,8 +150,6 @@ class MainActivity : ComponentActivity() {
 				LiSync.startupSync()
 			}, fail = {}) {}
 		}, 2500)
-		// Li'Server's Projects page: which version runs on this TV (once, ~10 s after start).
-		root.postDelayed({ background({ LiSync.hello() }, fail = {}) {} }, 10_000)
 		Diag.log("opened: ${intent.action} ${intent.categories} flags=${Integer.toHexString(intent.flags)}")
 		// (Not when the screens are only built again: the video link that opened Loltube would play once more.)
 		if (savedInstanceState == null) handleIntent(intent)
@@ -167,6 +165,8 @@ class MainActivity : ComponentActivity() {
 	override fun onResume() {
 		super.onResume()
 		goFullScreen()
+		// back from installing one of our other apps: its row says so
+		(page as? app.loltube.tv.ui.SettingsPage)?.refreshManaged()
 	}
 
 	override fun onPause() {
@@ -866,47 +866,37 @@ class MainActivity : ComponentActivity() {
 		}
 	}
 
-	/** Lolish's Manager: install, update or open our other apps. */
-	fun manageApp(name: String, repo: String, packages: List<String>, apkPattern: Regex) {
-		toast("Looking for the newest $name…")
-		background({
-			refreshServer()
-			val installed = packages.mapNotNull { pkg ->
-				try {
-					val info = packageManager.getPackageInfo(pkg, 0)
-					val label = info.applicationInfo?.let { packageManager.getApplicationLabel(it).toString() }.orEmpty()
-					if (pkg == "is.xyz.mpv" && !label.contains("Lol", ignoreCase = true)) null else pkg to (info.versionName ?: "?")
-				} catch (e: PackageManager.NameNotFoundException) {
-					null
-				}
-			}
-			installed to Net.latestRelease(repo)
-		}) { (installed, release) ->
-			val items = ArrayList<MenuItem>()
-			for ((pkg, version) in installed) items.add(MenuItem("Open $name", "Version $version", icon = R.drawable.ic_play) { openApp(pkg) })
-			val assets = release?.assets?.filter { it.name.endsWith(".apk") && apkPattern.containsMatchIn(it.name) }.orEmpty()
-			for (a in assets) {
-				val have = installed.firstOrNull()?.second
-				val label = when {
-					have == null -> "Install ${release?.version}"
-					release != null && Net.isNewer(release.version, have) -> "Update to ${release.version}"
-					else -> "Install ${release?.version} again"
-				}
-				items.add(MenuItem(label, "${a.name} · ${mb(a.size)}", icon = R.drawable.ic_download) { install(name.lowercase(), a, ownPackage = false) })
-			}
-			if (items.isEmpty()) items.add(MenuItem("OK") {})
-			val status = if (installed.isEmpty()) "Not installed on this TV" else "On this TV: " + installed.joinToString { it.second }
-			Menus.show(this, name, items, subtitle = status + (release?.let { " · newest ${it.version} (${it.from})" } ?: ""), body = release?.notes?.take(800).orEmpty(), wide = true)
-		}
+	/** Lolish's Manager: everything to do with one of our other apps ([release]: the newest, when it is known already). */
+	fun manageApp(app: OurApp, release: Release?) {
+		if (release == null) {
+			toast("Looking for the newest ${app.name}…")
+			background({
+				refreshServer()
+				OurApps.latest(app)
+			}, fail = { manageMenu(app, null) }) { manageMenu(app, it) }
+		} else manageMenu(app, release)
 	}
 
-	private fun openApp(pkg: String) {
-		val intent = packageManager.getLeanbackLaunchIntentForPackage(pkg) ?: packageManager.getLaunchIntentForPackage(pkg)
-		if (intent == null) {
-			toast("The app can't be opened")
-			return
+	private fun manageMenu(app: OurApp, release: Release?) {
+		val here = OurApps.installed(this, app)
+		val newer = release != null && (here == null || Net.isNewer(release.version, here.second))
+		val open = here?.let { (pkg, version) -> MenuItem("Open ${app.name}", "Version $version", icon = R.drawable.ic_play) { openApp(pkg) } }
+		val files = app.files(release, here?.first).map { a ->
+			val label = if (here == null) "Install ${release?.version}" else if (newer) "Update to ${release?.version}" else "Install ${release?.version} again"
+			MenuItem(label, "${a.name} · ${mb(a.size)}", icon = R.drawable.ic_download) { install(app.name.lowercase(), a, ownPackage = false) }
 		}
-		startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+		// what the row said comes first
+		val items = if (newer) files + listOfNotNull(open) else listOfNotNull(open) + files
+		val status = if (here == null) "Not on this TV" else "On this TV: ${here.second}"
+		Menus.show(
+			this, app.name, items.ifEmpty { listOf(MenuItem("OK") {}) },
+			subtitle = status + (release?.let { " · newest ${it.version} (${it.from})" } ?: " · the newest couldn't be looked up"),
+			body = release?.notes?.take(800).orEmpty(), wide = true,
+		)
+	}
+
+	fun openApp(pkg: String) {
+		if (!OurApps.open(this, pkg)) toast("The app can't be opened")
 	}
 
 	fun editUpdateServer() {

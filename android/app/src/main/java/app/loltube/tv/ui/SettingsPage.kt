@@ -1,5 +1,6 @@
 package app.loltube.tv.ui
 
+import android.content.res.ColorStateList
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -12,8 +13,12 @@ import android.widget.TextView
 import app.loltube.tv.BuildConfig
 import app.loltube.tv.LiSync
 import app.loltube.tv.MainActivity
+import app.loltube.tv.Net
+import app.loltube.tv.OurApp
+import app.loltube.tv.OurApps
 import app.loltube.tv.Prefs
 import app.loltube.tv.R
+import app.loltube.tv.Release
 import app.loltube.tv.UpdateServer
 import app.loltube.tv.yt.Auth
 import app.loltube.tv.yt.SponsorBlock
@@ -754,19 +759,57 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		toggle("Update automatically", "Look for a new Loltube when it starts", { prefs.autoUpdate }) { prefs.autoUpdate = it }
 		action("Update server", "Your Li'Server's address", prefs.updateServer.ifEmpty { UpdateServer.base?.removePrefix("https://")?.let { "From Lolflix" } ?: "Lolflix's / GitHub" }) { main.editUpdateServer() }
 		header("Lolish's Manager")
-		action("Lolflix", "Jellyfin for Android TV: install, update or open it") {
-			main.manageApp("Lolflix", "specula-news/Lolishs_Project", listOf("is.xyz.mpv", "app.lumen.player"), Regex("-(jellyfin|standalone)-release\\.apk$", RegexOption.IGNORE_CASE))
-		}
-		action("Loltab", "Web browser for Android TV, in the Lolish look") {
-			main.manageApp("Loltab", "specula-news/loltab", listOf("app.loltab.browser"), Regex("^loltab.*\\.apk$", RegexOption.IGNORE_CASE))
-		}
+		managed.clear()
+		OurApps.ALL.forEach { managedRow(it) }
 		header("Help")
 		action("Send a report to Li'Server", "What Loltube saw lately, so problems can be fixed") { main.sendReport() }
 		note("Loltube ${BuildConfig.VERSION_NAME}: YouTube for your TV in the Lolish look. No ads, SponsorBlock, DeArrow, up to 4K.")
 	}
 
+	/** The rows of our other apps, to bring up to date when you come back (one was installed). */
+	private val managed = ArrayList<() -> Unit>()
+
+	fun refreshManaged() = managed.forEach { it() }
+
+	/**
+	 * One of our other apps, as in Lolflix: which version is on this TV, whether a newer one is ready, and Install, Update or
+	 * Open on the right. OK does what it says; holding OK (or Install and Update) shows all there is to do.
+	 */
+	private fun managedRow(app: OurApp) {
+		var newest: Release? = null
+		var checked = false
+		val v = row(app.name, app.about)
+		fun show() {
+			val (status, button) = OurApps.state(OurApps.installed(main, app)?.second, newest?.version, checked)
+			v.detail?.text = "${app.about} · $status"
+			setValue(v, button)
+			v.value.setTextColor(if (button == "Open") Theme.rowColors() else ColorStateList.valueOf(Theme.ACCENT))
+		}
+		show()
+		v.row.setOnClickListener {
+			val here = OurApps.installed(main, app)
+			val r = newest
+			if (here != null && (r == null || !Net.isNewer(r.version, here.second))) main.openApp(here.first) else main.manageApp(app, r)
+		}
+		v.row.setOnLongClickListener {
+			main.manageApp(app, newest)
+			true
+		}
+		v.row.setOnKeyListener { _, keyCode, _ -> keyCode == KeyEvent.KEYCODE_DPAD_LEFT || keyCode == KeyEvent.KEYCODE_DPAD_RIGHT }
+		managed.add { if (v.row.isAttachedToWindow) show() }
+		fun done(r: Release?) {
+			newest = r
+			checked = true
+			if (v.row.isAttachedToWindow) show()
+		}
+		main.background({
+			main.refreshServer()
+			OurApps.latest(app)
+		}, fail = { done(null) }) { done(it) }
+	}
+
 	// ── Rows like Lolflix's settings ─────────────────────────────────────────────
-	private class RowViews(val row: LinearLayout, val value: TextView, val left: ImageView, val right: ImageView)
+	private class RowViews(val row: LinearLayout, val value: TextView, val left: ImageView, val right: ImageView, val detail: TextView? = null)
 
 	private fun header(text: String) {
 		rows.addView(Theme.text(main, text.uppercase(Locale.getDefault()), 11.5f, Theme.ACCENT, Theme.bold).apply {
@@ -800,11 +843,12 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			setTextColor(Theme.rowColors())
 			isDuplicateParentStateEnabled = true
 		})
-		if (detail.isNotBlank()) texts.addView(Theme.text(main, detail, 12f, Theme.TEXT2, lines = 2).apply {
+		val about = if (detail.isBlank()) null else Theme.text(main, detail, 12f, Theme.TEXT2, lines = 2).apply {
 			setTextColor(Theme.rowColors2())
 			isDuplicateParentStateEnabled = true
 			setPadding(0, Theme.dp(2), 0, 0)
-		})
+			texts.addView(this)
+		}
 		row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 		fun chevron(icon: Int) = ImageView(main).apply {
 			setImageResource(icon)
@@ -828,7 +872,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		val right = chevron(R.drawable.ic_chevron_right)
 		row.addView(right, LinearLayout.LayoutParams(Theme.dp(18), Theme.dp(18)))
 		rows.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = Theme.dp(2) })
-		return RowViews(row, value, left, right)
+		return RowViews(row, value, left, right, about)
 	}
 
 	private fun setValue(v: RowViews, text: String) {

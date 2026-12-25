@@ -16,6 +16,7 @@ class LoltubeApp : Application() {
 		app.loltube.tv.yt.Auth.init(this)
 		app.loltube.tv.yt.Streams.init(this)
 		LiSync.init(this)
+		registerActivityLifecycleCallbacks(InUse(LiSync::hello))
 		val previous = Thread.getDefaultUncaughtExceptionHandler()
 		Thread.setDefaultUncaughtExceptionHandler { thread, error ->
 			try {
