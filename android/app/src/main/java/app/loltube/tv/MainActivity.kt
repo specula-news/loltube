@@ -798,7 +798,25 @@ class MainActivity : ComponentActivity(), LiveNow.Screen {
 	}
 
 	private fun handleIntent(intent: Intent?) {
+		// From the player that LolHome opened: a channel, or a friend who is live.
+		intent?.getStringExtra(PlayerActivity.RESULT_CHANNEL)?.let { channel ->
+			val name = intent.getStringExtra(PlayerActivity.RESULT_CHANNEL_NAME).orEmpty()
+			intent.removeExtra(PlayerActivity.RESULT_CHANNEL)
+			root.post { push(ChannelPage(this, channel, name, null)) }
+			return
+		}
+		intent?.getStringExtra(PlayerActivity.RESULT_LIVE)?.let { key ->
+			intent.removeExtra(PlayerActivity.RESULT_LIVE)
+			LiveNow.list.firstOrNull { it.key == key }?.let { now ->
+				root.post { live.show(now, wide = true) }
+				return
+			}
+		}
 		val data = intent?.data ?: return
+		ForHome.friendOf(data)?.let { friend ->
+			background({ refreshServer() }, fail = {}) { live.show(friend, wide = true) }
+			return
+		}
 		val id = videoIdFrom(data) ?: return
 		root.post { play(id) }
 	}

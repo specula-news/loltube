@@ -19,6 +19,7 @@
 		<package android:name="is.xyz.mpv" />
 		<package android:name="app.lumen.player" />
 		<package android:name="app.loltab.browser" />
+		<package android:name="app.lolhome.tv" />
 	</queries>
 
 	<application
@@ -64,6 +65,13 @@
 				<data android:host="m.youtube.com" />
 				<data android:host="youtu.be" />
 			</intent-filter>
+
+			<!-- A friend who is live, from LolHome (not for web pages: no BROWSABLE). -->
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:scheme="loltube" android:host="live" />
+			</intent-filter>
 		</activity>
 
 		<activity
@@ -73,6 +81,27 @@
 			android:launchMode="singleTop"
 			android:screenOrientation="sensorLandscape"
 			android:theme="@style/Theme.Loltube" />
+
+		<!-- Going on with a video from LolHome: straight to the player. -->
+		<activity-alias
+			android:name=".GoOn"
+			android:exported="true"
+			android:targetActivity=".PlayerActivity">
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:scheme="loltube" android:host="play" />
+			</intent-filter>
+		</activity-alias>
+
+		<!-- LolHome asks what you were watching. -->
+		<receiver
+			android:name=".ForHomeReceiver"
+			android:exported="true">
+			<intent-filter>
+				<action android:name="app.lolish.action.CONTINUE" />
+			</intent-filter>
+		</receiver>
 
 		<receiver
 			android:name=".InstallReceiver"

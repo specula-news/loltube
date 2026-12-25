@@ -168,7 +168,8 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 		onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
 			override fun handleOnBackPressed() = onBack()
 		})
-		videoId = intent.getStringExtra(EXTRA_VIDEO).orEmpty()
+		fromHome = ForHome.videoOf(intent.data)
+		videoId = intent.getStringExtra(EXTRA_VIDEO) ?: fromHome.orEmpty()
 		playlistId = intent.getStringExtra(EXTRA_PLAYLIST)
 		startPercent = intent.getIntExtra(EXTRA_PROGRESS, 0)
 		titleView.text = intent.getStringExtra(EXTRA_TITLE).orEmpty()
@@ -178,9 +179,25 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 			return
 		}
 		pressedAt = intent.getLongExtra(EXTRA_PRESSED, 0L)
+		if (fromHome != null) {
+			// (as when a card here is pressed: both ways at once)
+			Streams.lookedAt(videoId)
+			val id = videoId
+			app.loltube.tv.yt.Ahead.start(id) { Streams.load(id, quick = true) }
+		}
 		load(videoId, intent.getLongExtra(EXTRA_START_MS, 0L))
 		main.post(ticker)
 		main.postDelayed(stallCheck, 3_000)
+	}
+
+	/** The video LolHome opened the player with: there is no Loltube behind it, Back goes to the home screen. */
+	private var fromHome: String? = null
+
+	/** Leaves, and Loltube goes on with what [data] says (a channel, somebody who is live). */
+	private fun leaveFor(data: Intent) {
+		if (fromHome != null) startActivity(Intent(this, MainActivity::class.java).putExtras(data).setData(data.data).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+		else setResult(RESULT_OK, data)
+		finish()
 	}
 
 	override fun onResume() {
@@ -198,10 +215,7 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 		liveBanner = app.loltube.tv.ui.LiveBanner(this, root, live, onOk = {
 			val item = live.item
 			if (item != null) playItem(item)
-			else {
-				setResult(RESULT_OK, Intent().putExtra(RESULT_LIVE, live.key))
-				finish()
-			}
+			else leaveFor(Intent().putExtra(RESULT_LIVE, live.key).setData(ForHome.linkTo(live)))
 		}, onGone = { liveBanner = null })
 		return true
 	}
@@ -217,7 +231,7 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 	override fun onPause() {
 		super.onPause()
 		LiveNow.paused(this)
-		keepPlace()
+		keepPlace(last = true)
 		// Leaving for good: the sound stops now, not when Android gets round to destroying the player.
 		if (isFinishing) {
 			away = true
@@ -231,9 +245,11 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 	override fun onStop() {
 		super.onStop()
 		away = true
-		keepPlace()
+		keepPlace(last = true)
 		reportWatching(force = true)
 		player?.pause()
+		val app = applicationContext
+		Thread({ ForHome.tell(app) }, "for-home").start()
 	}
 
 	override fun onDestroy() {
@@ -520,7 +536,7 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 	private fun load(id: String, startMs: Long) {
 		loadJob?.cancel()
 		switchJob?.cancel() // a new try for the video before must not come back over this one
-		keepPlace() // (of the video before)
+		keepPlace(last = true) // (of the video before)
 		videoId = id
 		info = null
 		relay = null
@@ -1370,8 +1386,7 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 	private fun openChannel() {
 		val si = info ?: return
 		if (si.channelId.isEmpty()) return
-		setResult(RESULT_OK, android.content.Intent().putExtra(RESULT_CHANNEL, si.channelId).putExtra(RESULT_CHANNEL_NAME, si.author.ifEmpty { details?.channel.orEmpty() }))
-		finish()
+		leaveFor(Intent().putExtra(RESULT_CHANNEL, si.channelId).putExtra(RESULT_CHANNEL_NAME, si.author.ifEmpty { details?.channel.orEmpty() }))
 	}
 
 	// ── Like, subscribe, description, comments, Watch later ──────────────────────
@@ -1630,13 +1645,19 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 
 	private var lastKept = 0L
 
-	/** Keeps where you are in this video ([Places]); also every few seconds, in case the TV is switched off. */
-	private fun keepPlace() {
+	private var lastForHome = 0L
+
+	/** Keeps where you are in this video ([Places]); also every few seconds, in case the TV is switched off. [last]: you leave it. */
+	private fun keepPlace(last: Boolean = false) {
 		val p = player ?: return
 		val si = info ?: return
 		if (!startedLogged || si.isLive) return
 		lastKept = System.currentTimeMillis()
-		Places.keep(videoId, p.currentPosition, p.duration.takeIf { it > 0 } ?: si.durationMs)
+		val length = p.duration.takeIf { it > 0 } ?: si.durationMs
+		Places.keep(videoId, p.currentPosition, length)
+		if (!last && lastKept - lastForHome < 30_000) return
+		lastForHome = lastKept
+		ForHome.watched(this, videoId, si.title.ifEmpty { titleView.text.toString() }, si.author, p.currentPosition, length)
 	}
 
 	private fun reportWatching(force: Boolean) {

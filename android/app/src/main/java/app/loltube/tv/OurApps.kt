@@ -8,7 +8,7 @@ import android.content.pm.PackageManager
 class OurApp(
 	val name: String,
 	val about: String,
-	/** "owner/repo" whose newest release has the APK (Li'Server answers for it first). */
+	/** "owner/repo" whose newest release has the APK (Li'Server answers for it first); "liserver/…": only there. */
 	val repo: String,
 	/** Its packages; Lolflix comes as two apps. */
 	val packages: List<String>,
@@ -21,6 +21,7 @@ class OurApp(
 
 object OurApps {
 	val ALL = listOf(
+		OurApp("LolHome", "Home screen for the TV, without ads", "liserver/lolhome", listOf("app.lolhome.tv")) { Regex("^lolhome.*\\.apk$", RegexOption.IGNORE_CASE) },
 		OurApp("Lolflix", "Jellyfin for Android TV", "specula-news/Lolishs_Project", listOf("is.xyz.mpv", "app.lumen.player")) { pkg ->
 			val kind = when (pkg) {
 				"is.xyz.mpv" -> "jellyfin"

@@ -77,6 +77,8 @@ You never see YouTube's own TV screens: YouTube only decodes the video underneat
 
 Settings › Updates & about › **Lolish's Manager** installs, updates or opens [Lolish's Project](https://github.com/specula-news/Lolishs_Project) (the Jellyfin app) straight from its GitHub releases (the Jellyfin build or the standalone build).
 
+**LolHome**, our home screen for the TV without ads, is there too (from your Li'Server). LolTube tells it which videos you haven't finished, and which of the channels you follow are live: OK there plays them here.
+
 ### TVs, cars, phones
 
 - Fills any screen shape: 16:9 TVs, wide car screens, tablets and phones in portrait.
