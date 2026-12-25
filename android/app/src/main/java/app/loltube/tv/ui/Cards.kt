@@ -143,6 +143,7 @@ class Cards(private val context: Context, private val prefs: Prefs) {
 		card.addView(frame, LinearLayout.LayoutParams(width, height))
 		if (!onPicture) card.addView(box, LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT))
 		card.tag = Holder(frame, image, duration, badge, progress, track, kind, title, channel, sub, width)
+		Shine.prepare(card, frame)
 		Theme.zoomOnFocus(card, zoom)
 		return card
 	}

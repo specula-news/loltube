@@ -103,6 +103,11 @@ class Prefs(context: Context) {
 	fun setPageCardSize(page: String, v: Int) = putInt("cardSize_$page", v.coerceIn(-1, 3))
 
 	/** How much the selected card grows, in percent. */
+	/** The selected card springs up and shines (off: it only grows). */
+	var shine: Boolean
+		get() = bool("shine", true)
+		set(v) = putBool("shine", v)
+
 	var focusZoom: Int
 		get() = int("focusZoom", 110)
 		set(v) = putInt("focusZoom", v)
@@ -329,7 +334,7 @@ class Prefs(context: Context) {
 			"Green" to 0xFF8ED3A2.toInt(),
 			"White" to 0xFFF5EDDD.toInt(),
 		)
-		val STYLE_KEYS = listOf("accent", "textScale", "cardSize", "cardRadius", "ringWidth", "focusZoom", "cardText", "cardChannel", "cardInfo", "cardDuration", "rowSpacing", "hideShorts")
+		val STYLE_KEYS = listOf("accent", "textScale", "cardSize", "cardRadius", "ringWidth", "focusZoom", "shine", "cardText", "cardChannel", "cardInfo", "cardDuration", "rowSpacing", "hideShorts")
 		val LAYOUT_KEYS = listOf("navPosition", "navSize", "pageGap", "navLabels", "navOrder", "navHidden", "showClock", "backdrop", "backdropStrength", "startPage")
 		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "previewX", "previewY", "previewWidth", "liveFriends", "liveChannels", "rowOrder", "hiddenRows")
 	}

@@ -66,6 +66,7 @@ object Theme {
 		textScale = prefs.textScale.coerceIn(80, 150) / 100f
 		cardRadius = prefs.cardRadius.coerceIn(0, 24)
 		ringWidth = prefs.ringWidth.coerceIn(1, 8)
+		Shine.on = prefs.shine
 	}
 
 	/** [a] over [b] at [amount] (0..1). */
@@ -172,10 +173,10 @@ object Theme {
 			}
 		}
 
-	/** Grows a little when selected. */
+	/** Springs up when selected; a card also shines ([Shine], prepared when it was made). */
 	fun zoomOnFocus(view: View, scale: Float, also: ((Boolean) -> Unit)? = null) {
 		view.setOnFocusChangeListener { v, has ->
-			v.animate().scaleX(if (has) scale else 1f).scaleY(if (has) scale else 1f).setDuration(140L).start()
+			Shine.focus(v, has, scale, ACCENT)
 			v.translationZ = if (has) dpf(8f) else 0f
 			also?.invoke(has)
 		}

@@ -39,6 +39,7 @@ fun refreshCard(context: Context, zoom: Float): LinearLayout {
 		setPadding(Theme.dp(10), Theme.dp(10), Theme.dp(10), 0)
 		tag = "footer"
 	})
+	Shine.prepare(box, box, Theme.dpf(Theme.cardRadius.toFloat()))
 	Theme.zoomOnFocus(box, zoom)
 	return box
 }
