@@ -59,15 +59,19 @@ object Theme {
 		private set
 
 	/** Reads the colours and sizes chosen in Settings. */
-	fun apply(prefs: app.loltube.tv.Prefs) {
+	fun apply(context: Context, prefs: app.loltube.tv.Prefs) {
 		val accent = app.loltube.tv.Prefs.ACCENTS.getOrNull(prefs.accent)?.second ?: 0xFFF0A63A.toInt()
 		ACCENT = accent
 		ACCENT_DIM = blend(accent, BG, 0.2f)
 		textScale = prefs.textScale.coerceIn(80, 150) / 100f
 		cardRadius = prefs.cardRadius.coerceIn(0, 24)
 		ringWidth = prefs.ringWidth.coerceIn(1, 8)
-		Shine.on = prefs.shine
+		motion(context, prefs)
 	}
+
+	/** The selected card's animation, as chosen; works at once. */
+	fun motion(context: Context, prefs: app.loltube.tv.Prefs) =
+		Shine.set(context, prefs.shine, prefs.shineStyle.coerceIn(0, Shine.STYLES.lastIndex), prefs.shineSpeed.coerceIn(0, Shine.SPEEDS.lastIndex))
 
 	/** [a] over [b] at [amount] (0..1). */
 	private fun blend(a: Int, b: Int, amount: Float): Int {

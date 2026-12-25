@@ -24,6 +24,9 @@ class MenuItem(
 	val icon: Int = 0,
 	/** Keep the menu open after choosing (e.g. a toggle you may flip again). */
 	val stay: Boolean = false,
+	/** In a menu that stays open: whether it is ticked now, and what its hint says now (asked again after each choice). */
+	val ticked: (() -> Boolean)? = null,
+	val says: (() -> String)? = null,
 	val action: () -> Unit,
 )
 
@@ -42,6 +45,8 @@ object Menus {
 		onClose: (() -> Unit)? = null,
 		/** A narrow column at the right edge (about a fifth of the screen), the rest left undimmed (comments). */
 		side: Boolean = false,
+		/** With [side]: at the left edge instead. */
+		left: Boolean = false,
 	): Dialog {
 		val dialog = Dialog(activity, android.R.style.Theme_DeviceDefault_NoActionBar_Fullscreen)
 		val root = FrameLayout(activity).apply { setBackgroundColor(if (side) 0 else 0x99000000.toInt()) }
@@ -75,25 +80,27 @@ object Menus {
 		}
 		var first: View? = null
 		var checkedRow: View? = null
+		val again = ArrayList<() -> Unit>()
 		for (item in items) {
-			val row = row(activity, item, side)
+			val row = row(activity, item, side, again)
 			row.setOnClickListener {
 				if (!item.stay) dialog.dismiss()
 				item.action()
+				if (item.stay) again.forEach { it() }
 			}
 			list.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
 				bottomMargin = Theme.dp(4)
 			})
 			if (first == null) first = row
-			if (item.checked == true && checkedRow == null) checkedRow = row
+			if ((item.ticked?.invoke() ?: item.checked) == true && checkedRow == null) checkedRow = row
 		}
 		panel.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		if (side) {
 			val screen = activity.resources.displayMetrics.widthPixels
 			val width = maxOf(screen / 5, Theme.dp(210))
 			panel.setPadding(Theme.dp(4), Theme.dp(16), Theme.dp(4), Theme.dp(10))
-			root.addView(panel, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.END).apply {
-				setMargins(0, Theme.dp(16), Theme.dp(16), Theme.dp(16))
+			root.addView(panel, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.MATCH_PARENT, if (left) Gravity.START else Gravity.END).apply {
+				setMargins(if (left) Theme.dp(16) else 0, Theme.dp(16), if (left) 0 else Theme.dp(16), Theme.dp(16))
 			})
 		} else {
 			val width = Theme.dp(if (wide) 620 else 440)
@@ -114,7 +121,8 @@ object Menus {
 		return dialog
 	}
 
-	private fun row(activity: Activity, item: MenuItem, narrow: Boolean = false): View {
+	/** [again]: gets what the line does when a choice was made in a menu that stays open. */
+	private fun row(activity: Activity, item: MenuItem, narrow: Boolean = false, again: MutableList<() -> Unit>? = null): View {
 		val row = LinearLayout(activity).apply {
 			orientation = LinearLayout.HORIZONTAL
 			gravity = Gravity.CENTER_VERTICAL
@@ -138,18 +146,22 @@ object Menus {
 			setTextColor(colors)
 			isDuplicateParentStateEnabled = true
 		})
-		if (item.hint.isNotEmpty()) {
-			texts.addView(Theme.text(activity, item.hint, if (narrow) 12f else 12.5f, Theme.TEXT2, lines = if (narrow) 12 else 3).apply {
+		val hint = item.says?.invoke() ?: item.hint
+		if (hint.isNotEmpty()) {
+			texts.addView(Theme.text(activity, hint, if (narrow) 12f else 12.5f, Theme.TEXT2, lines = if (narrow) 12 else 3).apply {
 				setTextColor(faint)
 				isDuplicateParentStateEnabled = true
 				setPadding(0, Theme.dp(3), 0, 0)
+				item.says?.let { says -> again?.add { text = says() } }
 			})
 		}
 		texts.isDuplicateParentStateEnabled = true
 		row.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-		if (item.checked != null) {
+		val checked = item.ticked?.invoke() ?: item.checked
+		if (checked != null) {
 			row.addView(TextView(activity).apply {
-				text = if (item.checked) "✓" else ""
+				text = if (checked) "✓" else ""
+				item.ticked?.let { ticked -> again?.add { text = if (ticked()) "✓" else "" } }
 				textSize = 18f
 				typeface = Theme.bold
 				setTextColor(colors)

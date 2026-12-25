@@ -158,7 +158,7 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 		super.onCreate(savedInstanceState)
 		prefs = Prefs(this)
 		Theme.init(this)
-		Theme.apply(prefs)
+		Theme.apply(this, prefs)
 		Images.init(this)
 		cards = Cards(this, prefs)
 		Places.init(this)

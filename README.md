@@ -141,7 +141,7 @@ TizenBrew keeps Loltube up to date by itself.
 
 ## How it works
 
-- `android/` is the Android TV app, a native app: its own screens (Home, Subscriptions, Newest uploads, Search, Library, channels, playlists, Settings) built like Lolflix's, YouTube's data asked from YouTube's API the way YouTube's TV app asks it (signed in with a code on your phone), and its own player (Media3 ExoPlayer) that plays YouTube's stream files with the TV's video chip, up to 4K. No ads (the stream files have none), SponsorBlock, DeArrow.
+- `android/` is the Android TV app, a native app: its own screens (Home, Subscriptions, Newest uploads, Search, Library, channels, playlists, Settings) built like Lolflix's, YouTube's data asked from YouTube's API the way YouTube's TV app asks it (signed in with a code on your phone), and its own player (Media3 ExoPlayer) that plays YouTube's stream files with the TV's video chip, up to 4K. No ads (the stream files have none), SponsorBlock, DeArrow. The selected card is animated: hold OK on a card, then *Animation…*, to try the styles and the speed on it (also in Settings › Cards).
 - `userscript/` is Loltube for Samsung TVs (TizenBrew): one JavaScript file (`dist/loltube.js`) that runs inside YouTube's TV interface (`youtube.com/tv`). It hooks YouTube's answers before YouTube uses them (that's where ads and Shorts are removed and menus changed) and draws Loltube Home, Settings and the editors on top.
 - `package.json` at the top makes the repository a TizenBrew module.
 

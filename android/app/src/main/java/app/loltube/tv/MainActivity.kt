@@ -33,6 +33,7 @@ import app.loltube.tv.ui.Page
 import app.loltube.tv.ui.PlaylistPage
 import app.loltube.tv.ui.SearchPage
 import app.loltube.tv.ui.SettingsPage
+import app.loltube.tv.ui.Shine
 import app.loltube.tv.ui.SignInPage
 import app.loltube.tv.ui.SubscriptionsPage
 import app.loltube.tv.ui.Theme
@@ -111,7 +112,7 @@ class MainActivity : ComponentActivity(), LiveNow.Screen {
 		super.onCreate(savedInstanceState)
 		prefs = Prefs(this)
 		Theme.init(this)
-		Theme.apply(prefs)
+		Theme.apply(this, prefs)
 		Images.init(this)
 		cards = Cards(this, prefs)
 		Places.init(this)
@@ -754,6 +755,7 @@ class MainActivity : ComponentActivity(), LiveNow.Screen {
 	/** Hold OK on a card. [extra]: more choices from the page (move or hide the row…). */
 	fun itemMenu(item: Item, extra: List<MenuItem> = emptyList()) {
 		val list = ArrayList<MenuItem>()
+		val card = currentFocus?.takeIf { cards.itemOf(it) === item }
 		when (item.kind) {
 			Kind.CHANNEL -> list.add(MenuItem("Open channel", icon = R.drawable.ic_tv) { open(item) })
 			Kind.PLAYLIST -> {
@@ -767,7 +769,37 @@ class MainActivity : ComponentActivity(), LiveNow.Screen {
 			}
 		}
 		list.addAll(extra)
+		list.add(MenuItem("Animation…", if (prefs.shine) Shine.STYLES.getOrNull(prefs.shineStyle)?.name.orEmpty() else "Off", icon = R.drawable.ic_star) { motionMenu(card) })
 		Menus.show(this, item.title, list, subtitle = listOf(item.channel, item.meta).filter { it.isNotBlank() }.joinToString(" • "))
+	}
+
+	/** The selected card's animation: each choice works at once and plays on [card] (the one that was held), and the menu stays. */
+	private fun motionMenu(card: View?) {
+		fun chosen() {
+			Theme.motion(this, prefs)
+			if (card != null && card.isAttachedToWindow) Shine.show(card, Theme.ACCENT)
+		}
+		val items = ArrayList<MenuItem>()
+		Shine.STYLES.forEachIndexed { i, s ->
+			items.add(MenuItem(s.name, s.about, stay = true, ticked = { prefs.shine && prefs.shineStyle == i }) {
+				prefs.shine = true
+				prefs.shineStyle = i
+				chosen()
+			})
+		}
+		items.add(MenuItem("Speed", stay = true, says = { "${Shine.SPEEDS.getOrElse(prefs.shineSpeed) { Shine.SPEEDS[Shine.NORMAL] }} · OK changes it" }) {
+			prefs.shineSpeed = (prefs.shineSpeed + 1).mod(Shine.SPEEDS.size)
+			chosen()
+		})
+		items.add(MenuItem("Off", "The selected card only grows", stay = true, ticked = { !prefs.shine }) {
+			prefs.shine = false
+			chosen()
+		})
+		// At the edge that is farthest from the card, so that you see it.
+		val at = IntArray(2)
+		card?.getLocationInWindow(at)
+		val left = card != null && at[0] + card.width / 2 > root.width / 2
+		Menus.show(this, "Animation", items, subtitle = "OK plays it on the card. Back when it is right.", side = true, left = left)
 	}
 
 	private fun playPlaylist(playlistId: String) {
