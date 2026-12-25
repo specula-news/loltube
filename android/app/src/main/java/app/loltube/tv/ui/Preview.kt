@@ -114,8 +114,8 @@ class Preview(private val main: MainActivity) {
 			return
 		}
 		stop()
-		if (!main.prefs.previews || !item.isVideo || !onScreen()) return
-		val r = Runnable { if ((card.hasFocus() || card.isFocused) && onScreen()) open(item, card, rowKey, banner) }
+		if (!main.prefs.previews || !item.isVideo || !onScreen() || main.live.showing) return // (one moving picture at a time)
+		val r = Runnable { if ((card.hasFocus() || card.isFocused) && onScreen() && !main.live.showing) open(item, card, rowKey, banner) }
 		pending = r
 		handler.postDelayed(r, main.prefs.previewDelay.coerceIn(1, 30) * 1000L)
 	}

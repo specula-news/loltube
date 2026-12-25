@@ -56,7 +56,7 @@ import java.util.Date
 import java.util.Locale
 
 /** The menu on the left and the page next to it. */
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), LiveNow.Screen {
 	lateinit var prefs: Prefs
 		private set
 	lateinit var cards: Cards
@@ -72,6 +72,12 @@ class MainActivity : ComponentActivity() {
 	private var toastView: TextView? = null
 	lateinit var preview: app.loltube.tv.ui.Preview
 		private set
+	/** The small window with somebody who is live. */
+	lateinit var live: app.loltube.tv.ui.LiveWindow
+		private set
+	/** LIVE in the menu: only there while somebody is. */
+	private var liveNav: View? = null
+	private var lastKeyAt = 0L
 
 	private class Nav(val id: String, val label: String, val icon: Int, val view: LinearLayout, val iconView: ImageView, val labelView: TextView)
 
@@ -110,6 +116,7 @@ class MainActivity : ComponentActivity() {
 		cards = Cards(this, prefs)
 		Places.init(this)
 		preview = app.loltube.tv.ui.Preview(this)
+		live = app.loltube.tv.ui.LiveWindow(this)
 		window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 		window.setFormat(android.graphics.PixelFormat.TRANSLUCENT) // for the preview's picture; later it would blink once
 		buildLayout()
@@ -167,14 +174,54 @@ class MainActivity : ComponentActivity() {
 		goFullScreen()
 		// back from installing one of our other apps: its row says so
 		(page as? app.loltube.tv.ui.SettingsPage)?.refreshManaged()
+		LiveNow.resumed(this, this)
 	}
 
 	override fun onPause() {
 		super.onPause()
+		LiveNow.paused(this)
+		live.close()
 		preview.stop()
 	}
 
+	// ── Somebody is live ─────────────────────────────────────────────────────────
+	override fun liveChanged() {
+		val nav = liveNav ?: return
+		val any = LiveNow.list.isNotEmpty()
+		if (any == (nav.visibility == View.VISIBLE)) return
+		if (!any && nav.hasFocus()) focusNav()
+		nav.visibility = if (any) View.VISIBLE else View.GONE
+	}
+
+	override fun liveNews(live: Live): Boolean {
+		if (this.live.isFor(live)) return true
+		if (this.live.showing) {
+			toast("${live.name} is live too: LIVE in the menu")
+			return true
+		}
+		// Not over a menu, while you type, or under your thumb.
+		if (!hasWindowFocus() || currentFocus is android.widget.EditText || android.os.SystemClock.uptimeMillis() - lastKeyAt < 1_200) return false
+		this.live.show(live, wide = false)
+		return true
+	}
+
+	/** LIVE in the menu. */
+	private fun openLive() {
+		val all = LiveNow.list
+		if (all.size == 1) {
+			live.show(all[0], wide = true)
+			return
+		}
+		val now = System.currentTimeMillis() / 1000
+		Menus.show(this, "Live now", all.map { l ->
+			val min = if (l.friend && l.since > 0) (now - l.since) / 60 else 0
+			val hint = l.title + if (min > 0) " · for ${if (min < 60) "$min min" else "${min / 60} h ${min % 60} min"}" else ""
+			MenuItem(l.name, hint, icon = if (l.friend) R.drawable.ic_person else R.drawable.ic_tv) { live.show(l, wide = true) }
+		})
+	}
+
 	override fun onDestroy() {
+		live.close()
 		preview.stop()
 		scope.cancel()
 		// Every opening of Loltube makes a new screen; the old ones stayed in memory (with all their cards) through
@@ -191,6 +238,9 @@ class MainActivity : ComponentActivity() {
 		if (requestCode != REQUEST_PLAYER) return
 		// How far you came, on the card you opened and the ones beside it (the player may have gone on to them).
 		(page?.lastFocus?.parent as? ViewGroup)?.let { row -> for (i in 0 until row.childCount) cards.showProgress(row.getChildAt(i)) }
+		// OK on "is live" in the player.
+		val now = data?.getStringExtra(PlayerActivity.RESULT_LIVE)?.let { key -> LiveNow.list.firstOrNull { it.key == key } }
+		if (now != null) root.post { live.show(now, wide = true) }
 		val channel = data?.getStringExtra(PlayerActivity.RESULT_CHANNEL)
 		if (channel != null) {
 			push(ChannelPage(this, channel, data?.getStringExtra(PlayerActivity.RESULT_CHANNEL_NAME).orEmpty(), null))
@@ -256,6 +306,7 @@ class MainActivity : ComponentActivity() {
 			addNav(id, label, icon, iconOnly = !labels)
 		}
 		bar.addView(View(this), if (left) LinearLayout.LayoutParams(1, 0, 1f) else LinearLayout.LayoutParams(0, 1, 1f))
+		addLiveNav(left)
 		clock = Theme.text(this, "", if (left) ns.text else ns.text + 4f, Theme.TEXT, Theme.bold)
 		bar.addView(clock, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
 			if (left) bottomMargin = Theme.dp(12) else rightMargin = Theme.dp(16)
@@ -357,6 +408,28 @@ class MainActivity : ComponentActivity() {
 		bar.addView(item, LinearLayout.LayoutParams(if (left && !iconOnly) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
 			if (left) bottomMargin = Theme.dp(4) else rightMargin = Theme.dp(6)
 		})
+	}
+
+	private fun addLiveNav(left: Boolean) {
+		val ns = navSize()
+		val item = LinearLayout(this).apply {
+			gravity = Gravity.CENTER
+			isFocusable = true
+			isClickable = true
+			background = Theme.navBackground()
+			setPadding(Theme.dp(ns.pad), Theme.dp(ns.pad), Theme.dp(ns.pad), Theme.dp(ns.pad))
+			contentDescription = "Live now"
+			visibility = if (LiveNow.list.isEmpty()) View.GONE else View.VISIBLE
+			setOnClickListener { openLive() }
+		}
+		item.addView(Theme.text(this, "LIVE", ns.text - 2f, 0xFFFFFFFF.toInt(), Theme.bold).apply {
+			background = Theme.rect(app.loltube.tv.ui.LiveWindow.RED, 6)
+			setPadding(Theme.dp(8), Theme.dp(3), Theme.dp(8), Theme.dp(3))
+		})
+		bar.addView(item, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+			if (left) bottomMargin = Theme.dp(8) else rightMargin = Theme.dp(12)
+		})
+		liveNav = item
 	}
 
 	private fun tintNav(nav: Nav) {
@@ -474,7 +547,7 @@ class MainActivity : ComponentActivity() {
 	}
 
 	private fun onBack() {
-		if (preview.onBack()) return
+		if (live.onBack() || preview.onBack()) return
 		val focus = currentFocus
 		if (focus != null && isIn(focus, content) && page?.onBack() == true) return
 		if (stack.size > 1) {
@@ -539,8 +612,9 @@ class MainActivity : ComponentActivity() {
 	}
 
 	override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+		lastKeyAt = event.eventTime
 		timeKey(event)
-		if (preview.onKey(event)) return true
+		if (live.onKey(event) || preview.onKey(event)) return true
 		val focus = currentFocus
 		if (event.action == KeyEvent.ACTION_DOWN && focus != null) {
 			val inContent = isIn(focus, content)
@@ -665,6 +739,7 @@ class MainActivity : ComponentActivity() {
 		Streams.lookedAt(videoId)
 		app.loltube.tv.yt.Ahead.start(videoId) { Streams.load(videoId, quick = true) }
 		preview.stop()
+		live.close()
 		val i = Intent(this, PlayerActivity::class.java)
 			.putExtra(PlayerActivity.EXTRA_PRESSED, android.os.SystemClock.elapsedRealtime())
 			.putExtra(PlayerActivity.EXTRA_VIDEO, videoId)

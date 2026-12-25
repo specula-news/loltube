@@ -124,6 +124,16 @@ class Prefs(context: Context) {
 		get() = bool("previewSound", true)
 		set(v) = putBool("previewSound", v)
 
+	/** A small window when a friend goes live on your Li'Server's streaming page. */
+	var liveFriends: Boolean
+		get() = bool("liveFriends", true)
+		set(v) = putBool("liveFriends", v)
+
+	/** The same for the YouTube channels you subscribe to. */
+	var liveChannels: Boolean
+		get() = bool("liveChannels", true)
+		set(v) = putBool("liveChannels", v)
+
 	/** The big banner at the top of Home. */
 	var hero: Boolean
 		get() = bool("hero", true)
@@ -321,6 +331,6 @@ class Prefs(context: Context) {
 		)
 		val STYLE_KEYS = listOf("accent", "textScale", "cardSize", "cardRadius", "ringWidth", "focusZoom", "cardText", "cardChannel", "cardInfo", "cardDuration", "rowSpacing", "hideShorts")
 		val LAYOUT_KEYS = listOf("navPosition", "navSize", "pageGap", "navLabels", "navOrder", "navHidden", "showClock", "backdrop", "backdropStrength", "startPage")
-		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "previewX", "previewY", "previewWidth", "rowOrder", "hiddenRows")
+		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "previewX", "previewY", "previewWidth", "liveFriends", "liveChannels", "rowOrder", "hiddenRows")
 	}
 }

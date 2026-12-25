@@ -81,7 +81,7 @@ import java.util.Locale
  * Loltube's own player: the stream files straight from YouTube, played by the TV's video chip (ExoPlayer),
  * up to 4K. No ads (there are none in these files), SponsorBlock skips, and the next video when one ends.
  */
-class PlayerActivity : ComponentActivity() {
+class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 	private lateinit var prefs: Prefs
 	private lateinit var cards: Cards
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -186,6 +186,24 @@ class PlayerActivity : ComponentActivity() {
 	override fun onResume() {
 		super.onResume()
 		goFullScreen()
+		LiveNow.resumed(this, this)
+	}
+
+	/** "X is live", over the video. */
+	private var liveBanner: app.loltube.tv.ui.LiveBanner? = null
+
+	override fun liveNews(live: Live): Boolean {
+		if (live.key == "y:$videoId") return true // you are watching it
+		if (!hasWindowFocus() || errorBox != null || countdownBox != null || relatedPanel.visibility == View.VISIBLE || liveBanner != null) return false
+		liveBanner = app.loltube.tv.ui.LiveBanner(this, root, live, onOk = {
+			val item = live.item
+			if (item != null) playItem(item)
+			else {
+				setResult(RESULT_OK, Intent().putExtra(RESULT_LIVE, live.key))
+				finish()
+			}
+		}, onGone = { liveBanner = null })
+		return true
 	}
 
 	/** Not on screen (Home pressed, another app, leaving): nothing may start playing until you come back. */
@@ -198,6 +216,7 @@ class PlayerActivity : ComponentActivity() {
 
 	override fun onPause() {
 		super.onPause()
+		LiveNow.paused(this)
 		keepPlace()
 		// Leaving for good: the sound stops now, not when Android gets round to destroying the player.
 		if (isFinishing) {
@@ -1159,6 +1178,7 @@ class PlayerActivity : ComponentActivity() {
 
 	private fun onBack() {
 		when {
+			liveBanner != null -> liveBanner?.hide()
 			errorBox != null -> finish()
 			countdownBox != null -> {
 				hideCountdown()
@@ -1176,6 +1196,7 @@ class PlayerActivity : ComponentActivity() {
 		// The OK that opened the player (pressed in the preview box) ends here: neither its release nor its repeats
 		// press anything in the player.
 		if (ok && event.downTime < openedAt) return true
+		if (liveBanner?.onKey(event) == true) return true
 		if (event.action != KeyEvent.ACTION_DOWN) return super.dispatchKeyEvent(event)
 		lastKey = code
 		if (ok && (event.repeatCount > 0 || android.os.SystemClock.uptimeMillis() - openedAt < 800)) {
@@ -1668,6 +1689,8 @@ class PlayerActivity : ComponentActivity() {
 		private const val FAST_MS = 40_000L
 		private val openings = ArrayList<Long>()
 		const val RESULT_CHANNEL = "channel"
+		/** The friend who is live and you want to watch ([Live.key]). */
+		const val RESULT_LIVE = "live"
 		const val RESULT_CHANNEL_NAME = "channelName"
 		private const val CONTROLS_MS = 5000L
 		private const val STALL_MS = 25_000L

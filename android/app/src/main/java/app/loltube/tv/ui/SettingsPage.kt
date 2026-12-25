@@ -652,6 +652,24 @@ class SettingsPage(main: MainActivity) : Page(main) {
 				refresh()
 			}
 		}
+		header("When somebody is live")
+		toggle("Friends on your streaming page", "A small window with their stream comes up. OK: full screen, Back: close. LIVE in the menu shows who is live. Needs your Li'Server.", { prefs.liveFriends }) {
+			prefs.liveFriends = it
+			app.loltube.tv.LiveNow.again()
+		}
+		toggle("Channels you subscribe to", "The same for YouTube: once for each live video", { prefs.liveChannels }) {
+			prefs.liveChannels = it
+			app.loltube.tv.LiveNow.again()
+		}
+		val quiet = app.loltube.tv.LiveNow.quiet().sorted()
+		if (quiet.isNotEmpty()) action("Channels that don't pop up", "OK: choose one to have it pop up again", "${quiet.size}") {
+			Menus.show(main, "Channels that don't pop up", quiet.map { name ->
+				MenuItem(name, "Let it pop up again") {
+					app.loltube.tv.LiveNow.setQuiet(name, false)
+					refresh()
+				}
+			})
+		}
 		header("Rows")
 		action("Home rows", "Move rows up or down, hide or show them", "${HomePage.knownRows.size} rows · ${prefs.hiddenRows.size} hidden") { homeRows() }
 		applyRow()

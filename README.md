@@ -47,6 +47,7 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
 - **Refresh** at the end of every row: seen them all? It gets new videos and takes you back to the start of the row.
 - **Newest uploads page:** *Newest uploads* in the menu (after Subscriptions) shows every new video from your subscriptions in one grid, newest first; more load as you scroll down.
 - **Previews:** stay on a card for 5 seconds and the video starts playing, with sound, in a box under its row. It keeps playing while you move along the row looking for something else; nothing new starts until you stop it. **Down** selects the box and **OK** opens it full screen from the same spot; **Up** (or another row, or Back) stops it. The wait (1–15 s), the sound, and whether it should open in the player by itself after a while are in Settings › Home & cards.
+- **Who is live**: a small window plays the stream when a friend goes live on your Li'Server's streaming page, or a channel you subscribe to on YouTube. OK makes it full screen. A LIVE button in the menu shows everybody who is.
 - Your YouTube picture sits at the end of the menu once you're signed in.
 
 ### Signing in
