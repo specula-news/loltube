@@ -17,6 +17,7 @@ import app.loltube.tv.Diag
 import app.loltube.tv.MainActivity
 import app.loltube.tv.Places
 import app.loltube.tv.R
+import app.loltube.tv.yt.Ages
 import app.loltube.tv.yt.Auth
 import app.loltube.tv.yt.ChannelFacts
 import app.loltube.tv.yt.Details
@@ -27,6 +28,9 @@ import app.loltube.tv.yt.Kind
 import app.loltube.tv.yt.Parse
 import app.loltube.tv.yt.Shelf
 import org.json.JSONObject
+import java.util.concurrent.Callable
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
 
 /**
  * A page of rows like Lolflix's Home: an optional header (Home's banner, a channel's name), then titled rows of
@@ -311,9 +315,12 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		main.background({ Parse.feed(moreJson(token)) }, fail = { loadingMore = false }) { feed ->
 			loadingMore = false
 			feedContinuation = feed.continuation
-			for (s in filter(feed.shelves)) addRow(s)
+			for (s in later(filter(feed.shelves))) addRow(s)
 		}
 	}
+
+	/** The rows that came further down. */
+	protected open fun later(list: List<Shelf>): List<Shelf> = list
 
 	protected fun rowTitles(): List<String> = rowInfos.map { it.shelf.title }.filter { it.isNotBlank() }
 
@@ -694,7 +701,19 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 
 	@Volatile private var homeTv = true      // Home came as the TV app's ("default"): its more pages are asked the same way
 
-	override fun moreJson(token: String): JSONObject = if (homeTv) InnerTube.homeMore(token) else InnerTube.more(token)
+	/** Tokens of a row that didn't come with the TV app's Home: more of it is asked the older way. */
+	private val older: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
+	override fun moreJson(token: String): JSONObject {
+		if (token !in older) return if (homeTv) InnerTube.homeMore(token) else InnerTube.more(token)
+		val more = InnerTube.more(token)
+		Parse.feed(more).anyContinuation()?.let { older.add(it) }
+		return more
+	}
+
+	/** Only one Recently uploaded, also when YouTube's comes further down after all. */
+	override fun later(list: List<Shelf>): List<Shelf> =
+		if (rowTitles().any { pinRank(it) == 0 }) list.filter { pinRank(it.title) != 0 } else list
 
 	/**
 	 * Home as YouTube's TV app gets it (as SmartTube and TizenTube show it): YouTube's own rows, Recently uploaded and
@@ -710,11 +729,13 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		}
 		homeTv = tv != null
 		var feed = tv ?: Parse.feed(InnerTube.browse("FEwhat_to_watch"))
-		// YouTube's TV Home sends its rows a few at a time (first page 18 Dec: Recommended, Breaking news, Shorts) and
-		// Recently uploaded comes on a later page: look through a few more pages now, so it can be put first
-		// (ordered(): Recently uploaded, then Recommended, then the rest in YouTube's order)
+		// YouTube's TV Home sends its rows a few at a time and Recently uploaded can come on a later page: look through a few
+		// more pages now, so it can be put first (ordered(): Recently uploaded, then Recommended, then YouTube's order).
+		// Some evenings YouTube leaves it out altogether (25 Dec: 20 rows without it): then it comes from [recent].
 		var pages = 1
-		while (feed.shelves.none { pinRank(it.title) == 0 && it.items.isNotEmpty() } && feed.continuation != null && pages < 5) {
+		fun has() = feed.shelves.any { pinRank(it.title) == 0 && it.items.isNotEmpty() }
+		val other: FutureTask<Shelf?>? = if (has()) null else FutureTask<Shelf?>(Callable { recent() }).also { t -> Thread(t, "recently uploaded").start() }
+		while (!has() && feed.continuation != null && pages < 3) {
 			val more = try {
 				Parse.feed(moreJson(feed.continuation!!))
 			} catch (e: Exception) {
@@ -725,10 +746,41 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 			if (more.shelves.isEmpty() && more.continuation == feed.continuation) break
 			feed = Feed(feed.shelves + more.shelves, more.continuation, feed.tabs, feed.header, feed.signedIn, feed.shapes)
 		}
+		if (other != null && !has()) {
+			val shelf = try {
+				other.get(6, TimeUnit.SECONDS)
+			} catch (e: Exception) {
+				Diag.log("recently uploaded: ${e.javaClass.simpleName}")
+				null
+			}
+			if (shelf != null) feed = Feed(listOf(shelf) + feed.shelves, feed.continuation, feed.tabs, feed.header, feed.signedIn, feed.shapes)
+		}
 		val rows = "home rows${if (homeTv) "" else " (FEwhat_to_watch)"} ($pages page${if (pages == 1) "" else "s"}): ${feed.shelves.joinToString(" | ") { "${it.title.ifBlank { "(no title)" }} ${it.items.size}" }}"
 		Diag.log(rows)
 		main.quietReport("home-rows", rows)        // once per run: which rows YouTube sent (titles and counts only)
 		return feed
+	}
+
+	/** YouTube's TV Home came without Recently uploaded: the one of its older Home, else the newest of your subscriptions, as YouTube lists them. */
+	private fun recent(): Shelf? {
+		try {
+			val old = Parse.feed(InnerTube.browse("FEwhat_to_watch")).shelves.firstOrNull { pinRank(it.title) == 0 && it.items.isNotEmpty() }
+			if (old != null) {
+				old.continuation?.let { older.add(it) }
+				Diag.log("recently uploaded: from YouTube's older Home, ${old.items.size}")
+				return old
+			}
+		} catch (e: Exception) {
+			Diag.log("recently uploaded, older Home: ${e.message}")
+		}
+		return try {
+			val items = Ages.newestFirst(Parse.feed(InnerTube.browse("FEsubscriptions")).items().filter { it.isVideo }.distinctBy { it.id }).take(40)
+			Diag.log("recently uploaded: YouTube's Home has none, from your subscriptions, ${items.size}")
+			if (items.isEmpty()) null else Shelf(RECENT_TITLE, items.toMutableList())
+		} catch (e: Exception) {
+			Diag.log("recently uploaded, subscriptions: ${e.message}")
+			null
+		}
 	}
 
 	override fun rowExtras(shelf: Shelf): List<MenuItem> {
