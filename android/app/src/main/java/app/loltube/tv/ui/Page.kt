@@ -49,6 +49,9 @@ abstract class Page(val main: MainActivity) {
 	/** Moves [card]'s row up so a preview has the most room under it. Returns how far up it goes (px). */
 	open fun raise(card: View): Int = 0
 
+	/** Takes the videos that are [gone] (a channel you just hid) off the page. */
+	open fun dropCards(gone: (app.loltube.tv.yt.Item) -> Boolean) {}
+
 	/** How much is on the page, for the report about speed. */
 	open fun sizeNote(): String = ""
 

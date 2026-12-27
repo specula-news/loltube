@@ -368,6 +368,16 @@ class CardAdapter(
 		notifyItemRangeInserted(start, add.size)
 	}
 
+	/** Takes cards out; the others stay as they are. */
+	fun drop(gone: (Item) -> Boolean) {
+		val footerWas = showsFooter
+		for (i in items.size - 1 downTo 0) if (gone(items[i])) {
+			items.removeAt(i)
+			notifyItemRemoved(i)
+		}
+		if (footerWas && !showsFooter) notifyItemRemoved(items.size)
+	}
+
 	override fun getItemViewType(position: Int): Int = if (position >= items.size) 1 else 0
 
 	override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {

@@ -21,6 +21,7 @@ import app.loltube.tv.R
 import app.loltube.tv.Release
 import app.loltube.tv.UpdateServer
 import app.loltube.tv.yt.Auth
+import app.loltube.tv.yt.Discover
 import app.loltube.tv.yt.SponsorBlock
 import java.util.Locale
 
@@ -683,7 +684,13 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			})
 		}
 		header("Rows")
-		action("Home rows", "Move rows up or down, hide or show them", "${HomePage.knownRows.size} rows · ${prefs.hiddenRows.size} hidden") { homeRows() }
+		val rows = (HomePage.knownRows + prefs.hiddenRows).distinct()
+		val hiddenRow = HomePage.hiddenIn(prefs)
+		action("Home rows", "Move rows up or down, hide or show them", "${rows.count { !hiddenRow(it) }} shown · ${rows.count { hiddenRow(it) }} hidden") { homeRows() }
+		action("Discovery", "The newest videos of popular channels, from the last ${Discover.DAYS} days, under Recommended: choose the subjects",
+			Discover.TOPICS.filter { it.key !in prefs.discoverOff }.joinToString(" · ") { it.name }.ifEmpty { "Off" }) { discovery() }
+		val gone = prefs.hiddenChannels
+		action("Hidden channels", if (gone.isEmpty()) "Hold OK on a video, then Don't show this channel" else "OK: choose one to see it again", if (gone.isEmpty()) "None" else "${gone.size}") { if (gone.isNotEmpty()) hiddenChannels() }
 		applyRow()
 		resetRow(Prefs.HOME_KEYS)
 	}
@@ -977,6 +984,24 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		}
 	}
 
+	/** Which subjects Discovery is about. */
+	private fun discovery() {
+		Menus.show(main, "Discovery", Discover.TOPICS.map { t ->
+			MenuItem(t.name, "${t.about} · ${t.channels.size} channels", stay = true, ticked = { t.key !in prefs.discoverOff }) {
+				look { prefs.discoverOff = if (t.key in prefs.discoverOff) prefs.discoverOff - t.key else prefs.discoverOff + t.key }
+			}
+		}, subtitle = "Newest first. None ticked: no Discovery row", wide = true, onClose = { refresh() })
+	}
+
+	private fun hiddenChannels() {
+		Menus.show(main, "Hidden channels", prefs.hiddenChannels.sortedBy { it.substringAfter('|').lowercase() }.map { e ->
+			MenuItem(e.substringAfter('|').ifEmpty { e.substringBefore('|') }, "Show it again") {
+				look { prefs.hiddenChannels = prefs.hiddenChannels - e }
+				refresh()
+			}
+		}, onClose = { refresh() })
+	}
+
 	// ── Home rows: show/hide and move ────────────────────────────────────────────
 	private fun homeRows() {
 		val known = (HomePage.knownRows + prefs.hiddenRows).distinct()
@@ -988,32 +1013,47 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		val sorted = known.withIndex()
 			.sortedWith(compareBy<IndexedValue<String>>({ HomePage.pinRank(it.value) }, { (i, t) -> order.indexOf(t).let { if (it >= 0) it else order.size + i } }))
 			.map { it.value }
+		val hiddenRow = HomePage.hiddenIn(prefs)
 		val items = ArrayList<MenuItem>()
 		for (t in sorted) {
-			val hidden = t in prefs.hiddenRows
+			val hidden = hiddenRow(t)
 			val pinned = when (HomePage.pinRank(t)) {
 				0 -> "Always first"
 				1 -> "Always second"
+				HomePage.DISCOVERY -> "Always under Recommended"
 				else -> null
 			}
 			val hint = when {
+				hidden && HomePage.isAdvert(t) -> "YouTube's own advert, hidden · OK shows it"
 				hidden -> "Hidden · OK shows it"
 				pinned != null -> "$pinned · OK: hide"
 				else -> "OK: move or hide"
 			}
-			items.add(MenuItem(t, hint, checked = !hidden) { rowMenu(t, sorted.filter { HomePage.pinRank(it) == 2 }) })
+			items.add(MenuItem(t, hint, checked = !hidden) { rowMenu(t, sorted.filter { HomePage.pinRank(it) == HomePage.OTHERS }) })
 		}
+		items.add(MenuItem("New rows from YouTube", if (prefs.hideNewRows) "Hidden: only the rows ticked above are shown · OK shows new ones too" else "Shown. YouTube makes up rows with new names all the time · OK hides them",
+			checked = !prefs.hideNewRows) {
+			look {
+				if (prefs.hideNewRows) prefs.hideNewRows = false
+				else HomePage.onlyKnown(prefs, sorted.filter { !hiddenRow(it) })
+			}
+			homeRows()
+		})
 		items.add(MenuItem("Put the rows back as YouTube orders them", icon = R.drawable.ic_refresh) {
-			prefs.rowOrder = emptyList()
-			prefs.hiddenRows = emptyList()
+			look {
+				prefs.rowOrder = emptyList()
+				prefs.hiddenRows = emptyList()
+				prefs.keptRows = emptyList()
+				prefs.hideNewRows = false
+			}
 			main.toast("Home rows reset")
 			refresh()
 		})
-		Menus.show(main, "Home rows", items, subtitle = "Changes show the next time Home loads", wide = true, onClose = { refresh() })
+		Menus.show(main, "Home rows", items, subtitle = "Ticked rows are shown. Changes show when you leave Settings", wide = true, onClose = { refresh() })
 	}
 
 	private fun rowMenu(title: String, sorted: List<String>) {
-		val hidden = title in prefs.hiddenRows
+		val hidden = HomePage.hiddenIn(prefs)(title)
 		fun move(delta: Int) {
 			val list = sorted.toMutableList()
 			val i = list.indexOf(title)
@@ -1021,16 +1061,16 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			if (i >= 0 && j >= 0 && j < list.size) {
 				list[i] = list[j]
 				list[j] = title
-				prefs.rowOrder = list
+				look { prefs.rowOrder = list }
 			}
 			homeRows()
 		}
 		val showHide = MenuItem(if (hidden) "Show this row" else "Hide this row") {
-			prefs.hiddenRows = if (hidden) prefs.hiddenRows - title else prefs.hiddenRows + title
+			look { HomePage.setHidden(prefs, title, !hidden) }
 			homeRows()
 		}
-		if (HomePage.pinRank(title) < 2) {
-			Menus.show(main, title, listOf(showHide), subtitle = "Recently uploaded is always first on Home, Recommended second")
+		if (HomePage.pinRank(title) < HomePage.OTHERS) {
+			Menus.show(main, title, listOf(showHide), subtitle = "Recently uploaded is always first on Home, Recommended second, Discovery third")
 			return
 		}
 		Menus.show(main, title, listOf(
@@ -1038,7 +1078,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			MenuItem("Move up") { move(-1) },
 			MenuItem("Move down") { move(1) },
 			MenuItem("To the top") {
-				prefs.rowOrder = listOf(title) + sorted.filter { it != title }
+				look { prefs.rowOrder = listOf(title) + sorted.filter { it != title } }
 				homeRows()
 			},
 		))

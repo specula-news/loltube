@@ -38,6 +38,7 @@ import app.loltube.tv.ui.SignInPage
 import app.loltube.tv.ui.SubscriptionsPage
 import app.loltube.tv.ui.Theme
 import app.loltube.tv.yt.Auth
+import app.loltube.tv.yt.Hidden
 import app.loltube.tv.yt.InnerTube
 import app.loltube.tv.yt.Item
 import app.loltube.tv.yt.Kind
@@ -397,7 +398,9 @@ class MainActivity : ComponentActivity(), LiveNow.Screen {
 		item.setOnFocusChangeListener { _, has ->
 			// Moving along the menu opens Home, Subscriptions, Newest and Library; Search, Settings and the account
 			// open only with OK, so passing over them never pulls the selection down into a page.
-			if (has && id !in CLICK_ONLY && selectedNav?.id != id) {
+			// (Come up to from the page: nothing opens by itself then, only when you move along the menu or press OK.)
+			if (!has && landed === item) landed = null
+			if (has && landed !== item && id !in CLICK_ONLY && selectedNav?.id != id) {
 				navJob?.let { root.removeCallbacks(it) }
 				val job = Runnable { if (item.hasFocus()) selectNav(id, focusPage = false) }
 				navJob = job
@@ -547,6 +550,37 @@ class MainActivity : ComponentActivity(), LiveNow.Screen {
 		selectedNav?.view?.requestFocus()
 	}
 
+	/** The menu button you came up to from the page: [focusNavOver]. */
+	private var landed: View? = null
+
+	/**
+	 * Up from the top of a page: to the menu button straight above [from], not always to the page's own. The page stays
+	 * open; the button opens its page with OK, and Down goes back to where you were.
+	 */
+	private fun focusNavOver(from: View) {
+		val at = IntArray(2)
+		from.getLocationInWindow(at)
+		val x = at[0] + (from.width * from.scaleX / 2).toInt() // (the selected card is drawn bigger)
+		var best: View? = null
+		var far = Int.MAX_VALUE
+		for (i in 0 until bar.childCount) {
+			val v = bar.getChildAt(i)
+			if (!v.isFocusable || v.visibility != View.VISIBLE || v.width == 0) continue
+			v.getLocationInWindow(at)
+			// (How far x is from the button's nearest edge: 0 right under it.)
+			val d = maxOf(at[0] - x, x - (at[0] + v.width), 0)
+			if (d < far) {
+				far = d
+				best = v
+			}
+		}
+		landed = best
+		if (best?.requestFocus() != true) {
+			landed = null
+			focusNav()
+		}
+	}
+
 	private fun onBack() {
 		if (live.onBack() || preview.onBack()) return
 		val focus = currentFocus
@@ -650,7 +684,7 @@ class MainActivity : ComponentActivity(), LiveNow.Screen {
 			}
 			if (event.keyCode == outOfPage && inContent) {
 				if (nextInPage(focus, if (left) View.FOCUS_LEFT else View.FOCUS_UP) == null) {
-					focusNav()
+					if (left) focusNav() else focusNavOver(focus)
 					return true
 				}
 			}
@@ -768,9 +802,41 @@ class MainActivity : ComponentActivity(), LiveNow.Screen {
 				if (Auth.signedIn) list.add(MenuItem("Save to Watch later", icon = R.drawable.ic_download) { watchLater(item) })
 			}
 		}
+		val name = if (item.kind == Kind.CHANNEL) item.title else item.channel
+		if (item.kind != Kind.PLAYLIST && name.isNotBlank()) {
+			if (Hidden(prefs.hiddenChannels).has(item)) list.add(MenuItem("Show this channel again", name, icon = R.drawable.ic_check) { showChannel(name, item) })
+			else list.add(MenuItem("Don't show this channel", "$name · gone from Home, Discovery, Newest uploads and Up next", icon = R.drawable.ic_thumb_down) { hideChannel(name, item) })
+		}
 		list.addAll(extra)
 		list.add(MenuItem("Animation…", if (prefs.shine) Shine.STYLES.getOrNull(prefs.shineStyle)?.name.orEmpty() else "Off", icon = R.drawable.ic_star) { motionMenu(card) })
 		Menus.show(this, item.title, list, subtitle = listOf(item.channel, item.meta).filter { it.isNotBlank() }.joinToString(" • "))
+	}
+
+	/** Hold OK on a card › Don't show this channel. Only in Loltube: nothing changes on YouTube, and a subscription stays. */
+	private fun hideChannel(name: String, item: Item) {
+		val id = if (item.kind == Kind.CHANNEL) item.id else item.channelId
+		prefs.hiddenChannels = prefs.hiddenChannels.filter { it.substringAfter('|', "") != name } + "${id.orEmpty()}|$name"
+		dropHidden()
+		toast("$name won't show any more. Settings › Home & previews › Hidden channels brings it back")
+		// The card didn't say which channel it is, only its name: looked up, so that it is known by both.
+		if (id == null) background({ Streams.channelOf(item.id) }, fail = { Diag.log("hidden channel: ${it.message}") }) { found ->
+			if (found.isNotEmpty() && "|$name" in prefs.hiddenChannels) {
+				prefs.hiddenChannels = prefs.hiddenChannels - "|$name" + "$found|$name"
+				dropHidden()
+			}
+		}
+	}
+
+	private fun showChannel(name: String, item: Item) {
+		val id = (if (item.kind == Kind.CHANNEL) item.id else item.channelId).orEmpty()
+		prefs.hiddenChannels = prefs.hiddenChannels.filter { e -> !e.substringAfter('|', "").equals(name, ignoreCase = true) && (id.isEmpty() || e.substringBefore('|') != id) }
+		toast("$name shows again the next time Home loads")
+	}
+
+	/** Takes the cards of hidden channels off the pages that are open. */
+	private fun dropHidden() {
+		val hidden = Hidden(prefs.hiddenChannels)
+		for (p in (roots.values + stack).distinct()) p.dropCards { hidden.has(it) }
 	}
 
 	/** The selected card's animation: each choice works at once and plays on [card] (the one that was held), and the menu stays. */

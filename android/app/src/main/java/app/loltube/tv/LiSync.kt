@@ -40,9 +40,9 @@ object LiSync {
 
 	/**
 	 * Never shared with others, and kept as they are when you try someone's settings: besides the ones above, what
-	 * belongs to this TV's screen and chip (picture size, codec, HDR) and its updates.
+	 * belongs to this TV's screen and chip (picture size, codec, HDR), its updates, and the channels you hid.
 	 */
-	private val NOT_SHARED = LOCAL_ONLY + setOf("maxHeight", "codec", "hdr", "autoUpdate")
+	private val NOT_SHARED = LOCAL_ONLY + setOf("maxHeight", "codec", "hdr", "autoUpdate", "hiddenChannels")
 
 	private const val NEEDS_UPDATE = "Li'Server needs updating (1.3.6 or newer) to share settings"
 

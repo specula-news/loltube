@@ -68,8 +68,9 @@ object ForHome {
 		return try {
 			// (those you said shouldn't pop up here don't show there either)
 			val quiet = context.applicationContext.getSharedPreferences("live", Context.MODE_PRIVATE).getStringSet("quiet", null).orEmpty()
+			val hidden = app.loltube.tv.yt.Hidden(Prefs(context).hiddenChannels)
 			val out = JSONArray()
-			Parse.feed(InnerTube.browse("FEsubscriptions")).items().filter { it.kind == Kind.LIVE && it.channel !in quiet && ID.matches(it.id) }.take(12).forEach {
+			Parse.feed(InnerTube.browse("FEsubscriptions")).items().filter { it.kind == Kind.LIVE && it.channel !in quiet && !hidden.has(it) && ID.matches(it.id) }.take(12).forEach {
 				out.put(JSONObject().put("id", it.id).put("name", it.channel).put("title", it.title).put("open", "loltube://play/${it.id}")
 					.put("images", JSONArray().put("https://i.ytimg.com/vi/${it.id}/hq720_live.jpg").put("https://i.ytimg.com/vi/${it.id}/hq720.jpg")))
 			}

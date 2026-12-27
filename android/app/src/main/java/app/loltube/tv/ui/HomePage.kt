@@ -21,7 +21,9 @@ import app.loltube.tv.yt.Ages
 import app.loltube.tv.yt.Auth
 import app.loltube.tv.yt.ChannelFacts
 import app.loltube.tv.yt.Details
+import app.loltube.tv.yt.Discover
 import app.loltube.tv.yt.Feed
+import app.loltube.tv.yt.Hidden
 import app.loltube.tv.yt.InnerTube
 import app.loltube.tv.yt.Item
 import app.loltube.tv.yt.Kind
@@ -73,7 +75,8 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 
 	/** Every row ends with a "Refresh" card. */
 	protected open val refreshable: Boolean get() = true
-	private var refreshing = false
+	protected var refreshing = false
+		private set
 	/** Holds the selection for the moment the rows are swapped (else it could land on the menu, which switches page). */
 	private val holder = View(main)
 	/** The row you are in: the ones far from it aren't drawn and have no pictures ([tidy]). */
@@ -201,36 +204,110 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 	protected open fun onShelves(shelves: List<Shelf>) {}
 
 	private fun filter(list: List<Shelf>): List<Shelf> {
-		val hideShorts = main.prefs.hideShorts
+		val ok = shown()
 		val out = ArrayList<Shelf>()
 		for (s in list) {
-			if (hideShorts) {
-				val kept = s.items.filter { it.kind != Kind.SHORT }
-				if (kept.isEmpty()) continue
-				if (kept.size != s.items.size) {
-					s.items.clear()
-					s.items.addAll(kept)
-				}
+			val kept = s.items.filter(ok)
+			if (kept.size != s.items.size) {
+				s.items.clear()
+				s.items.addAll(kept)
 			}
 			if (s.items.isNotEmpty()) out.add(s)
 		}
 		return out
 	}
 
+	/** Which videos are shown here: no Shorts when you chose so (Home: also not the channels you hid). */
+	protected open fun shown(): (Item) -> Boolean {
+		val hideShorts = main.prefs.hideShorts
+		return { !hideShorts || it.kind != Kind.SHORT }
+	}
+
 	protected open fun ordered(list: List<Shelf>): List<Shelf> = list
 
 	protected open fun rowExtras(shelf: Shelf): List<MenuItem> = emptyList()
 
-	private fun addRow(shelf: Shelf) {
+	private fun addRow(shelf: Shelf, at: Int = rowInfos.size) {
 		val (row, strip) = main.cards.row(shelf.title)
 		val info = RowInfo(shelf, strip, row)
-		rowInfos.add(info)
-		info.near = isNear(rowInfos.size - 1)
+		rowInfos.add(at, info)
+		info.near = isNear(at)
 		row.visibility = if (info.near) View.VISIBLE else View.INVISIBLE
 		if (rowInfos.size == 1 && header.childCount == 0) row.setPadding(0, Theme.dp(FIRST_ROW_DP), 0, 0)
-		rows.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+		rows.addView(row, at, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
 		for (item in shelf.items) addCard(info, item)
 		if (refreshable) addRefresh(info)
+	}
+
+	/**
+	 * A row that came later than the page, put in as number [at]. Only below the row you are in, so that nothing moves
+	 * under you; false when that isn't so (then it is there the next time).
+	 */
+	protected fun insertRow(shelf: Shelf, at: Int): Boolean {
+		if (refreshing || at < 1 || at > rowInfos.size || at <= cur || rowInfos.any { it.shelf.title == shelf.title }) return false
+		addRow(shelf, at)
+		return true
+	}
+
+	/** New cards for a row that is there already; false while you are in it (then they are there the next time). */
+	protected fun updateRow(shelf: Shelf): Boolean {
+		val info = rowInfos.firstOrNull { it.shelf.title == shelf.title } ?: return false
+		if (refreshing || info.strip.hasFocus()) return false
+		if (info.shelf.items.map { it.id } == shelf.items.map { it.id }) return true
+		info.strip.removeAllViews()
+		info.refresh = null
+		info.at = 0
+		info.shelf.items.clear()
+		info.shelf.items.addAll(shelf.items)
+		(info.strip.parent as? android.widget.HorizontalScrollView)?.scrollTo(0, 0)
+		for (item in shelf.items) addCard(info, item)
+		if (refreshable) addRefresh(info)
+		return true
+	}
+
+	/** The videos in the rows whose name passes [which]. */
+	protected fun idsIn(which: (String) -> Boolean): Set<String> = rowInfos.filter { which(it.shelf.title) }.flatMapTo(HashSet()) { r -> r.shelf.items.map { it.id } }
+
+	/**
+	 * Takes cards off the page ([gone]). The selection goes to the next card of its row, else the one before, and when
+	 * the row is empty to the row below or above: never to the menu.
+	 */
+	protected fun drop(gone: (Item) -> Boolean) {
+		val focus = main.currentFocus
+		val mine = focus?.let { rowOf(it) }
+		val from = mine?.strip?.indexOfChild(focus) ?: -1
+		fun goes(v: View) = main.cards.itemOf(v)?.let(gone) == true
+		if (mine != null && focus != null && goes(focus)) {
+			main.preview.leave()
+			val row = mine.strip
+			val cards = (from + 1 until row.childCount) + (from - 1 downTo 0)
+			val next = cards.map { row.getChildAt(it) }.firstOrNull { main.cards.itemOf(it) != null && !goes(it) }
+			if (next == null || !next.requestFocus()) {
+				val i = rowInfos.indexOf(mine)
+				val other = ((i + 1 until rowInfos.size) + (i - 1 downTo 0)).map { rowInfos[it] }
+				for (r in other) {
+					val card = (0 until r.strip.childCount).map { r.strip.getChildAt(it) }.firstOrNull { main.cards.itemOf(it) != null && !goes(it) } ?: continue
+					reach(r)
+					if (card.requestFocus()) break
+				}
+			}
+		}
+		for (r in rowInfos.toList()) {
+			for (c in r.strip.childCount - 1 downTo 0) {
+				val v = r.strip.getChildAt(c)
+				if (goes(v) && !v.isFocused) r.strip.removeViewAt(c)
+			}
+			r.shelf.items.removeAll { gone(it) }
+			val left = (0 until r.strip.childCount).any { main.cards.itemOf(r.strip.getChildAt(it)) != null }
+			if (!left && !r.strip.hasFocus() && rowInfos.size > 1) {
+				rows.removeView(r.view)
+				rowInfos.remove(r)
+			}
+		}
+		if (header.childCount == 0) rowInfos.firstOrNull()?.view?.let { it.setPadding(0, Theme.dp(FIRST_ROW_DP), 0, 0) }
+		val now = main.currentFocus?.let { rowOf(it) } ?: return
+		now.at = now.strip.indexOfChild(main.currentFocus)
+		tidy(now)
 	}
 
 	/** The last card of a row: loads the page again and goes to the row's first card. */
@@ -298,8 +375,8 @@ open class RowsPage(main: MainActivity, private val pageName: String) : Page(mai
 		main.background({ Parse.feed(moreJson(token)) }, fail = { info.loading = false }) { feed ->
 			info.loading = false
 			val known = HashSet(info.shelf.items.map { it.id })
-			var items = feed.items().filter { known.add(it.id) }
-			if (main.prefs.hideShorts) items = items.filter { it.kind != Kind.SHORT }
+			val ok = shown()
+			val items = feed.items().filter { known.add(it.id) && ok(it) }
 			info.shelf.items.addAll(items)
 			for (i in items) addCard(info, i)
 			info.shelf.continuation = feed.anyContinuation()
@@ -509,7 +586,7 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		}
 	}
 
-	override fun onShelves(shelves: List<Shelf>) {
+	private fun banner(shelves: List<Shelf>) {
 		featured = if (main.prefs.hero) shelves.flatMap { s -> s.items.filter { it.kind == Kind.VIDEO } }.distinctBy { it.id }.take(8) else emptyList()
 		index = 0
 		if (featured.isEmpty()) {
@@ -686,15 +763,15 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 	}
 
 	/**
-	 * Recently uploaded always first, Recommended second, then the other rows (in your order, else YouTube's).
-	 * YouTube sends its rows in a different order now and then; these two never move.
+	 * Recently uploaded always first, Recommended second, Discovery third, then the other rows (in your order, else
+	 * YouTube's). YouTube sends its rows in a different order now and then; these three never move.
 	 */
 	override fun ordered(list: List<Shelf>): List<Shelf> {
 		val order = main.prefs.rowOrder
-		val hidden = main.prefs.hiddenRows.toSet()
 		knownRows = list.map { it.title }.filter { it.isNotBlank() }.distinct()
+		val hidden = hiddenIn(main.prefs)
 		return list.withIndex()
-			.filter { it.value.title !in hidden }
+			.filter { !hidden(it.value.title) }
 			.sortedWith(compareBy<IndexedValue<Shelf>>({ pinRank(it.value.title) }, { (i, s) -> order.indexOf(s.title).let { idx -> if (idx >= 0) idx else order.size + i } }))
 			.map { it.value }
 	}
@@ -711,9 +788,49 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		return more
 	}
 
-	/** Only one Recently uploaded, also when YouTube's comes further down after all. */
-	override fun later(list: List<Shelf>): List<Shelf> =
-		if (rowTitles().any { pinRank(it) == 0 }) list.filter { pinRank(it.title) != 0 } else list
+	/** Only one Recently uploaded, also when YouTube's comes further down after all; and not the rows you hid. */
+	override fun later(list: List<Shelf>): List<Shelf> {
+		knownRows = (knownRows + list.map { it.title }.filter { it.isNotBlank() }).distinct()
+		val hidden = hiddenIn(main.prefs)
+		val recent = rowTitles().any { pinRank(it) == 0 }
+		return list.filter { !hidden(it.title) && !(recent && pinRank(it.title) == 0) }
+	}
+
+	override fun dropCards(gone: (Item) -> Boolean) = drop(gone)
+
+	override fun shown(): (Item) -> Boolean {
+		val base = super.shown()
+		val hidden = Hidden(main.prefs.hiddenChannels)
+		return { base(it) && !hidden.has(it) }
+	}
+
+	private var discoverLate = false
+
+	override fun onShelves(shelves: List<Shelf>) {
+		banner(shelves)
+		if (discoverLate) discoverLater()
+	}
+
+	/**
+	 * Home was ready before Discovery's newest videos were: they are put in when they have come, a new row or into the one
+	 * from the last time. Nothing moves under you; if it would, they are there the next time.
+	 */
+	private fun discoverLater() {
+		discoverLate = false
+		val off = main.prefs.discoverOff.toSet()
+		val hidden = Hidden(main.prefs.hiddenChannels)
+		main.background({
+			Discover.await(25_000)
+			Discover.save()
+		}, fail = {}) {
+			val now = Hidden(main.prefs.hiddenChannels)
+			val row = Discover.row(off, now, idsIn { pinRank(it) < DISCOVERY }) ?: return@background
+			val there = rowTitles()
+			val put = if (Discover.TITLE in there) updateRow(row) else insertRow(row, there.count { pinRank(it) < DISCOVERY })
+			Diag.log("${Discover.note(off, hidden)}, ${if (put) "put in" else "kept for the next time"}")
+		}
+	}
+
 
 	/**
 	 * Home as YouTube's TV app gets it (as SmartTube and TizenTube show it): YouTube's own rows, Recently uploaded and
@@ -721,6 +838,28 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 	 * The older FEwhat_to_watch only if that fails.
 	 */
 	private fun homeFeed(): Feed {
+		val prefs = main.prefs
+		val hidden = Hidden(prefs.hiddenChannels)
+		val off = prefs.discoverOff.toSet()
+		val discover = off.size < Discover.TOPICS.size && !hiddenIn(prefs)(Discover.TITLE)
+		val forced = refreshing
+		val began = System.currentTimeMillis()
+		val asked = if (discover) Discover.start(main, off, hidden, forced) else 0
+		val feed = youtubeRows()
+		if (!discover) return feed
+		// Home doesn't wait long for it: the videos from the last time are there, and the new ones come after ([discoverLater]).
+		val had = Discover.row(off, hidden) != null
+		val whole = Discover.await(if (had && !forced) 300L else maxOf(700L, (if (forced) 8_000L else 2_500L) - (System.currentTimeMillis() - began)))
+		val above = feed.shelves.filter { pinRank(it.title) < DISCOVERY }.flatMapTo(HashSet()) { s -> s.items.map { it.id } }
+		// The first time it comes in one piece, a moment later, and not with the channels that happened to answer first.
+		val row = if (whole || had) Discover.row(off, hidden, above) else null
+		discoverLate = !whole || row == null && asked > 0
+		if (whole && asked > 0) Discover.save()
+		Diag.log("${Discover.note(off, hidden)}, ${row?.items?.size ?: 0} shown${if (whole) "" else ", the rest is on its way"}, ${System.currentTimeMillis() - began} ms")
+		return if (row == null) feed else Feed(feed.shelves + row, feed.continuation, feed.tabs, feed.header, feed.signedIn, feed.shapes)
+	}
+
+	private fun youtubeRows(): Feed {
 		val tv = try {
 			Parse.feed(InnerTube.home()).takeIf { it.shelves.isNotEmpty() }
 		} catch (e: Exception) {
@@ -785,21 +924,27 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 
 	override fun rowExtras(shelf: Shelf): List<MenuItem> {
 		if (shelf.title.isBlank()) return emptyList()
-		val hide = MenuItem("Hide this row", "Settings › Home rows brings it back", icon = R.drawable.ic_swap) {
-			main.prefs.hiddenRows = main.prefs.hiddenRows + shelf.title
+		val hide = MenuItem("Hide this row", "${shelf.title} · Settings › Home & previews › Home rows brings it back", icon = R.drawable.ic_swap) {
+			setHidden(main.prefs, shelf.title, true)
 			main.toast("Hidden: ${shelf.title}")
 			onShow2()
 		}
-		if (pinRank(shelf.title) < 2) return listOf(hide)
-		return listOf(
+		if (pinRank(shelf.title) < OTHERS) return listOf(hide)
+		return listOfNotNull(
+			hide,
+			if (main.prefs.hideNewRows) null else MenuItem("Hide this and all new rows", "YouTube makes up rows with new names all the time. Only the rows you have now stay", icon = R.drawable.ic_swap) {
+				onlyKnown(main.prefs, rowTitles() - shelf.title)
+				setHidden(main.prefs, shelf.title, true)
+				main.toast("Only the rows you have now are shown from here on")
+				onShow2()
+			},
 			MenuItem("Move this row up", shelf.title, icon = R.drawable.ic_sort) { move(shelf.title, -1) },
 			MenuItem("Move this row down", shelf.title, icon = R.drawable.ic_sort) { move(shelf.title, 1) },
-			hide,
 		)
 	}
 
 	private fun move(title: String, delta: Int) {
-		val titles = rowTitles().filter { pinRank(it) == 2 }.toMutableList()
+		val titles = rowTitles().filter { pinRank(it) == OTHERS }.toMutableList()
 		val i = titles.indexOf(title)
 		val j = i + delta
 		if (i < 0 || j < 0 || j >= titles.size) return
@@ -817,15 +962,50 @@ class HomePage(main: MainActivity) : RowsPage(main, "home") {
 		private val RECENT = listOf("recently uploaded", "recent uploads", "nyligen uppladdat", "nyligen uppladdade", "senast uppladdade", "senaste uppladdningar")
 		private val RECOMMENDED = listOf("recommended", "rekommenderat", "rekommenderade", "rekommendationer")
 
-		/** 0: Recently uploaded (always first), 1: Recommended (always second), 2: the rest. */
+		const val DISCOVERY = 2
+		const val OTHERS = 3
+
+		/** 0: Recently uploaded (always first), 1: Recommended (always second), 2: Discovery (always third), 3: the rest. */
 		fun pinRank(title: String): Int {
 			val t = title.trim().lowercase(java.util.Locale.ROOT)
 			return when {
-				t.isEmpty() -> 2
+				t.isEmpty() -> OTHERS
 				RECENT.any { t.contains(it) } -> 0
-				RECOMMENDED.any { t == it || t.startsWith(it) } -> 1
-				else -> 2
+				title == Discover.TITLE -> DISCOVERY
+				RECOMMENDED.any { t == it || t.startsWith("$it for ") || t.startsWith("$it för ") } -> 1
+				else -> OTHERS
 			}
+		}
+
+		/** A row that only advertises YouTube's own subscriptions ("Get even more LISA content with YouTube Premium"). */
+		fun isAdvert(title: String): Boolean = title.lowercase(java.util.Locale.ROOT).let { t -> ADVERTS.any { t.contains(it) } }
+
+		private val ADVERTS = listOf("youtube premium", "youtube music premium", "music premium", "youtube tv")
+
+		private fun same(t: String) = t.trim().lowercase(java.util.Locale.ROOT)
+
+		/** Whether a row is hidden: you hid it, or it is an advert or (when you chose so) new, and you didn't tick it. */
+		fun hiddenIn(prefs: app.loltube.tv.Prefs): (String) -> Boolean {
+			val hidden = prefs.hiddenRows.mapTo(HashSet()) { same(it) }
+			val kept = prefs.keptRows.mapTo(HashSet()) { same(it) }
+			val new = prefs.hideNewRows
+			return { title ->
+				val t = same(title)
+				t in hidden || t !in kept && (isAdvert(title) || new && t.isNotEmpty() && pinRank(title) == OTHERS)
+			}
+		}
+
+		fun setHidden(prefs: app.loltube.tv.Prefs, title: String, hide: Boolean) {
+			val t = same(title)
+			prefs.hiddenRows = prefs.hiddenRows.filter { same(it) != t } + if (hide) listOf(title) else emptyList()
+			prefs.keptRows = prefs.keptRows.filter { same(it) != t }
+			if (!hide && hiddenIn(prefs)(title)) prefs.keptRows = prefs.keptRows + title
+		}
+
+		/** From now on only [titles] and the three fixed rows. */
+		fun onlyKnown(prefs: app.loltube.tv.Prefs, titles: List<String>) {
+			prefs.keptRows = (prefs.keptRows + titles.filter { pinRank(it) == OTHERS && it.isNotBlank() }).distinctBy { same(it) }
+			prefs.hideNewRows = true
 		}
 	}
 }

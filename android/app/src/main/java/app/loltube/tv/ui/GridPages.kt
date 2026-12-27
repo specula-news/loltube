@@ -24,6 +24,7 @@ import app.loltube.tv.yt.Auth
 import app.loltube.tv.yt.ChannelFacts
 import app.loltube.tv.yt.Details
 import app.loltube.tv.yt.Feed
+import app.loltube.tv.yt.Hidden
 import app.loltube.tv.yt.InnerTube
 import app.loltube.tv.yt.Item
 import app.loltube.tv.yt.Kind
@@ -321,6 +322,30 @@ class NewestPage(main: MainActivity) : GridPage(main, "newest") {
 	}
 
 	override fun arrange(items: List<Item>): List<Item> = Ages.newestFirst(items.filter { it.isVideo })
+
+	/** Not the channels you hid (they stay on Subscriptions). */
+	override fun keep(list: List<Item>): List<Item> {
+		val hidden = Hidden(main.prefs.hiddenChannels)
+		return super.keep(list).filter { !hidden.has(it) }
+	}
+
+	override fun dropCards(gone: (Item) -> Boolean) {
+		val card: View? = main.currentFocus?.let { grid.findContainingItemView(it) }
+		val at: Int = if (card == null) -1 else grid.getChildAdapterPosition(card)
+		val items: List<Item> = adapter.items
+		if (at < 0 || at >= items.size || !gone(items[at])) {
+			adapter.drop(gone)
+			return
+		}
+		// The selection waits on the ↻ while its card goes, then moves to the next one that stays.
+		val next: Item? = items.drop(at + 1).firstOrNull { !gone(it) } ?: items.take(at).lastOrNull { !gone(it) }
+		refreshChip.view.requestFocus()
+		adapter.drop(gone)
+		val to: Int = if (next == null) -1 else items.indexOf(next)
+		if (to < 0) return
+		grid.scrollToPosition(to)
+		grid.post { if (refreshChip.view.isFocused) grid.layoutManager?.findViewByPosition(to)?.requestFocus() }
+	}
 
 	override fun onShow() {
 		if (!loaded) reload()

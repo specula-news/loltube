@@ -279,6 +279,26 @@ class Prefs(context: Context) {
 		get() = list("hiddenRows")
 		set(v) = putList("hiddenRows", v)
 
+	/** Rows you chose to see although they would be hidden (YouTube's adverts, and new ones with [hideNewRows]), by title. */
+	var keptRows: List<String>
+		get() = list("keptRows")
+		set(v) = putList("keptRows", v)
+
+	/** YouTube makes up rows with new names all the time: hidden, unless you tick them. */
+	var hideNewRows: Boolean
+		get() = bool("hideNewRows", false)
+		set(v) = putBool("hideNewRows", v)
+
+	/** Subjects that are off in Discovery (the keys of [app.loltube.tv.yt.Discover.TOPICS]). */
+	var discoverOff: List<String>
+		get() = list("discoverOff")
+		set(v) = putList("discoverOff", v)
+
+	/** Channels you don't want to see: "id|name" (either may be empty). */
+	var hiddenChannels: List<String>
+		get() = list("hiddenChannels")
+		set(v) = putList("hiddenChannels", v)
+
 	private fun list(key: String): List<String> = try {
 		val a = JSONArray(str(key, "[]"))
 		(0 until a.length()).map { a.optString(it) }.filter { it.isNotEmpty() }
@@ -345,6 +365,6 @@ class Prefs(context: Context) {
 		)
 		val STYLE_KEYS = listOf("accent", "textScale", "cardSize", "cardRadius", "ringWidth", "focusZoom", "shine", "shineStyle", "shineSpeed", "cardText", "cardChannel", "cardInfo", "cardDuration", "rowSpacing", "hideShorts")
 		val LAYOUT_KEYS = listOf("navPosition", "navSize", "pageGap", "navLabels", "navOrder", "navHidden", "showClock", "backdrop", "backdropStrength", "startPage")
-		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "previewX", "previewY", "previewWidth", "liveFriends", "liveChannels", "rowOrder", "hiddenRows")
+		val HOME_KEYS = listOf("hero", "bannerSize", "bannerSeconds", "previews", "previewDelay", "previewSound", "previewSize", "previewX", "previewY", "previewWidth", "liveFriends", "liveChannels", "rowOrder", "hiddenRows", "keptRows", "hideNewRows", "discoverOff")
 	}
 }

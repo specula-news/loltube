@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import app.loltube.tv.yt.Auth
+import app.loltube.tv.yt.Hidden
 import app.loltube.tv.yt.InnerTube
 import app.loltube.tv.yt.Item
 import app.loltube.tv.yt.Kind
@@ -130,7 +131,8 @@ object LiveNow {
 		if (!prefs.liveChannels || !Auth.signedIn) channels = emptyList() else if (now >= channelsAt) {
 			channelsAt = now + CHANNELS_MS
 			try {
-				channels = Parse.feed(InnerTube.browse("FEsubscriptions")).items().filter { it.kind == Kind.LIVE }
+				val hidden = Hidden(prefs.hiddenChannels)
+				channels = Parse.feed(InnerTube.browse("FEsubscriptions")).items().filter { it.kind == Kind.LIVE && !hidden.has(it) }
 					.map { Live("y:" + it.id, it.channel.ifEmpty { "A channel you follow" }, it.title, 0L, item = it) }
 			} catch (e: Exception) {
 				Diag.log("live channels: ${e.message}")

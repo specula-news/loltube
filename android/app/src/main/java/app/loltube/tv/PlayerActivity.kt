@@ -943,7 +943,9 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 			emptyList<Item>()
 		}
 		if (id != videoId) return
-		upNext = if (prefs.hideShorts) list.filter { it.kind != app.loltube.tv.yt.Kind.SHORT } else list
+		// (A playlist plays as it is, also with a channel you hid.)
+		val hidden = app.loltube.tv.yt.Hidden(if (playlistId == null) prefs.hiddenChannels else emptyList())
+		upNext = list.filter { !(prefs.hideShorts && it.kind == app.loltube.tv.yt.Kind.SHORT) && !hidden.has(it) }
 		relatedStrip.removeAllViews()
 		for (item in upNext.take(30)) {
 			cards.addTo(relatedStrip, item, { playItem(it) }, { playItem(it) })
