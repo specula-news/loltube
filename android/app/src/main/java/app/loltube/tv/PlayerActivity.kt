@@ -44,6 +44,9 @@ import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.CaptionStyleCompat
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
+import app.loltube.tv.cast.CastNow
+import app.loltube.tv.cast.CastPlayer
+import app.loltube.tv.cast.Casting
 import app.loltube.tv.ui.Cards
 import app.loltube.tv.ui.Images
 import app.loltube.tv.ui.MenuItem
@@ -81,7 +84,7 @@ import java.util.Locale
  * Loltube's own player: the stream files straight from YouTube, played by the TV's video chip (ExoPlayer),
  * up to 4K. No ads (there are none in these files), SponsorBlock skips, and the next video when one ends.
  */
-class PlayerActivity : ComponentActivity(), LiveNow.Screen {
+class PlayerActivity : ComponentActivity(), LiveNow.Screen, CastPlayer {
 	private lateinit var prefs: Prefs
 	private lateinit var cards: Cards
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
@@ -538,6 +541,7 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 		switchJob?.cancel() // a new try for the video before must not come back over this one
 		keepPlace(last = true) // (of the video before)
 		videoId = id
+		loadFrom = startMs
 		info = null
 		relay = null
 		opening = Opening(id, pressedAt.takeIf { it > 0 } ?: android.os.SystemClock.elapsedRealtime())
@@ -556,6 +560,7 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 		hideError()
 		hideCountdown()
 		spinner.visibility = View.VISIBLE
+		Casting.changed()
 		loadJob = scope.launch {
 			val loaded = try {
 				withContext(Dispatchers.IO) { Ahead.take(id) ?: Streams.load(id, quick = true) }
@@ -709,6 +714,11 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 					}
 				}
 				if (state == Player.STATE_ENDED) ended()
+				Casting.changed()
+			}
+
+			override fun onPositionDiscontinuity(from: Player.PositionInfo, to: Player.PositionInfo, reason: Int) {
+				if (reason == Player.DISCONTINUITY_REASON_SEEK) Casting.changed()
 			}
 
 			override fun onRenderedFirstFrame() {
@@ -717,6 +727,7 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 
 			override fun onIsPlayingChanged(isPlaying: Boolean) {
 				setPlayLabel(isPlaying)
+				Casting.changed()
 			}
 
 			override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
@@ -950,6 +961,7 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 		for (item in upNext.take(30)) {
 			cards.addTo(relatedStrip, item, { playItem(it) }, { playItem(it) })
 		}
+		Casting.changed(all = true)
 	}
 
 	private fun playItem(item: Item) {
@@ -963,7 +975,16 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 		load(item.id, 0L)
 	}
 
+	/** What the phone has lined up after this video goes first. */
+	private fun playQueued(): Boolean {
+		val id = Casting.queue.after(videoId) ?: return false
+		Casting.queue.step(1)
+		castPlay(id, 1L)
+		return true
+	}
+
 	private fun playNext() {
+		if (playQueued()) return
 		val next = upNext.firstOrNull()
 		if (next == null) {
 			toast("Nothing up next yet")
@@ -976,8 +997,9 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 		if (info == null) return // you pressed Next in the last seconds: that one is loading
 		reportWatching(force = true)
 		if (relay?.handedOver != true) info?.client?.let { Streams.playedThrough(Streams.key(it)) }
+		if (playQueued()) return
 		val next = upNext.firstOrNull()
-		if (!prefs.autoplay || next == null) {
+		if (!(Casting.autoplay ?: prefs.autoplay) || next == null) {
 			showControls(playButton)
 			return
 		}
@@ -1599,6 +1621,73 @@ class PlayerActivity : ComponentActivity(), LiveNow.Screen {
 		root.removeView(box)
 		if (overlay.visibility == View.VISIBLE) playButton.requestFocus() else root.requestFocus()
 	}
+
+	// ── The YouTube app on a phone (Casting) ─────────────────────────────────────
+	/** Where this video was asked to start, until it is there. */
+	private var loadFrom = 0L
+
+	override fun castNow(): CastNow? {
+		if (isFinishing || videoId.isEmpty()) return null
+		val si = info
+		val p = player
+		val on = captionIndex
+		val next = upNext.firstOrNull()?.id
+		if (si == null || p == null) return CastNow(videoId, loadFrom, 0L, if (errorBox == null) CastNow.LOADING else CastNow.IDLE, false, next, null)
+		val state = when {
+			errorBox != null -> CastNow.IDLE
+			p.playWhenReady && (switching || p.playbackState == Player.STATE_BUFFERING) -> CastNow.LOADING
+			p.playWhenReady && p.playbackState == Player.STATE_READY -> CastNow.PLAYING
+			else -> CastNow.PAUSED
+		}
+		return CastNow(videoId, p.currentPosition, p.duration.takeIf { it > 0 } ?: si.durationMs, state, si.isLive, next, si.captions.getOrNull(on)?.lang)
+	}
+
+	override fun castPlay(id: String, startMs: Long) {
+		hideRelated()
+		hideControls()
+		titleView.text = ""
+		channelView.text = ""
+		metaView.text = ""
+		playlistId = null
+		upNext = emptyList()
+		relatedStrip.removeAllViews()
+		startPercent = 0
+		Streams.lookedAt(id)
+		load(id, startMs)
+	}
+
+	override fun castPause(on: Boolean) {
+		val p = player ?: return
+		pausedForScrub = false
+		main.post(hideScrub)
+		if (on) p.pause() else if (p.playbackState == Player.STATE_ENDED) {
+			p.seekTo(0)
+			p.play()
+		} else p.play()
+	}
+
+	override fun castSeek(ms: Long) {
+		val p = player ?: return
+		if (info == null) return
+		main.removeCallbacks(seekRunnable)
+		pendingSeek = -1
+		hideCountdown()
+		p.seekTo(if (p.duration > 0) ms.coerceIn(0L, p.duration) else ms)
+	}
+
+	override fun castNext() = playNext()
+
+	override fun castStop() = finish()
+
+	override fun castCaptions(lang: String?) {
+		val si = info ?: return
+		val all = si.captions.withIndex()
+		captionIndex = if (lang == null) -1 else (all.firstOrNull { it.value.lang == lang && !it.value.auto } ?: all.firstOrNull { it.value.lang == lang }
+			?: all.firstOrNull { langOf(it.value) == lang.substringBefore('-') })?.index ?: -1
+		applyCaptionSelection()
+	}
+
+	override fun castNote(text: String) = toast(text)
 
 	private fun toast(text: String) {
 		notice.text = text

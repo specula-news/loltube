@@ -20,6 +20,7 @@ import app.loltube.tv.Prefs
 import app.loltube.tv.R
 import app.loltube.tv.Release
 import app.loltube.tv.UpdateServer
+import app.loltube.tv.cast.Casting
 import app.loltube.tv.yt.Auth
 import app.loltube.tv.yt.Discover
 import app.loltube.tv.yt.SponsorBlock
@@ -70,6 +71,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		HOME("Home & previews", R.drawable.ic_home, "Appearance", "The banner, previews and the rows on Home"),
 		PLAYBACK("Playback", R.drawable.ic_play, "Watching", "Picture quality, format, speed and the next video"),
 		SUBTITLES("Subtitles & audio", R.drawable.ic_subtitles, "Watching", "Subtitles, their language and size"),
+		PHONE("Play from the phone", R.drawable.ic_phone, "Watching", "The Cast button of the YouTube app plays here"),
 		SPONSOR("SponsorBlock & DeArrow", R.drawable.ic_next, "Watching", "Skip sponsor reads and more; honest titles"),
 		UPDATES("Updates & about", R.drawable.ic_refresh, "More", "Version, updates, Lolish's Manager and reports"),
 	}
@@ -213,6 +215,7 @@ class SettingsPage(main: MainActivity) : Page(main) {
 			Section.HOME -> buildHome()
 			Section.PLAYBACK -> buildPlayback()
 			Section.SUBTITLES -> buildSubtitles()
+			Section.PHONE -> buildPhone()
 			Section.SPONSOR -> buildSponsor()
 			Section.UPDATES -> buildUpdates()
 		}
@@ -771,6 +774,38 @@ class SettingsPage(main: MainActivity) : Page(main) {
 		stepper("Size", "", listOf(75, 100, 125, 150, 200).map { it to "$it%" }, { prefs.captionSize }) { prefs.captionSize = it }
 		note("In the player, the Subtitles and Sound buttons switch them for the video you watch.")
 		resetRow(listOf("captions", "captionLang", "captionSize"))
+	}
+
+	private fun buildPhone() {
+		header("The YouTube app on your phone")
+		toggle("Play in LolTube from the phone", "The Cast button of the YouTube app (and YouTube Music) shows this TV", { prefs.cast }) {
+			prefs.cast = it
+			Casting.again()
+			refresh()
+		}
+		if (!prefs.cast) return
+		action("Link a phone with a TV code", "Once for each phone. Then it works from anywhere while LolTube is open.") { main.push(LinkPage(main)) }
+		action("Name on the phone", "What the phone calls this TV", prefs.castName) {
+			Menus.input(main, "Name on the phone", "LolTube", prefs.castName, "Handy with more than one TV: LolTube bedroom") { typed ->
+				prefs.castName = typed
+				Casting.again()
+				refresh()
+			}
+		}
+		if (Casting.linked) action("Unlink every phone", "They have to be linked again") {
+			Menus.show(main, "Unlink every phone?", listOf(
+				MenuItem("Unlink", "Their Cast button no longer shows this TV, until it is chosen on the same Wi-Fi or linked again") {
+					Casting.forget()
+					main.toast("Every phone is unlinked")
+					refresh()
+				},
+				MenuItem("Cancel") {},
+			))
+		}
+		if (Casting.deaf && !Casting.home) note("This TV doesn't let LolTube answer phones on the Wi-Fi: link them with a TV code.")
+		else note("On the same Wi-Fi no code is needed: open a video in the YouTube app, press the Cast button and choose ${prefs.castName}. " +
+			(if (Casting.home) "LolHome opens LolTube when it is closed." else "LolTube has to be open, unless LolHome is on this TV: then LolHome opens it."))
+		note("The TV's own Chromecast is in the same list under the TV's name. That one always opens YouTube's own app.")
 	}
 
 	private fun buildSponsor() {

@@ -3,6 +3,9 @@
 
 	<uses-permission android:name="android.permission.INTERNET" />
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+	<!-- To hear a phone on the same Wi-Fi ask which TVs there are (the YouTube app's Cast button). -->
+	<uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+	<uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 	<!-- Updates itself and installs Lolish's Project from GitHub (Android asks you each time). -->
 	<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
@@ -93,6 +96,19 @@
 				<data android:scheme="loltube" android:host="play" />
 			</intent-filter>
 		</activity-alias>
+
+		<!-- A phone chose this TV under its Cast button while LolTube was closed: LolHome opens it (nothing is shown by this itself). -->
+		<activity
+			android:name=".cast.CastActivity"
+			android:excludeFromRecents="true"
+			android:exported="true"
+			android:theme="@android:style/Theme.NoDisplay">
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:scheme="loltube" android:host="cast" />
+			</intent-filter>
+		</activity>
 
 		<!-- LolHome asks what you were watching. -->
 		<receiver

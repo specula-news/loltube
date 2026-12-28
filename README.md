@@ -54,6 +54,14 @@ Loltube is the YouTube sibling of [Lolish's Project](https://github.com/specula-
 
 Loltube signs in to YouTube by itself: Settings › Account & search › Sign in (or the *Sign in* card under *Newest uploads*) shows a code and a QR code; enter the code at **youtube.com/activate** on your phone or computer and pick your account. Loltube keeps the sign-in on the TV and uses it for everything: Home, Subscriptions, likes, subscribing, Watch later and the player. YouTube's own TV sign-in screens ("Who's watching?") don't show up any more. Sign out from the same place.
 
+### Play from the phone
+
+The **Cast** button of the YouTube app (and YouTube Music) plays in LolTube, with the phone as the remote: play, pause, jump, next, the queue, volume and subtitles.
+
+- **On the same Wi-Fi** no code is needed: press Cast in a video and choose *LolTube*. LolTube has to be open, unless LolHome is on the TV: then LolHome opens it.
+- **From anywhere:** Settings › Play from the phone › *Link a phone with a TV code*. Once for each phone; it works while LolTube is open.
+- The TV's own Chromecast stays in the same list under the TV's name. That one always opens YouTube's own app.
+
 ### Ads & sponsors (one Settings section)
 
 - **Ad blocking:** video ads, home page ads, ads between Shorts, the "paid promotion" note, shopping buttons.
@@ -133,6 +141,7 @@ TizenBrew keeps Loltube up to date by itself.
 | Layout editor | Move & resize on screen, show or hide each widget, reset |
 | Ads & sponsors | Ads, paid promotion, shopping, sign-in reminders, end cards, "Are you still watching?", Shorts · SponsorBlock: on/off, notifications, timeline markers, each category: skip / only show / off · DeArrow: better titles and thumbnails |
 | Player | Speed, remember speed, resolution (Highest available, Automatic or a fixed one, and Force so YouTube can't lower it), video format, jump length, autoplay and its countdown, when the controls hide · button size, show hidden buttons · subtitles in every video, live translation, subtitle size · "Up next" row, clock |
+| Play from the phone | The Cast button of the YouTube app: on/off, link a phone with a TV code, the TV's name on the phone, unlink every phone |
 | Account & search | Sign in to YouTube with a code / QR (or sign out), sign in with Loltube or YouTube's TV screens, remember searches, clear them |
 | Developer | Show YouTube's own screens (off), and with them: start in them, Loltube colors on them, YouTube's side menu |
 | Updates & about | Version, check for updates, Lolish's Manager (Lolish's Project / Jellyfin), credits, reset everything |

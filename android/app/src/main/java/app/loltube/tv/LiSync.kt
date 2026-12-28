@@ -36,7 +36,7 @@ object LiSync {
 	private const val MAX_BYTES = 512 * 1024
 
 	/** Settings that stay on each TV. */
-	private val LOCAL_ONLY = setOf("lastUpdateCheck", "updateServer", "searchHistory")
+	private val LOCAL_ONLY = setOf("lastUpdateCheck", "updateServer", "searchHistory", "cast", "castName")
 
 	/**
 	 * Never shared with others, and kept as they are when you try someone's settings: besides the ones above, what

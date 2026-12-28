@@ -73,6 +73,17 @@ class Prefs(context: Context) {
 		get() = int("seekSeconds", 10)
 		set(v) = putInt("seekSeconds", v)
 
+	// ── The YouTube app on a phone (this TV only) ──
+	/** Its Cast button shows this TV. */
+	var cast: Boolean
+		get() = bool("cast", true)
+		set(v) = putBool("cast", v)
+
+	/** What the phone calls this TV. */
+	var castName: String
+		get() = str("castName", "").ifBlank { "LolTube" }
+		set(v) = putStr("castName", v.filter { !it.isISOControl() }.trim().take(30))
+
 	// ── SponsorBlock / DeArrow ──
 	var sponsorBlock: Boolean
 		get() = bool("sponsorBlock", true)
