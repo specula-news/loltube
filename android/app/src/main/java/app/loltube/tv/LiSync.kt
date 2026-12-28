@@ -520,6 +520,25 @@ object LiSync {
 		return JSONObject().put("v", 1).put("app", APP).put("prefs", o)
 	}
 
+	/**
+	 * [tv] (from LolHome: a key and the TV's name): this TV belongs to whoever is signed in here. Then what they share with
+	 * Li'Server on the phone opens on it. Said again once a week. True: it was said now.
+	 */
+	fun linkTv(tv: String?): Boolean {
+		if (tv.isNullOrEmpty() || !signedIn) return false
+		val what = "$user ${base()} $tv".hashCode().toString()
+		val now = System.currentTimeMillis()
+		if (sp.getString("tvSaid", "") == what && now - sp.getLong("tvSaidAt", 0) < 7 * 86_400_000L) return false
+		return try {
+			authed("POST", "/api/send/tv", JSONObject(tv))
+			sp.edit().putString("tvSaid", what).putLong("tvSaidAt", now).apply()
+			true
+		} catch (e: Exception) {
+			Diag.log("this TV: ${e.message}")
+			false
+		}
+	}
+
 	// ── Talking to Li'Server ────────────────────────────────────────────────────
 	private class Answer(val code: Int, val body: String, val cookie: String?)
 

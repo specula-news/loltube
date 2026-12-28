@@ -92,10 +92,13 @@ object ForHome {
 			val server = UpdateServer.base ?: UpdateServer.refresh(context, Prefs(context).updateServer)
 			val o = JSONObject().put("v", 1).put("items", items)
 			live(context, look)?.let { o.put("live", it).put("liveAt", if (it === channels) channelsAt else System.currentTimeMillis()) }
-			context.contentResolver.call(Uri.parse("content://$HOME.next"), "put", null, Bundle().apply {
+			val home = Uri.parse("content://$HOME.next")
+			val said = context.contentResolver.call(home, "put", null, Bundle().apply {
 				putString("json", o.toString())
 				if (server != null) putString("server", server)
 			})
+			// Links shared on the phone open on this TV: Li'Server hears whose TV it is.
+			if (LiSync.linkTv(said?.getString("tv"))) context.contentResolver.call(home, "linked", null, null)
 		} catch (e: Exception) {
 			Diag.log("LolHome: ${e.message}")
 		}
