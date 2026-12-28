@@ -228,6 +228,8 @@ object Casting : Application.ActivityLifecycleCallbacks, Lounge.Listener {
 	private fun start() {
 		if (running || !prefs().cast) return
 		running = true
+		main.removeCallbacks(look)
+		if (!sp.getBoolean("worked", false)) main.postDelayed(look, LOOK)
 		if (sp.getBoolean("linked.cl", false)) lounge("cl").start()
 		if (sp.getBoolean("linked.m", false)) lounge("m").start()
 		worker.execute {
@@ -235,10 +237,14 @@ object Casting : Application.ActivityLifecycleCallbacks, Lounge.Listener {
 			main.post {
 				if (!running) return@post
 				home = does
-				if (does) dial?.stop() else {
+				if (does) {
+					dial?.stop()
+					log("cast: LolHome answers the phones on the Wi-Fi")
+				} else {
 					val d = dial ?: Dial(id(), { prefs().castName }, model, ::log) { code, theme -> main.post { code(code, theme) } }.also { dial = it }
 					worker.execute {
 						val works = d.start(app)
+						log("cast: LolTube ${if (works) "answers" else "can't answer"} the phones on the Wi-Fi itself")
 						main.post { deaf = !works }
 					}
 				}
@@ -254,6 +260,7 @@ object Casting : Application.ActivityLifecycleCallbacks, Lounge.Listener {
 		if (home?.packageName != "app.lolhome.tv") false
 		else app.contentResolver.call(Uri.parse("content://app.lolhome.tv.next"), "cast", null, Bundle().apply {
 			putBoolean("on", on)
+			putBoolean("tells", true)
 			putString("name", prefs().castName)
 			putString("id", id())
 		})?.getBoolean("runs") == true
@@ -264,6 +271,9 @@ object Casting : Application.ActivityLifecycleCallbacks, Lounge.Listener {
 	private fun stop() {
 		if (!running) return
 		running = false
+		main.removeCallbacks(look)
+		main.removeCallbacks(nobody)
+		main.removeCallbacks(nothing)
 		phones = emptyList()
 		greeted.clear()
 		queue.clear()
@@ -277,6 +287,39 @@ object Casting : Application.ActivityLifecycleCallbacks, Lounge.Listener {
 	fun again() {
 		stop()
 		if (prefs().cast) start() else worker.execute { tellHome(false) }
+	}
+
+	// ── Does it work? ────────────────────────────────────────────────────────────
+	class Check(val works: Boolean, val asked: Boolean, val details: String)
+
+	/** Whether phones on the Wi-Fi can find this TV. Takes some seconds: not on the main thread. */
+	fun check(): Check {
+		val said = if (home) try {
+			val b = app.contentResolver.call(Uri.parse("content://app.lolhome.tv.next"), "casttest", null, null)
+			if (b == null) Check(true, false, "LolHome (an older one) answers") else Check(b.getBoolean("works"), b.getBoolean("asked"), "LolHome: ${b.getString("details")}")
+		} catch (e: Exception) {
+			Check(false, false, "LolHome: ${e.javaClass.simpleName} ${e.message}")
+		} else {
+			val d = dial
+			val test = d?.test() ?: "off"
+			Check(test.startsWith("hears"), d?.heard == true, "LolTube: ${d?.status() ?: "off"}; $test")
+		}
+		log("cast check, ${said.details}")
+		return said
+	}
+
+	/** Until a phone has played something here once: a report about how the Wi-Fi is, so what is wrong can be seen. */
+	private val look = Runnable {
+		val n = sp.getInt("looked", 0)
+		if (!running || n >= 8) return@Runnable
+		sp.edit().putInt("looked", n + 1).apply()
+		worker.execute { Diag.problem(app, "cast-check", check().details) }
+	}
+
+	private val nobody = Runnable { if (running && phones.isEmpty()) Diag.problem(app, "cast-nobody", "A phone chose this TV, and didn't come") }
+	private val nothing = Runnable {
+		val now = player?.castNow()
+		if (running && phones.isNotEmpty() && now?.state != CastNow.PLAYING && now?.state != CastNow.PAUSED) Diag.problem(app, "cast-nothing", "Asked to play, and nothing plays: ${now?.id} ${now?.state}")
 	}
 
 	// ── Linking ──────────────────────────────────────────────────────────────────
@@ -307,16 +350,24 @@ object Casting : Application.ActivityLifecycleCallbacks, Lounge.Listener {
 		sp.edit().putBoolean("linked.$theme", true).apply()
 		l.start()
 		worker.execute {
-			// The phone looks for this screen until it finds it: it should be there when it does.
-			val until = System.currentTimeMillis() + 8_000
+			try {
+				if (home || app.packageManager.resolveContentProvider("app.lolhome.tv.next", 0)?.packageName == "app.lolhome.tv") app.contentResolver.call(Uri.parse("content://app.lolhome.tv.next"), "castcame", null, null)
+			} catch (e: Exception) {
+				// an older LolHome doesn't ask
+			}
+			// The phone looks for this screen until it finds it: it should be there when it does. (But the phone doesn't wait for ever.)
+			val until = System.currentTimeMillis() + 1_500
 			while (!l.open && System.currentTimeMillis() < until) Thread.sleep(100)
 			for (attempt in 1..3) {
 				try {
 					l.register(code)
+					main.removeCallbacks(nobody)
+					main.postDelayed(nobody, 30_000)
 					return@execute log("cast: a phone is let in")
 				} catch (e: Exception) {
 					log("cast, the phone's code: ${e.message}")
-					Thread.sleep(1_000L * attempt)
+					if (attempt == 3) Diag.problem(app, "cast-code", "YouTube didn't take the phone's code: ${e.message}")
+					Thread.sleep(500L * attempt)
 				}
 			}
 		}
@@ -357,6 +408,7 @@ object Casting : Application.ActivityLifecycleCallbacks, Lounge.Listener {
 					if (greeted.add(p.id)) note("${p.name} is connected")
 					onPhone?.invoke(p.name)
 				}
+				if (phones.isNotEmpty()) main.removeCallbacks(nobody)
 				if (phones.isEmpty()) {
 					autoplay = null
 					main.removeCallbacks(tick)
@@ -369,6 +421,11 @@ object Casting : Application.ActivityLifecycleCallbacks, Lounge.Listener {
 			"getNowPlaying" -> sayNow(from)
 			"setPlaylist" -> {
 				val id = queue.set(o) ?: return
+				log("cast: asked to play $id")
+				if (!sp.getBoolean("worked", false)) sp.edit().putBoolean("worked", true).apply()
+				main.removeCallbacks(look)
+				main.removeCallbacks(nothing)
+				main.postDelayed(nothing, 25_000)
 				play(id, ((o.optString("currentTime").toDoubleOrNull() ?: 0.0) * 1000).toLong())
 			}
 			"updatePlaylist" -> {
@@ -378,7 +435,10 @@ object Casting : Application.ActivityLifecycleCallbacks, Lounge.Listener {
 			"play" -> player?.castPause(false)
 			"pause" -> player?.castPause(true)
 			"seekTo" -> (o.optString("newTime").toDoubleOrNull())?.let { player?.castSeek((it * 1000).toLong()) }
-			"stopVideo" -> player?.castStop()
+			"stopVideo" -> {
+				main.removeCallbacks(nothing)
+				player?.castStop()
+			}
 			"next" -> player?.castNext()
 			"previous" -> {
 				val p = player ?: return
@@ -547,5 +607,6 @@ object Casting : Application.ActivityLifecycleCallbacks, Lounge.Listener {
 	}
 
 	private const val FIRST = 4_000L
+	private const val LOOK = 60_000L
 	private const val EVERY = 10_000L
 }

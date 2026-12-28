@@ -67,10 +67,15 @@ class LiveWindow(private val main: MainActivity) {
 	private var selected = false
 	private var selectedAt = 0L
 	private var okDown = false
+
+	/** The page takes the remote over the whole screen (several streams at once, sound, its menu): what it says it shows, else null. */
+	private var mode: String? = null
+	private var alsoLive = 0
+	private val several: Boolean get() = big && (mode == "split" || mode == "menu")
 	private val hideWords = Runnable { showWords(false) }
 	private val okHeld = Runnable {
 		okDown = false
-		menu()
+		if (big) press("hold") else menu()
 	}
 	private val noContact = Runnable {
 		main.toast("No contact with ${live?.name ?: "the stream"} yet. It is under LIVE in the menu.")
@@ -159,6 +164,8 @@ class LiveWindow(private val main: MainActivity) {
 			return close()
 		}
 		web = w
+		mode = null
+		alsoLive = 0
 		w.setBackgroundColor(0xFF000000.toInt())
 		w.isFocusable = false
 		w.settings.javaScriptEnabled = true
@@ -199,6 +206,17 @@ class LiveWindow(private val main: MainActivity) {
 
 	/** What tv.html says: "wait", "on" or "gone". */
 	private inner class Ears(private val w: WebView) {
+		/** {mode: one | split | menu, dev, name, live}: only from a page that takes the remote. */
+		@JavascriptInterface
+		fun keys(said: String?) {
+			val o = try {
+				org.json.JSONObject(said.orEmpty())
+			} catch (e: Exception) {
+				return
+			}
+			handler.post { if (web === w) shows(o.optString("mode"), o.optString("dev"), o.optInt("live")) }
+		}
+
 		@JavascriptInterface
 		fun state(state: String?, @Suppress("UNUSED_PARAMETER") name: String?) {
 			handler.post {
@@ -213,6 +231,28 @@ class LiveWindow(private val main: MainActivity) {
 	}
 
 	private val ended = Runnable { close() }
+
+	private fun press(what: String) {
+		web?.evaluateJavascript("key('$what')", null)
+	}
+
+	/** The page: what it shows now, whose picture is chosen, and how many are live. */
+	private fun shows(now: String, dev: String, live: Int) {
+		val new = mode == null || alsoLive != live
+		val was = several
+		mode = now
+		alsoLive = live
+		if (!several && dev.isNotEmpty() && dev != this.live?.dev) others().firstOrNull { it.dev == dev }?.let {
+			// another one of them is left on the screen
+			this.live = it
+			handler.removeCallbacks(ended)
+			(words as? LinearLayout)?.let { w ->
+				w.removeViewAt(0)
+				w.addView(liveLine(main, it.name, 15f), 0)
+			}
+		}
+		if (big && (new || was != several)) look()
+	}
 
 	private fun openChannel(item: app.loltube.tv.yt.Item, picture: FrameLayout) {
 		val b = box
@@ -307,11 +347,13 @@ class LiveWindow(private val main: MainActivity) {
 			// on its way out
 		}
 		hint?.text = when {
+			big && mode != null && alsoLive > 1 -> "Left or right: side by side  ·  Up or down: one above the other  ·  Hold OK: more  ·  Back: small window"
+			big && mode != null -> "Back: small window  ·  Hold OK: sound"
 			big -> "Back: small window" + if (others().size > 1) "  ·  Left or Right: who else is live" else ""
 			selected -> "OK: full screen  ·  Hold OK: sound and more  ·  Back: close"
 			else -> "Back: close  ·  LIVE in the menu: back to it"
 		}
-		showWords(true)
+		showWords(!several) // (then the page says it on each picture)
 	}
 
 	private fun showWords(on: Boolean) {
@@ -346,6 +388,10 @@ class LiveWindow(private val main: MainActivity) {
 	/** BACK. True when the window took it. */
 	fun onBack(): Boolean {
 		if (!showing) return false
+		if (several) {
+			press("back")
+			return true
+		}
 		if (big) {
 			big = false
 			place()
@@ -404,6 +450,25 @@ class LiveWindow(private val main: MainActivity) {
 		val pressed = event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0
 		// It has only just come up: this press was meant for the page.
 		if (event.downTime < selectedAt || SystemClock.uptimeMillis() - selectedAt < JUST_CAME_MS) return true
+		if (big && mode != null) {
+			if (arrow) {
+				if (pressed) press(when (code) {
+					KeyEvent.KEYCODE_DPAD_LEFT -> "left"
+					KeyEvent.KEYCODE_DPAD_RIGHT -> "right"
+					KeyEvent.KEYCODE_DPAD_UP -> "up"
+					else -> "down"
+				})
+			} else if (pressed) {
+				okDown = true
+				handler.postDelayed(okHeld, HOLD_MS)
+			} else if (event.action == KeyEvent.ACTION_UP && okDown) {
+				okDown = false
+				handler.removeCallbacks(okHeld)
+				press("ok")
+			}
+			if (pressed && !several) showWords(true)
+			return true
+		}
 		if (big) {
 			if (pressed && (code == KeyEvent.KEYCODE_DPAD_LEFT || code == KeyEvent.KEYCODE_DPAD_RIGHT)) other(if (code == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1)
 			else if (pressed) showWords(true)

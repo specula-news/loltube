@@ -792,6 +792,17 @@ class SettingsPage(main: MainActivity) : Page(main) {
 				refresh()
 			}
 		}
+		action("Check the Wi-Fi", "Can phones find this TV without a code? Open the Cast list on the phone first") {
+			main.toast("Checking…")
+			main.background({ Casting.check() }, fail = { main.toast("That didn't work: ${it.message}") }) { c ->
+				Menus.show(main, "Phones on the Wi-Fi", listOf(MenuItem("OK") {}, MenuItem("Link a phone with a TV code") { main.push(LinkPage(main)) }), body = when {
+					c.asked && c.works -> "A phone has looked for TVs on this Wi-Fi, and this TV answered. Choose ${prefs.castName} on the phone."
+					c.works -> "This TV is ready, but no phone has looked for it yet. Open the Cast list on the phone and check again. When it still says this, the Wi-Fi keeps them apart: link the phone with a TV code."
+					else -> "This TV doesn't hear phones on the Wi-Fi. Link the phone with a TV code instead: that always works."
+				})
+				main.quietReport(if (c.asked) "cast-check, asked" else "cast-check", c.details)
+			}
+		}
 		if (Casting.linked) action("Unlink every phone", "They have to be linked again") {
 			Menus.show(main, "Unlink every phone?", listOf(
 				MenuItem("Unlink", "Their Cast button no longer shows this TV, until it is chosen on the same Wi-Fi or linked again") {

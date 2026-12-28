@@ -14,7 +14,9 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.net.URLDecoder
+import java.text.SimpleDateFormat
 import java.util.Collections
+import java.util.Date
 import java.util.Locale
 import java.util.concurrent.SynchronousQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -39,6 +41,21 @@ class Dial(
 	private var ears: MulticastSocket? = null
 	private var lock: WifiManager.MulticastLock? = null
 	private var port = 0
+
+	// What phones have done here, for the settings and for reports ([status]).
+	@Volatile private var asked = 0
+	@Volatile private var askedAt = 0L
+	@Volatile private var visits = 0
+	@Volatile private var visitor = ""
+	@Volatile private var chosenAt = 0L
+	private val told = HashSet<String>()
+
+	/** A phone on this Wi-Fi looked for TVs since this began. */
+	val heard: Boolean get() = asked > 0 || visits > 0
+
+	/** When a phone last looked for TVs here (ms), 0 for never. */
+	val lastAsked: Long get() = askedAt
+
 	private val workers = ThreadPoolExecutor(0, 6, 20, TimeUnit.SECONDS, SynchronousQueue(), { r -> Thread(r, "dial-one").apply { isDaemon = true } }, ThreadPoolExecutor.DiscardPolicy())
 
 	@Synchronized
@@ -111,13 +128,14 @@ class Dial(
 		emptyList()
 	}
 
-	private var joined: Set<String> = emptySet()
+	@Volatile private var joined: Set<String> = emptySet()
 
 	/** Listens on every network there is; again when the Wi-Fi went away and came back. */
-	private fun join(m: MulticastSocket): Boolean {
+	private fun join(m: MulticastSocket, fresh: Boolean): Boolean {
 		val now = networks()
 		val names = now.map { "${it.first.name} ${it.second.hostAddress}" }.toSet()
-		if (names == joined) return false
+		val same = names == joined
+		if (same && !fresh) return false
 		for ((n, _) in now) {
 			try {
 				m.leaveGroup(InetSocketAddress(GROUP, GROUP_PORT), n)
@@ -127,23 +145,26 @@ class Dial(
 			try {
 				m.joinGroup(InetSocketAddress(GROUP, GROUP_PORT), n)
 			} catch (e: Exception) {
-				log("dial: ${n.name}: ${e.message}")
+				once("dial: ${n.name}: ${e.message}")
 			}
 		}
 		joined = names
-		return now.isNotEmpty()
+		if (!same) log("dial: listens on ${now.joinToString { it.first.name }.ifEmpty { "no network" }}")
+		return now.isNotEmpty() && !same
 	}
 
 	private fun hear(m: MulticastSocket) {
 		val buffer = ByteArray(2048)
 		var looked = 0L
+		var turn = 0
 		joined = emptySet()
 		while (alive && ears === m) {
 			try {
 				val now = System.nanoTime() / 1_000_000
 				if (looked == 0L || now - looked > 30_000) {
+					// (every other time also on the networks it already listens to: routers and Wi-Fi chips forget who listens)
+					if (join(m, fresh = turn++ % 2 == 1)) tell(m, "ssdp:alive")
 					looked = now
-					if (join(m)) tell(m, "ssdp:alive")
 				}
 				val p = DatagramPacket(buffer, buffer.size)
 				m.receive(p)
@@ -167,6 +188,11 @@ class Dial(
 		if (!text.startsWith("M-SEARCH")) return
 		val st = Regex("(?im)^ST:\\s*(\\S+)").find(text)?.groupValues?.get(1) ?: return
 		val kinds = if (st == "ssdp:all") listOf(SERVICE) else if (st in KINDS || st == "uuid:$id") listOf(st) else return
+		if (st == SERVICE && TEST !in text) {
+			asked++
+			askedAt = System.currentTimeMillis()
+			once("dial: somebody on the Wi-Fi looks for TVs (…${who.hostAddress?.substringAfterLast('.')})")
+		}
 		DatagramSocket().use { s ->
 			s.connect(who, port) // (which of this TV's addresses the phone can reach)
 			val me = s.localAddress.hostAddress ?: return
@@ -252,14 +278,20 @@ class Dial(
 		if (origin.startsWith("http", ignoreCase = true) && !Regex("https://([\\w-]+\\.)?youtube\\.com").matches(origin)) return send(s, 403, "")
 		if (!Regex("[\\d.]+(:\\d+)?").matches(heads["host"].orEmpty())) return send(s, 403, "")
 		val me = "http://${s.localAddress.hostAddress}:$port"
-		val path = first[1].substringBefore('?')
+		val path = first[1].substringBefore('?').replace("//", "/").let { if (it == "/appsYouTube") "/apps/YouTube" else it }.let { if (it.length > 1) it.trimEnd('/') else it }
+		if (path == "/dd.xml" || path == "/apps/YouTube") {
+			visits++
+			visitor = heads["user-agent"].orEmpty().take(60)
+			once("dial: a phone asks what this is, ${first[0]} $path ($visitor)")
+		}
 		when {
-			first[0] == "GET" && path == "/dd.xml" -> send(s, 200, about(me), listOf("Application-URL: $me/apps"))
+			first[0] == "GET" && path == "/dd.xml" -> send(s, 200, about(me), listOf("Application-URL: $me/apps/"))
 			first[0] == "GET" && path == "/apps/YouTube" -> send(s, 200, app())
 			first[0] == "POST" && path == "/apps/YouTube" -> {
 				val said = body.split('&').associate { URLDecoder.decode(it.substringBefore('='), "UTF-8") to URLDecoder.decode(it.substringAfter('=', ""), "UTF-8") }
 				val code = said["pairingCode"].orEmpty()
 				if (!Regex("[\\w-]{4,100}").matches(code)) return send(s, 400, "")
+				chosenAt = System.currentTimeMillis()
 				send(s, 201, "", listOf("LOCATION: $me/apps/YouTube/run"))
 				log("dial: chosen on a phone (${said["theme"]})")
 				chosen(code, if (said["theme"] == "m") "m" else "cl")
@@ -272,7 +304,7 @@ class Dial(
 
 	private fun send(s: Socket, code: Int, xml: String, more: List<String> = emptyList()) {
 		val b = xml.toByteArray()
-		val head = (listOf("HTTP/1.1 $code ${WORDS[code] ?: "No"}", "Content-Type: application/xml; charset=utf-8", "Content-Length: ${b.size}", "Connection: close") + more)
+		val head = (listOf("HTTP/1.1 $code ${WORDS[code] ?: "No"}", "Content-Type: text/xml; charset=utf-8", "Content-Length: ${b.size}", "Connection: close") + more)
 			.joinToString("\r\n", postfix = "\r\n\r\n")
 		s.getOutputStream().apply {
 			write(head.toByteArray())
@@ -306,12 +338,58 @@ class Dial(
 <service xmlns="urn:dial-multiscreen-org:schemas:dial" dialVer="1.7">
 <name>YouTube</name>
 <options allowStop="false"/>
-<state>running</state>
-<link rel="run" href="run"/>
+<state>${if (System.currentTimeMillis() - chosenAt < 60_000) "running" else "stopped"}</state>
 </service>
 """
 
+	// ── How it goes ──────────────────────────────────────────────────────────────
+	/** Only the first time (of many alike). */
+	private fun once(text: String) {
+		synchronized(told) { if (told.size > 40 || !told.add(text)) return }
+		log(text)
+	}
+
+	/** For a report: is it on, on which networks, and what phones did. */
+	fun status(): String {
+		val f = SimpleDateFormat("HH:mm:ss", Locale.US)
+		return "${if (alive) "on, port $port" else "off"}, networks ${joined.joinToString { it.substringBefore(' ') }.ifEmpty { "none" }}, asked $asked" +
+			(if (askedAt > 0) " (last ${f.format(Date(askedAt))})" else "") + ", visits $visits" + (if (visitor.isNotEmpty()) " ($visitor)" else "") +
+			(if (chosenAt > 0) ", chosen ${f.format(Date(chosenAt))}" else "")
+	}
+
+	/** Asks the network itself, the way a phone does: does this TV hear it, and who else answers? Takes 3 seconds. */
+	fun test(): String {
+		if (!alive) return "off"
+		var mine = false
+		val others = HashSet<String>()
+		val here = networks()
+		try {
+			MulticastSocket(0).use { s ->
+				val b = ("M-SEARCH * HTTP/1.1\r\nHOST: $GROUP_IP:$GROUP_PORT\r\nMAN: \"ssdp:discover\"\r\nMX: 1\r\nST: $SERVICE\r\nUSER-AGENT: $TEST\r\n\r\n").toByteArray()
+				for ((n, _) in here) runCatching {
+					s.networkInterface = n
+					s.send(DatagramPacket(b, b.size, GROUP, GROUP_PORT))
+				}
+				val until = System.nanoTime() + 3_000_000_000
+				val p = DatagramPacket(ByteArray(2048), 2048)
+				while (System.nanoTime() < until) {
+					s.soTimeout = ((until - System.nanoTime()) / 1_000_000).toInt().coerceAtLeast(1)
+					p.length = 2048
+					s.receive(p)
+					val t = String(p.data, p.offset, p.length, Charsets.ISO_8859_1)
+					if (id in t) mine = true else others.add(if (here.any { it.second == p.address }) "this TV's own Cast" else "…${p.address.hostAddress?.substringAfterLast('.')}")
+				}
+			}
+		} catch (e: SocketTimeoutException) {
+			// that was all of them
+		} catch (e: Exception) {
+			return "${e.javaClass.simpleName} ${e.message}"
+		}
+		return "${if (mine) "hears itself" else "does NOT hear itself"}, others: ${others.sorted().joinToString().ifEmpty { "none" }}"
+	}
+
 	private companion object {
+		const val TEST = "LolTube-test"
 		const val GROUP_IP = "239.255.255.250"
 		const val GROUP_PORT = 1900
 		val GROUP: InetAddress = InetAddress.getByAddress(byteArrayOf(239.toByte(), 255.toByte(), 255.toByte(), 250.toByte()))
